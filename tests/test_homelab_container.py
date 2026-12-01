@@ -678,3 +678,554 @@ def test_the_example_time_zone_keeps_the_slots_where_they_are_today():
     slots would be 17:00, 01:00 and 09:00 there."""
     text = (DOCKER_DIR / "env.example").read_text(encoding="utf-8")
     assert re.findall(r"^TZ=(.*)$", text, re.M) == ["America/Phoenix"]
+
+
+# ---------------------------------------------------------------------------
+# Jobs with a switch of their own
+# ---------------------------------------------------------------------------
+
+SWITCHES = {"transcription": "JOB_TRANSCRIPTION", "estate-access": "JOB_ESTATE_ACCESS",
+            "estate-docs": "JOB_ESTATE_DOCS", "estate-links": "JOB_ESTATE_LINKS"}
+DAILY = {"estate-access": (4, 20), "estate-docs": (4, 35), "estate-links": (4, 50)}
+BY_COMMAND = {c: j.name for j in hs.JOBS + hs.SWITCHED_JOBS for c in j.commands}
+
+
+@pytest.fixture(autouse=True)
+def no_switches(monkeypatch, tmp_path):
+    for name in SWITCHES.values():
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(hs.pipeline_lock, "LOCK_PATH", tmp_path / "pipeline.lock")
+
+
+def _switched(name):
+    return next(j for j in hs.SWITCHED_JOBS if j.name == name)
+
+
+def _names(w):
+    return [BY_COMMAND[tuple(p.cmd)] for p in w.procs]
+
+
+def _life(jobs, monkeypatch):
+    """Everything a status page, a person or the next container could see of two days with
+    failures, a shut door, an unmounted library, hanging jobs and two restarts in them."""
+    seen, w = [], World(jobs)
+    for step in range(2 * 24 * 4):  # a quarter of an hour each
+        hour = step / 4
+        monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "off" if 10 <= hour < 12 else "on")
+        gone = "not mounted" if 20 <= hour < 21 else None
+        monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: gone)
+        if hour in (6, 30.25):
+            w = World(jobs, start=w.start + timedelta(seconds=w.t))
+        before = len(w.procs)
+        for _ in range(60):
+            w.t += hs.TICK_S
+            for r in w.s.running.values():
+                if not (14 <= hour < 23 and r.job.name in ("drive-poll", "purchase-audit")):
+                    r.proc.rc = 1 if 26 <= hour < 40 else 0
+            w.s.tick()
+        w.s.heartbeat()
+        beat = json.loads(hs.HEARTBEAT_PATH.read_text())
+        health = [hs.health()]
+        hs.HEARTBEAT_PATH.write_text(json.dumps(dict(beat, last_ok={}, since=time.time() - 27 * 3600)))
+        health.append(hs.health())
+        seen.append((hour, [p.cmd for p in w.procs[before:]], beat["blocked"], beat["running"], sorted(beat["last_ok"]),
+                     list(beat), health,
+                     hs.SLOTS_PATH.read_bytes() if hs.SLOTS_PATH.exists() else None))
+    hs.SLOTS_PATH.unlink(missing_ok=True)
+    hs.HEARTBEAT_PATH.unlink(missing_ok=True)
+    return seen
+
+
+@pytest.mark.parametrize("value", [None, "onn"])
+def test_with_every_switch_off_the_new_jobs_change_nothing_at_all(monkeypatch, value):
+    for name in SWITCHES.values():
+        if value is not None:
+            monkeypatch.setenv(name, value)
+    want = _life(hs.JOBS, monkeypatch)
+    assert sum(len(x[1]) for x in want) > 1000 and any(not x[6][0][0] for x in want), "a life with something in it"
+    assert _life(hs.JOBS + hs.SWITCHED_JOBS, monkeypatch) == want
+
+
+def test_the_scheduler_that_runs_has_the_seven_first_and_the_new_ones_behind_them():
+    assert hs.Scheduler().jobs == hs.JOBS + hs.SWITCHED_JOBS
+    assert not any(j.switch or j.not_during_a_run for j in hs.JOBS)
+
+
+def test_the_new_jobs_are_these_four():
+    got = {j.name: (j.switch, j.commands) for j in hs.SWITCHED_JOBS}
+    estate = (hs.PY, "scripts/run_estate_steps.py", "--only")
+    assert got == {
+        "transcription": ("JOB_TRANSCRIPTION", ((hs.PY, "-m", "app.tools.transcription_jobs", "--run"),)),
+        "estate-access": ("JOB_ESTATE_ACCESS", (estate + ("8",),)),
+        "estate-docs": ("JOB_ESTATE_DOCS", (estate + ("9",),)),
+        "estate-links": ("JOB_ESTATE_LINKS", (estate + ("11",),)),
+    }
+    assert _switched("transcription").every_min == 15 and 60 <= _switched("transcription").timeout_min <= 180
+    groups = {j.name: j.group for j in hs.SWITCHED_JOBS}
+    assert groups["transcription"] and groups["estate-access"]
+    assert not set(groups.values()) & {j.group for j in hs.JOBS}, "none of them may keep one of the seven waiting"
+    assert list(groups.values()).count(groups["transcription"]) == 1
+    assert len({j.name for j in hs.JOBS + hs.SWITCHED_JOBS}) == 11
+
+
+def test_the_limits_are_above_what_the_steps_allow_themselves():
+    from scripts import sync_to_drive as sync
+
+    assert _switched("estate-access").timeout_min * 60 > sync.DRIVE_PARITY_TIMEOUT_S
+    assert _switched("estate-docs").timeout_min * 60 > 2 * 300  # two uploads
+    assert _switched("estate-links").timeout_min * 60 > 2 * sync.LINK_TIMEOUT_S
+
+
+@pytest.mark.parametrize("name", SWITCHES)
+@pytest.mark.parametrize("value,on", [
+    ("on", True), ("1", True), ("true", True), ("YES", True), (" On ", True), ("off", False), ("0", False), ("", False),
+    ("no", False), ("onn", False), ("o n", False), ("enabled", False), ('"on"', False), ("on;", False), ("2", False),
+    ("home", False), (None, False),
+])
+def test_only_a_plain_on_word_starts_a_job_and_only_that_job(monkeypatch, name, value, on):
+    if value is not None:
+        monkeypatch.setenv(SWITCHES[name], value)
+    w = World(hs.SWITCHED_JOBS, start=_at(3, 59))
+    w.go(2 * 3600, end=0)
+    assert set(_names(w)) == ({name} if on else set())
+
+
+@pytest.mark.parametrize("name", SWITCHES)
+def test_a_switch_does_not_open_the_door(monkeypatch, name):
+    monkeypatch.setenv(SWITCHES[name], "on")
+    for var, value in (("PIPELINE_SCHEDULE_ENABLED", "off"), ("PIPELINE_HOST_ID", "some-other-host")):
+        with monkeypatch.context() as m:
+            m.setenv(var, value)
+            w = World(hs.SWITCHED_JOBS, start=_at(3, 59))
+            w.go(2 * 3600)
+            assert w.procs == []
+    monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: "not mounted")
+    w = World(hs.SWITCHED_JOBS, start=_at(3, 59))
+    w.go(2 * 3600)
+    assert w.procs == []
+
+
+@pytest.mark.parametrize("name", DAILY)
+def test_each_daily_job_runs_once_a_day_at_its_own_time(monkeypatch, name):
+    monkeypatch.setenv(SWITCHES[name], "on")
+    w, times = World([_switched(name)], start=_at(0, 0)), []
+    for _ in range(3 * 24 * 60):
+        before = len(w.procs)
+        w.go(60, end=0)
+        times += [(w.s.now().day, w.s.now().hour, w.s.now().minute)] * (len(w.procs) - before)
+    hour, minute = DAILY[name]
+    assert times == [(day, hour, minute) for day in (2, 3, 4)]
+
+
+def test_the_daily_times_are_after_four_apart_and_away_from_the_runs():
+    slots = [j.at(_at(23, 59)) for j in hs.SWITCHED_JOBS if j.at]
+    assert len(slots) == 3 and len(set(slots)) == 3
+    assert all(s > _at(4, 0) and s + timedelta(minutes=hs.SLOT_WINDOW_MIN) < _at(8, 0) for s in slots)
+
+
+def test_they_come_behind_the_seven_in_the_same_tick(monkeypatch):
+    for switch in SWITCHES.values():
+        monkeypatch.setenv(switch, "on")
+    w = World(hs.JOBS + hs.SWITCHED_JOBS, start=_at(3, 0))
+    w.s.tick()
+    assert _names(w)[-1] == "transcription" and len(_names(w)) == 5
+
+
+# -- since when
+
+
+@pytest.mark.parametrize("name", DAILY)
+@pytest.mark.parametrize("late_s", [15, 60, 1800, 3500])
+def test_a_time_that_passed_before_the_switch_was_turned_on_never_runs(monkeypatch, name, late_s):
+    hour, minute = DAILY[name]
+    w = World([_switched(name)], start=_at(hour, minute) - timedelta(minutes=10))
+    w.go(600 + late_s)
+    monkeypatch.setenv(SWITCHES[name], "on")
+    w.go(3 * 3600, end=0)
+    assert w.procs == []
+    w.go(24 * 3600, end=0)
+    assert _names(w) == [name], "the next day is the first"
+
+
+@pytest.mark.parametrize("name", DAILY)
+def test_switched_on_by_recreating_the_container_is_the_same(monkeypatch, name):
+    """How it is really done: another environment, the same files."""
+    hour, minute = DAILY[name]
+    w = World([_switched(name)], start=_at(hour, minute) - timedelta(minutes=10))
+    w.go(900)
+    monkeypatch.setenv(SWITCHES[name], "on")
+    w = _restarted(w, 30)
+    w.go(2 * 3600, end=0)
+    assert w.procs == []
+
+
+def test_one_switch_does_not_date_another(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(3, 0))
+    w.go(100 * 60, end=0)  # 04:40, after the second one's time
+    monkeypatch.setenv("JOB_ESTATE_DOCS", "on")
+    w.go(3600, end=0)
+    assert _names(w) == ["estate-access"]
+
+
+def test_off_and_on_again_does_not_release_what_passed_in_between_nor_repeat_what_ran(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 10))
+    w.go(300)
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "off")
+    w.go(900)
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w.go(1800, end=0)
+    assert w.procs == []
+    w.go(23 * 3600 + 1200, end=0)
+    assert _names(w) == ["estate-access"], "the next day's"
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "off")
+    w.go(60, end=0)
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w.go(1800, end=0)
+    assert _names(w) == ["estate-access"]
+
+
+def test_the_switch_does_not_stand_in_for_the_door(monkeypatch):
+    """On for days, but the writer role or the schedule switch came only now."""
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "off")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 10))
+    w.go(1200)
+    monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "on")
+    w.go(3600, end=0)
+    assert w.procs == []
+
+
+@pytest.mark.parametrize("name", DAILY)
+@pytest.mark.parametrize("gap", [5, 90, 600, 3000])
+def test_a_restart_neither_loses_nor_repeats_a_daily_slot(monkeypatch, name, gap):
+    monkeypatch.setenv(SWITCHES[name], "on")
+    hour, minute = DAILY[name]
+    w = World([_switched(name)], start=_at(hour, minute) - timedelta(seconds=40))
+    w.go(30)
+    w = _restarted(w, gap)
+    w.go(60)
+    assert _names(w) == [name], "due while the container was away"
+    w = _restarted(w, 30)
+    w.go(3600)
+    assert w.procs == []
+
+
+def test_a_clock_that_was_far_in_the_future_does_not_block_a_daily_job(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_DOCS", "on")
+    World(hs.SWITCHED_JOBS, start=_at(3, 0, day=20)).go(60)
+    w = World(hs.SWITCHED_JOBS, start=_at(3, 0))
+    w.go(2 * 3600, end=0)
+    assert _names(w) == ["estate-docs"]
+
+
+@pytest.mark.parametrize("content", ['5', '[]', '{"estate-docs": 5}', '{"estate-docs": "yesterday"}', 'null', '"x"'])
+def test_an_unreadable_since_costs_the_new_jobs_one_slot_and_the_seven_nothing(monkeypatch, content):
+    monkeypatch.setenv("JOB_ESTATE_DOCS", "on")
+    text = '{"open_since": "2026-12-01T00:00:00", "done": {}, "on_since": %s}' % content
+    jobs = [hs.JOBS[0], *hs.SWITCHED_JOBS]
+    hs.SLOTS_PATH.write_text(text)
+    w = World(jobs, start=_at(4, 45))
+    w.go(1800, end=0)
+    assert w.procs == []
+    hs.SLOTS_PATH.write_text(text)
+    w = World(jobs, start=_at(8, 20))
+    w.go(30)
+    assert _names(w) == ["sync"]
+
+
+def test_a_file_from_before_is_read_and_ours_says_the_same_to_code_from_before(monkeypatch):
+    hs.SLOTS_PATH.write_text('{"open_since": "2026-12-01T00:00:00", "done": {"sync": "2026-12-02T00:00:00"}}')
+    monkeypatch.setenv("JOB_ESTATE_DOCS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 0))
+    w.go(3000, end=0)
+    assert _names(w) == ["estate-docs"]
+    raw = json.loads(hs.SLOTS_PATH.read_text())
+    assert raw["open_since"] == "2026-12-01T00:00:00" and raw["done"]["sync"] == "2026-12-02T00:00:00"
+    assert set(raw) == {"open_since", "done", "on_since"}
+    monkeypatch.setenv("JOB_ESTATE_DOCS", "off")
+    w.go(60)
+    assert json.loads(hs.SLOTS_PATH.read_text()) == {
+        "open_since": "2026-12-01T00:00:00", "done": {"sync": "2026-12-02T00:00:00"}}, "nothing of it stays behind"
+
+
+def test_a_switch_that_cannot_be_written_down_is_not_on_yet(monkeypatch):
+    """Otherwise a restart would date it later than the job believed."""
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 10))
+    real = hs.write_json_atomic
+
+    def full(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(hs, "write_json_atomic", full)
+    w.go(300)
+    assert w.s.on_since == {}
+    monkeypatch.setattr(hs, "write_json_atomic", real)
+    w.go(1800, end=0)
+    assert _names(w) == ["estate-access"], "written down before its time came"
+
+
+# -- a run in flight
+
+
+def _a_run_is_in_flight():
+    hs.pipeline_lock.LOCK_PATH.write_text("half a record")  # fresh and unreadable: held
+    assert hs.pipeline_lock.lock_status()[0] == hs.pipeline_lock.LOCK_HELD
+
+
+@pytest.mark.parametrize("name", DAILY)
+def test_a_daily_job_waits_for_a_run_and_does_not_use_up_its_day(monkeypatch, name):
+    monkeypatch.setenv(SWITCHES[name], "on")
+    hour, minute = DAILY[name]
+    w = World([_switched(name)], start=_at(hour, minute) - timedelta(seconds=40))
+    _a_run_is_in_flight()
+    w.go(40 * 60, end=0)
+    assert w.procs == []
+    hs.pipeline_lock.LOCK_PATH.unlink()
+    w.go(60, end=0)
+    assert _names(w) == [name]
+
+
+def test_the_transcription_job_and_the_seven_do_not_wait_for_a_run(monkeypatch):
+    monkeypatch.setenv("JOB_TRANSCRIPTION", "on")
+    _a_run_is_in_flight()
+    w = World(hs.JOBS + hs.SWITCHED_JOBS, start=_at(7, 0))
+    w.go(30)
+    assert "transcription" in _names(w) and "folder-watch" in _names(w)
+
+
+def test_the_estate_jobs_run_one_after_the_other(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    monkeypatch.setenv("JOB_ESTATE_DOCS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 15))
+    w.go(6 * 60)
+    w.s.running["estate-access"].deadline += 3600
+    w.go(20 * 60)
+    assert _names(w) == ["estate-access"], "04:35 found it still at work"
+    w.procs[0].rc = 0
+    w.go(30)
+    assert _names(w) == ["estate-access", "estate-docs"]
+
+
+# -- a failure is seen, and hurts nobody else
+
+
+def _beat_now(w):
+    w.s.heartbeat()
+    return json.loads(hs.HEARTBEAT_PATH.read_text())
+
+
+@pytest.mark.parametrize("name", SWITCHES)
+def test_a_failing_new_job_is_in_the_heartbeat_and_the_container_stays_healthy(monkeypatch, name):
+    monkeypatch.setenv(SWITCHES[name], "on")
+    w = World([_switched(name)], start=_at(4, 0))
+    w.go(3600, end=3)
+    beat = _beat_now(w)
+    assert set(beat["last_failed"]) == {name} and name not in beat["last_ok"]
+    assert beat["last_failed"][name]["why"] == "exit 3"
+    assert datetime.fromisoformat(beat["last_failed"][name]["at"]).tzinfo
+    assert hs.health() == (True, "ok")
+
+
+def test_the_next_success_takes_it_out_again(monkeypatch):
+    monkeypatch.setenv("JOB_TRANSCRIPTION", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 0))
+    w.go(600, end=1)
+    assert "last_failed" in _beat_now(w)
+    w.go(1200, end=0)
+    beat = _beat_now(w)
+    assert "last_failed" not in beat and "transcription" in beat["last_ok"]
+
+
+def test_a_new_job_past_its_limit_is_a_failure_too(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 19))
+    w.go(20 * 60)
+    assert w.procs[0].killed and "limit" in _beat_now(w)["last_failed"]["estate-access"]["why"]
+
+
+def test_a_restart_does_not_hide_a_failure_and_a_switch_that_is_off_does(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 19))
+    w.go(120, end=1)
+    said = _beat_now(w)["last_failed"]
+    w = _restarted(w, 60)
+    w.go(30)
+    assert _beat_now(w)["last_failed"] == said
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "off")
+    assert "last_failed" not in _beat_now(w)
+
+
+@pytest.mark.parametrize("content", ["", "{half", "[]", '{"last_failed": 5}', '{"last_failed": {"estate-access": 5}}',
+                                     '{"last_failed": {"estate-access": {}}}', '{"last_failed": null}'])
+def test_an_unreadable_heartbeat_is_no_failure(monkeypatch, content):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    hs.HEARTBEAT_PATH.write_text(content)
+    assert "last_failed" not in _beat_now(World(hs.SWITCHED_JOBS))
+
+
+@pytest.mark.parametrize("error", [OSError("no memory"), ValueError("bad"), RuntimeError("x")])
+@pytest.mark.parametrize("name", SWITCHES)
+def test_a_new_job_that_cannot_be_started_does_not_stop_the_tick(monkeypatch, name, error):
+    """A tick that raises writes no heartbeat, and then the container is unhealthy."""
+    monkeypatch.setenv(SWITCHES[name], "on")
+    w = World([_job("watch", every_min=1), *hs.SWITCHED_JOBS], start=_at(4, 0))
+    real, tries = w.s.popen, []
+
+    def broken(cmd, **kw):
+        if cmd[0] != "watch":
+            tries.append(cmd)
+            raise error
+        return real(cmd, **kw)
+
+    w.s.popen = broken
+    assert len(w.go(3600, end=0)) >= 40, "the others go on"
+    assert "could not be started" in _beat_now(w)["last_failed"][name]["why"] and hs.health()[0]
+    if name == "transcription":
+        assert len(tries) <= 5, "its next turn, not every tick"
+
+
+def test_a_daily_job_that_could_not_be_started_has_not_used_up_its_slot(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 19))
+    real, w.s.popen = w.s.popen, lambda *a, **k: (_ for _ in ()).throw(OSError("no memory"))
+    w.go(300)
+    w.s.popen = real
+    w.go(120, end=0)
+    assert _names(w) == ["estate-access"] and "last_failed" not in _beat_now(w)
+
+
+def test_a_lock_that_cannot_be_asked_is_that_jobs_failure(monkeypatch):
+    monkeypatch.setenv("JOB_ESTATE_ACCESS", "on")
+    monkeypatch.setattr(hs.pipeline_lock, "lock_status", lambda: (_ for _ in ()).throw(PermissionError("no")))
+    w = World(hs.SWITCHED_JOBS, start=_at(4, 19))
+    w.go(300)
+    assert w.procs == [] and "PermissionError" in _beat_now(w)["last_failed"]["estate-access"]["why"]
+
+
+def test_one_of_the_seven_that_fails_is_reported_as_it_always_was(monkeypatch):
+    for switch in SWITCHES.values():
+        monkeypatch.setenv(switch, "on")
+    w = World([_job("watch", every_min=1, timeout_min=2)])
+    w.go(120, end=1)
+    w.go(600)
+    assert any(p.killed for p in w.procs)
+    assert set(_beat_now(w)) == {"at", "blocked", "running", "last_ok", "since"} and w.s.last_failed == {}
+
+
+def test_health_does_not_read_the_failures():
+    failed = {n: {"at": "2026-12-02T04:21:00+00:00", "why": "exit 1"} for n in SWITCHES}
+    _beat(last_failed=failed, last_ok=_ok(1))
+    assert hs.health() == (True, "ok")
+    _beat(last_failed=failed, last_ok=_ok(27))
+    assert hs.health()[0] is False, "and they do not hide the pipeline's own"
+
+
+# -- what a person sees
+
+
+SEVEN = ["sync            fixed times    group=acquire", "purchase-audit  every 15 min   group=acquire",
+         "run-now         every 3 min    group=acquire", "folder-watch    every 1 min    group=-",
+         "drive-poll      every 15 min   group=-", "archive-r2      every 60 min   group=-",
+         "drive-audit     fixed times    group=-"]
+
+
+@pytest.mark.parametrize("value", ["off", "on"])
+def test_the_list_says_the_same_of_the_seven_and_the_state_of_the_rest(monkeypatch, capsys, value):
+    for switch in SWITCHES.values():
+        monkeypatch.setenv(switch, value)
+    assert hs.main(["--list"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[:7] == SEVEN
+    assert [ln.split()[0] for ln in lines[7:]] == list(SWITCHES)
+    assert all(ln.endswith(f"{SWITCHES[ln.split()[0]]}={value}") for ln in lines[7:])
+
+
+@pytest.mark.parametrize("on,count", [((), 7), (("JOB_TRANSCRIPTION",), 8), (tuple(SWITCHES.values()), 11)])
+def test_the_start_line_counts_the_jobs_there_are(monkeypatch, capsys, on, count):
+    for switch in on:
+        monkeypatch.setenv(switch, "on")
+    monkeypatch.setattr(hs.signal, "signal", lambda sig, handler: handler())  # stops before the first tick
+    assert hs.loop() == 0
+    assert f"started; {count} jobs; " in capsys.readouterr().out
+
+
+# -- Compose
+
+
+def test_every_switch_is_handed_on_and_off_by_default(service):
+    env = service[0]["environment"]
+    for switch in (*SWITCHES.values(), "TRANSCRIPTION_JOBS_ENABLED", "TRANSCRIPTION_OUTSIDE_WINDOW"):
+        assert env[switch] == "${%s:-off}" % switch
+    assert env["ESTATE_STEPS"] == "${ESTATE_STEPS:-off}" and env["DRIVE_PARITY"] == "${DRIVE_PARITY:-off}"
+
+
+def test_every_setting_the_transcription_tool_reads_is_handed_on_empty(service):
+    text = (PROJECT_ROOT / "app" / "tools" / "transcription_jobs.py").read_text(encoding="utf-8")
+    read = set(re.findall(r'(?:getenv|env_on|_int)\("(TRANSCRIPTION_[A-Z0-9_]+)"', text))
+    env = service[0]["environment"]
+    passed = {k: v for k, v in env.items() if k.startswith("TRANSCRIPTION_")}
+    assert set(passed) == read and len(read) > 10
+    assert all(v in ("${%s:-}" % k, "${%s:-off}" % k) for k, v in passed.items())
+    assert not [k for k in env if "TOKEN" in k and not k.endswith(("_FILE", "_PATH"))], "a path, never a token"
+
+
+def test_empty_is_not_set_for_the_tool(monkeypatch):
+    """What an untouched host hands the tool must be what the tool means by nothing."""
+    from app.tools import transcription_jobs as tj
+
+    item = type("Item", (), {"book_id": "b", "title": "T"})()
+    names = re.findall(r"(TRANSCRIPTION_[A-Z0-9_]+): \$\{\1:-\}", COMPOSE.read_text(encoding="utf-8"))
+    specs = []
+    for value in (None, ""):
+        for name in names:
+            monkeypatch.delenv(name, raising=False)
+            if value is not None:
+                monkeypatch.setenv(name, value)
+        spec = tj.build_spec(item, "a/b.m4b", "0" * 64, 1, 3600.0)
+        spec["code"] = spec["payload"]["model_sha256"] = None  # without these it refuses to start: see below
+        specs.append((spec, tj._int("TRANSCRIPTION_MAX_OPEN", 2, 1, 50), tj._int("TRANSCRIPTION_MAX_BACKLOG", 100, 1, 1000),
+                      tj._int("TRANSCRIPTION_MAX_FAILED", 1, 0, 1000)))
+    assert specs[0] == specs[1] and len(names) > 10
+    monkeypatch.setenv("TRANSCRIPTION_JOBS_ENABLED", "on")
+    monkeypatch.setattr(tj.library_guard, "check", lambda: None)
+    with pytest.raises(tj.Refusal, match="WORKER_COMMIT"):
+        tj.require_ready()
+    with pytest.raises(tj.Refusal, match="QUEUE_URL"):
+        tj.make_client()
+
+
+def test_the_training_folder_is_not_set_unless_the_host_sets_it(service):
+    """Set but empty would be the current folder: the checkout of a public repository."""
+    env = service[0]["environment"]
+    assert "ESTATE_TRAINING_ROOT" in env and env["ESTATE_TRAINING_ROOT"] is None
+
+
+def test_a_host_without_the_training_folder_mounts_exactly_what_it_did(service):
+    targets = [v["target"] for v in service[0]["volumes"] if isinstance(v, dict)]
+    assert targets == ["/library", "/repo", "/credentials", "/repo/.env"]
+    assert [v for v in service[0]["volumes"] if isinstance(v, str)] == [
+        "state:/state", "output:/repo/output_files", "runtime:/repo/runtime", "home:/home/pipeline"]
+
+
+def test_the_example_for_the_training_folder_is_a_compose_file_that_adds_one_safe_mount():
+    yaml = pytest.importorskip("yaml")
+    text = COMPOSE.read_text(encoding="utf-8")
+    lines = text.split("#   services:\n", 1)[1].split("#\n", 1)[0].splitlines()
+    doc = yaml.safe_load("\n".join(["services:", *(ln[4:] for ln in lines)]))
+    assert list(doc) == ["services"] and list(doc["services"]) == ["pipeline"]
+    assert list(doc["services"]["pipeline"]) == ["volumes"]
+    (mount,) = doc["services"]["pipeline"]["volumes"]
+    assert mount["type"] == "bind" and mount["target"] == "/training" and mount["bind"] == {"create_host_path": False}
+    assert mount["source"].startswith("${ESTATE_TRAINING_DIR:?")
+    assert "ESTATE_TRAINING_ROOT=/training" in text
+
+
+def test_the_example_environment_switches_nothing_on():
+    text = (DOCKER_DIR / "env.example").read_text(encoding="utf-8")
+    said = dict(re.findall(r"^([A-Z0-9_]+)=(.*)$", text, re.M))
+    for switch in (*SWITCHES.values(), "TRANSCRIPTION_JOBS_ENABLED"):
+        assert said[switch] == "off"
+    assert not [k for k in said if k.startswith("ESTATE_")]

@@ -1469,8 +1469,11 @@ def test_nothing_of_a_machine_is_written_in_the_new_files():
         assert not [n for n in names if n in text.casefold()], path
 
 
-def test_the_schedule_does_not_start_it():
-    """A person registers it, later."""
-    from app.tools import homelab_scheduler
+def test_the_schedule_does_not_start_it_unless_its_own_switch_says_on(monkeypatch):
+    """A person turns it on, later."""
+    from app.tools import homelab_scheduler as hs
 
-    assert not any("transcription_jobs" in part for j in homelab_scheduler.JOBS for c in j.commands for part in c)
+    starts = [j for j in hs.JOBS + hs.SWITCHED_JOBS if any("transcription_jobs" in part for c in j.commands for part in c)]
+    assert [j.switch for j in starts] == ["JOB_TRANSCRIPTION"] and not any(j in hs.JOBS for j in starts)
+    monkeypatch.delenv("JOB_TRANSCRIPTION", raising=False)
+    assert not starts[0].on
