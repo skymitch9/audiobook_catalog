@@ -393,7 +393,7 @@ class Tick:
             return (f"{len(wanted)} books seem to need a transcript, more than {limit}: that looks like a lost record, not like new "
                     "books. A person who knows better raises TRANSCRIPTION_MAX_BACKLOG")
         failed = {book_part(f["key"]) for f in self.report.failed}
-        stuck = [i.title for i in wanted if book_part(job_key(i.book_id, "")) in failed]
+        stuck = [i.title for i in wanted if book_part(job_key(i.book_id, "0" * 64)) in failed]  # as long as a real key: it may shorten the id
         limit = _int("TRANSCRIPTION_MAX_FAILED", 1, 0, 10000)
         if len(stuck) > limit:
             return (f"{len(stuck)} books that need a transcript have a failed job ({', '.join(stuck[:5])}): that looks like the worker, "
@@ -463,6 +463,7 @@ class Tick:
             if job["id"] not in self.memo.withdrawn:
                 self.memo.withdrawn.append(job["id"])
                 self.memo.save()        # before the call: a kill after it must not make it a person's
+            active_writer.require()
             try:
                 after = self.client.cancel(job["id"])
             except jobq.Refused as e:

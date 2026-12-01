@@ -1207,7 +1207,7 @@ def test_the_image_is_made_of_exact_things():
     text = "\n".join(dockerfile())
     assert re.search(r"^FROM python:3\.12-slim-trixie@sha256:[0-9a-f]{64}$", text, re.M) and text.count("FROM ") == 1
     assert "--require-hashes" in text and "--only-binary :all:" in text
-    assert 'python -c "import faster_whisper, ctranslate2, onnxruntime, av, tokenizers"' in text
+    assert 'python -c "import faster_whisper, ctranslate2, onnxruntime, av, tokenizers; assert ' in text
 
 
 @pytest.mark.parametrize("name, folder", [("Dockerfile", "/opt/worker"), ("Dockerfile.ready-worker", "/opt/jobq")])

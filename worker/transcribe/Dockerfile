@@ -26,7 +26,7 @@ ENV CUDA_WHEELS=/usr/local/lib/python3.12/site-packages/nvidia
 ENV LD_LIBRARY_PATH=${CUDA_WHEELS}/cublas/lib:${CUDA_WHEELS}/cudnn/lib:${CUDA_WHEELS}/cuda_nvrtc/lib
 # Fail the build, not the first book, if a wheel changes its layout.
 RUN for d in cublas cudnn cuda_nvrtc; do test -d "${CUDA_WHEELS}/$d/lib" || exit 1; done
-RUN python -c "import faster_whisper, ctranslate2, onnxruntime, av, tokenizers"
+RUN python -c "import faster_whisper, ctranslate2, onnxruntime, av, tokenizers; assert faster_whisper.__version__ == '1.2.1'"
 
 COPY *.py /opt/worker/transcribe/
 # A .pth file and not PYTHONPATH: the ready worker passes none of its own environment to a
