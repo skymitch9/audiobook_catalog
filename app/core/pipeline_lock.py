@@ -218,12 +218,27 @@ def pid_alive(pid: int) -> bool:
         return _win_pid_alive(pid)
     try:
         os.kill(pid, 0)
-        return True
+        return not _posix_ended(pid)
     except ProcessLookupError:
         return False
     except PermissionError:
         return True  # exists, just owned by someone else
     except OSError:
+        return False
+
+
+def _stat_says_ended(pid_stat: str) -> bool:
+    """Field 3 of /proc/<pid>/stat: Z is a zombie, X is dead."""
+    return pid_stat.rsplit(")", 1)[1].split()[0] in ("Z", "X", "x")
+
+
+def _posix_ended(pid: int) -> bool:
+    """A process that ended and that its parent has not collected (a zombie) still
+    answers signal 0. It holds nothing and can never run again, so it is not alive.
+    Unreadable (macOS has no /proc) means: believe the signal."""
+    try:
+        return _stat_says_ended(Path(f"/proc/{pid}/stat").read_text())
+    except (OSError, IndexError, ValueError):
         return False
 
 

@@ -179,6 +179,24 @@ def test_proc_stat_parser_handles_a_comm_with_spaces_and_parens():
     assert pl._parse_proc_start(pid_stat, proc_stat, 100) == 1700000000 + 2500.0
 
 
+def test_a_zombie_is_not_a_live_holder():
+    assert pl._stat_says_ended("14 (python (odd) name) Z 1 2 3")
+    assert pl._stat_says_ended("14 (python) X 1 2 3")
+    for state in "RSDTtI":
+        assert not pl._stat_says_ended(f"14 (a) Z b) {state} 1 2 3")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX: an ended child stays a zombie until its parent collects it")
+def test_an_ended_child_nobody_collected_is_dead():
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    end = time.time() + 20
+    while time.time() < end and pl.pid_alive(child.pid):
+        time.sleep(0.05)
+    os.kill(child.pid, 0)  # still there for a signal, so this test means something
+    assert not pl.pid_alive(child.pid)
+    child.wait()
+
+
 def test_safety_net_is_much_larger_than_any_observed_run():
     # longest single step seen: ~1h45 (2026-11-23); 24h = 3 schedule slots
     assert pl.WEDGED_LOCK_HOURS >= 3 * 8

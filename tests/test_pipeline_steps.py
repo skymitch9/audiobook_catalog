@@ -802,6 +802,7 @@ def test_sibling_link_friend_env_var_turns_it_off(monkeypatch):
 
 
 def test_step_link_runs_the_same_body(monkeypatch):
+    monkeypatch.setenv("ESTATE_STEPS", "on")  # off by default on Linux, where CI runs
     calls = []
     monkeypatch.setattr(
         sync, "_run_sibling_link",

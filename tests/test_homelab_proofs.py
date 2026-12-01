@@ -536,10 +536,10 @@ def test_e_the_tripwire_itself_works(outside_world):
 def test_e_the_tripwire_sees_names_and_grpc_and_child_processes(outside_world):
     import socket
 
+    grpc = pytest.importorskip("grpc")  # first: a skip after the lookup would leave its record behind
     with pytest.raises(AssertionError):
         socket.getaddrinfo("host.example", 443)
     assert outside_world == ["name lookup: host.example"]
-    grpc = pytest.importorskip("grpc")
     for target in ("host.example:443", "dns:///host.example:443"):
         for opener in (lambda t: grpc.insecure_channel(t),
                        lambda t: grpc.secure_channel(t, grpc.ssl_channel_credentials())):
