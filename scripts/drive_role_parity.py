@@ -502,18 +502,36 @@ def _directory_opener():
     )
 
 
+def _directory_host(url: str) -> str | None:
+    """The host of an address that may be asked, else None."""
+    try:
+        parts = urlsplit(url)
+        return parts.hostname if parts.scheme == "https" and "@" not in parts.netloc else None
+    except ValueError:
+        return None
+
+
+def _directory_settings() -> tuple[str, str]:
+    return os.getenv(DIRECTORY_URL_ENV, "").strip(), os.getenv(DIRECTORY_KEY_ENV, "").strip()
+
+
+def estate_source() -> str:
+    """Where fetch_estate_directory() will look, for the banner. Never the key."""
+    url, key = _directory_settings()
+    if url and key:
+        return _directory_host(url) or f"{DIRECTORY_URL_ENV}, which is not usable"
+    if url or key:
+        return f"nowhere: {DIRECTORY_URL_ENV} and {DIRECTORY_KEY_ENV} must both be set"
+    return "D1 via wrangler"
+
+
 def _directory_body(url: str, key: str):
     """Return (bytes | None, reason | None).
 
     ⚠️ A reason is fixed words, a status code or an exception's TYPE, never its
     text: http.client quotes a malformed header, the key included.
     """
-    try:
-        parts = urlsplit(url)
-        usable = parts.scheme == "https" and parts.hostname and "@" not in parts.netloc
-    except ValueError:
-        usable = False
-    if not usable:
+    if not _directory_host(url):
         return None, f"{DIRECTORY_URL_ENV} is not a plain https address"
 
     deadline = time.monotonic() + DIRECTORY_TIMEOUT_S
@@ -591,8 +609,7 @@ def fetch_estate_directory():
     of raising, so the rest of the report can still run with estate status
     marked UNKNOWN rather than invented.
     """
-    url = os.getenv(DIRECTORY_URL_ENV, "").strip()
-    key = os.getenv(DIRECTORY_KEY_ENV, "").strip()
+    url, key = _directory_settings()
     if url and key:
         body, reason = _directory_body(url, key)
         return _directory_rows(body) if reason is None else (None, reason)
@@ -1697,7 +1714,7 @@ def main() -> int:
     print("Reading Drive permissions...")
     drive_owner_email, drive_perms, non_user_perms = fetch_drive_permissions(args.folder_id)
 
-    print("Reading estate directory (D1 via wrangler)...")
+    print(f"Reading estate directory ({estate_source()})...")
     estate_rows, estate_error = fetch_estate_directory()
     if estate_rows is None:
         print(f"  WARNING: estate directory unreadable — {estate_error}")
@@ -1761,7 +1778,7 @@ def main() -> int:
 
     _emit_json_summary(
         args,
-        _summary_state(args, apply_result),
+        _summary_state(args, apply_result, estate_unreadable=estate_rows is None),
         counts,
         apply_result,
         estate_error if estate_rows is None else None,
@@ -1769,7 +1786,7 @@ def main() -> int:
     return 0
 
 
-def _summary_state(args, apply_result) -> str:
+def _summary_state(args, apply_result, estate_unreadable: bool = False) -> str:
     """The one word STEP 8 and the /status row key off. Deliberately small —
     a status vocabulary that grows a case per edge case stops being readable
     on a dashboard."""
@@ -1785,6 +1802,8 @@ def _summary_state(args, apply_result) -> str:
         return "failed"
     if apply_result["planned"] and not args.commit:
         return "drift-pending"  # a dry run that found real, appliable drift
+    if estate_unreadable:
+        return "estate-unreadable"  # nothing was planned because nothing was known
     return "in-sync"
 
 

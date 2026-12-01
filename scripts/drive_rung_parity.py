@@ -109,6 +109,7 @@ from drive_role_parity import (  # noqa: E402,F401  (path inserted just above)
     RUNG_MIN_DRIVE_LEVEL,
     STORED_SITE_ROLES,
     apply_aliases,
+    estate_source,
     fetch_drive_permissions,
     fetch_estate_directory,
     fetch_site_roles,
@@ -411,7 +412,7 @@ def main() -> int:
     print("Reading Drive permissions...")
     drive_owner_email, drive_perms, _non_user = fetch_drive_permissions(args.folder_id)
 
-    print("Reading estate directory (D1 via wrangler)...")
+    print(f"Reading estate directory ({estate_source()})...")
     estate_rows, estate_error = fetch_estate_directory()
     if estate_rows is None:
         print(f"  WARNING: estate directory unreadable — {estate_error}")

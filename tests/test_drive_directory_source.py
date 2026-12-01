@@ -448,6 +448,7 @@ def test_an_unknown_roster_plans_nothing_and_changes_nobody(run_main, answer, mo
     assert summary["counts"]["ladder_shadow"]["total"] == 0
     assert summary["estateUnreadable"]
     assert_says_nothing(summary["estateUnreadable"])
+    assert summary["state"] == "estate-unreadable"
     assert KEY not in out
     assert "UNREADABLE" in out
 
@@ -462,6 +463,8 @@ def test_the_same_people_give_the_same_decisions_by_either_path(run_main, wrangl
     monkeypatch.delenv(parity.DIRECTORY_KEY_ENV)
     wrangled = run_main()
     assert len(wrangler) == 1
+    assert "Reading estate directory (auth.heygabi.ai)...\n" in https[2]
+    assert "Reading estate directory (D1 via wrangler)...\n" in wrangled[2]
     assert https[0] == wrangled[0] and https[0]
     assert https[1] == wrangled[1]
 
@@ -512,3 +515,221 @@ def test_a_wrangler_failure_is_still_the_same_unknown(monkeypatch, wrangler):
 def test_the_example_file_names_both_and_holds_neither():
     text = (parity.REPO_ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
     assert "ESTATE_DIRECTORY_URL=" in text and "ESTATE_DIRECTORY_KEY=" in text
+
+
+# ── what becomes of the word: sync_to_drive.py's own code, as it stands ─────
+
+
+@pytest.fixture
+def status_doc(monkeypatch):
+    """What STEP 8 writes to the status document, which anyone may read."""
+    from scripts import sync_to_drive as sync
+
+    doc = {}
+    monkeypatch.setattr(sync.pstatus, "set_summary", lambda **kw: doc.update(kw))
+    return sync, doc
+
+
+def step_8(sync, out, capsys):
+    """The real _run_drive_parity, given what the real main() printed."""
+    child = types.SimpleNamespace(returncode=0, stdout=out, stderr="")
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(sync.proc_tree, "run", lambda *a, **k: child)
+        m.setattr(sync, "DRIVE_PARITY_TOKEN", parity.REPO_ROOT / "README.md")  # any file that exists
+        m.delenv("DRIVE_PARITY", raising=False)
+        sync._run_drive_parity()
+    return "".join(capsys.readouterr())
+
+
+WRANGLER_FAILURES = {
+    "exit code": types.SimpleNamespace(returncode=1, stdout="", stderr="not logged in as person@example.com"),
+    "no json": types.SimpleNamespace(returncode=0, stdout="person@example.com", stderr=""),
+    "not success": types.SimpleNamespace(
+        returncode=0, stderr="", stdout='[{"success": false, "results": [{"email": "person@example.com"}]}]'
+    ),
+}
+
+
+@pytest.mark.parametrize("name", ["http 401", "http 503", "timeout", "nobody", *WRANGLER_FAILURES])
+def test_an_unknown_roster_reaches_the_status_document_as_its_own_word(
+    run_main, answer, wrangler, status_doc, monkeypatch, capsys, name
+):
+    sync, doc = status_doc
+    if name in WRANGLER_FAILURES:
+        monkeypatch.setattr(parity.proc_tree, "run", lambda *a, **k: WRANGLER_FAILURES[name])
+        monkeypatch.delenv(parity.DIRECTORY_URL_ENV)
+        monkeypatch.delenv(parity.DIRECTORY_KEY_ENV)
+    else:
+        case = dict(BAD_ANSWERS[name])
+        answer(case.pop("body", b""), **case)
+    changes, summary, out = run_main()
+    assert changes == [] and summary["state"] == "estate-unreadable"
+    printed = step_8(sync, out, capsys)
+    assert doc.pop("driveParityAt")
+    # The document is world-readable: it gets the word and not the reason, which
+    # on the wrangler path can hold an address. The reason is in the local log.
+    assert doc == {
+        "driveParityState": "estate-unreadable",
+        "driveParityDetail": "unexpected state estate-unreadable",
+    }
+    assert f"Estate directory was unreadable this cycle: {summary['estateUnreadable']}" in printed
+    assert KEY not in printed
+
+
+def test_a_readable_roster_still_reports_applied_and_in_sync(run_main, answer, status_doc, monkeypatch, capsys):
+    sync, doc = status_doc
+    answer(good())
+    _, summary, out = run_main()
+    step_8(sync, out, capsys)
+    assert doc["driveParityState"] == "applied"
+    monkeypatch.setattr(parity, "plan_drive_changes", lambda *a: [])
+    _, summary, out = run_main()
+    step_8(sync, out, capsys)
+    assert summary["estateUnreadable"] is None and doc["driveParityState"] == "in-sync"
+
+
+def test_a_report_only_run_is_still_called_that():
+    args = types.SimpleNamespace(apply_to_drive=False, commit=False)
+    assert parity._summary_state(args, None, estate_unreadable=True) == "report-only"
+
+
+# ── the banner ──────────────────────────────────────────────────────────────
+
+HALF = "nowhere: ESTATE_DIRECTORY_URL and ESTATE_DIRECTORY_KEY must both be set"
+UNUSABLE = "ESTATE_DIRECTORY_URL, which is not usable"
+
+
+@pytest.mark.parametrize("url,key,says", [
+    (None, None, "D1 via wrangler"),
+    (" ", "", "D1 via wrangler"),
+    (URL, KEY, "auth.heygabi.ai"),
+    ("https://AUTH.heygabi.ai:8443/x", KEY, "auth.heygabi.ai"),
+    (URL, None, HALF),
+    (None, KEY, HALF),
+    ("http://auth.heygabi.ai/x", KEY, UNUSABLE),
+    (f"https://user:{KEY}@auth.heygabi.ai/x", KEY, UNUSABLE),
+    (KEY, URL, UNUSABLE),  # pasted the wrong way round
+    ("https://[bad/x", KEY, UNUSABLE),
+])
+def test_the_banner_names_the_source_really_used_and_never_the_key(monkeypatch, url, key, says):
+    for name, value in ((parity.DIRECTORY_URL_ENV, url), (parity.DIRECTORY_KEY_ENV, key)):
+        if value is not None:
+            monkeypatch.setenv(name, value)
+    assert parity.estate_source() == says
+
+
+# ── a short roster ──────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("present", [e for e, *_ in PEOPLE])
+def test_a_short_but_well_formed_roster_changes_nobody_who_is_absent(run_main, answer, present):
+    """One person is listed; everybody else is missing, with Drive and rungs and all."""
+    status = next(s for e, s, *_ in PEOPLE if e == present)
+    answer(rows_({"email": present, "status": status}))
+    changes, summary, _ = run_main()
+    assert summary["estateUnreadable"] is None
+    assert {who for _, who, _ in changes} <= {f"id-{present.lower()}"}
+    assert summary["counts"]["ladder_shadow"]["total"] == (1 if present == "guest@example.com" else 0)
+
+
+# ── one person, two addresses, two statuses ─────────────────────────────────
+
+SITE, OTHER = "site@example.com", "other@example.com"
+PAIR = [{"site_account": SITE, "drive_account": OTHER, "note": ""}]
+STATUSES = sorted(parity.DIRECTORY_STATUSES)
+
+
+
+def alias_outcome(answer, site, other, site_first):
+    """(the status the one person is given, what is planned for their Drive)"""
+    rows = [{"email": SITE, "status": site}, {"email": OTHER, "status": other}]
+    answer(rows_(*(rows if site_first else reversed(rows))))
+    estate, _ = parity.fetch_estate_directory()
+    _, folded, _, display = parity.apply_aliases({}, estate, {}, PAIR)
+    assert list(folded) == [SITE]
+    exc = {"measured_at": "2026-08-16", "pending_outreach": {}, "permanent_exceptions": {}, "estate_members_without_drive": set()}
+    perms = {SITE: {"role": "reader", "id": "x", "displayName": ""}}
+    plan = parity.plan_drive_changes(parity.classify("f@example.com", perms, folded, {}, exc, display), exc)
+    return folded[SITE]["status"], [p["action"] for p in plan]
+
+
+DIFFERENT = [(a, b) for a in STATUSES for b in STATUSES if a != b]
+
+
+@pytest.mark.parametrize("site,other", DIFFERENT)
+@pytest.mark.parametrize("site_first", [True, False])
+def test_today_the_last_row_of_an_alias_pair_decides(answer, site, other, site_first):
+    """What apply_aliases does, by either source; not what it should do (below)."""
+    last = other if site_first else site
+    assert alias_outcome(answer, site, other, site_first) == (last, [] if last == "approved" else ["remove"])
+
+
+@pytest.mark.xfail(strict=True, reason="apply_aliases lets the last row win; which address should win is the owner's")
+@pytest.mark.parametrize("site,other", DIFFERENT)
+def test_the_order_of_the_rows_does_not_decide_for_an_alias_pair(answer, site, other):
+    assert alias_outcome(answer, site, other, True) == alias_outcome(answer, site, other, False)
+
+
+@pytest.mark.parametrize("status", STATUSES)
+def test_the_other_address_alone_stands_for_the_person(status):
+    _, folded, _, _ = parity.apply_aliases({}, {OTHER: {"status": status}}, {}, PAIR)
+    assert folded == {SITE: {"status": status}}
+
+
+# ── drive_rung_parity.py reads through the same function ────────────────────
+
+
+@pytest.fixture
+def run_rung(monkeypatch, tmp_path, capsys):
+    import sys
+
+    from scripts import drive_rung_parity as rung
+
+    # It imports the loaders under their bare name: a second copy of the module.
+    loaders = sys.modules[rung.fetch_estate_directory.__module__]
+    exceptions = tmp_path / "e.json"
+    exceptions.write_text(json.dumps({"measured_at": "2026-08-16"}), encoding="utf-8")
+    perms = {e: {"role": r, "id": e, "displayName": ""} for e, r in DRIVE.items()}
+    roles = {e: {"role": r, "uid": e, "displayName": ""} for e, r in SITE_ROLES.items()}
+    monkeypatch.setattr(rung, "fetch_drive_permissions", lambda _: ("folder@example.com", dict(perms), []))
+    monkeypatch.setattr(rung, "fetch_site_roles", lambda: dict(roles))
+    monkeypatch.setattr(sys, "argv", ["x", "--exceptions-file", str(exceptions), "--json-summary"])
+
+    def run(fake):
+        real = loaders._directory_opener
+
+        def opener():
+            o = real()
+            o.add_handler(fake)
+            return o
+
+        with pytest.MonkeyPatch.context() as m:
+            m.setenv(parity.DIRECTORY_URL_ENV, URL)
+            m.setenv(parity.DIRECTORY_KEY_ENV, KEY)
+            m.setattr(loaders, "_directory_opener", opener)
+            assert rung.main() == 0
+        out = "".join(capsys.readouterr())
+        return json.loads(out.split("RUNG_PARITY_JSON ", 1)[1]), out
+
+    return run
+
+
+def test_the_rung_report_reads_the_same_address_and_says_so(run_rung):
+    fake = FakeHttps(body=json.dumps(good()).encode())
+    summary, out = run_rung(fake)
+    assert [r.full_url for r in fake.requests] == [URL]
+    assert "Reading estate directory (auth.heygabi.ai)...\n" in out and "wrangler" not in out
+    assert summary["estate_unreadable"] is False
+    assert summary["role_rungs_without_approved_estate"] == 1  # revoked@, stored as admin
+    assert KEY not in out
+    assert "[approver" not in out and "devops]" not in out
+
+
+@pytest.mark.parametrize("name", ["http 401", "html", "nobody", "email twice", "timeout"])
+def test_the_rung_report_degrades_to_unknown_the_same_way(run_rung, name):
+    case = dict(BAD_ANSWERS[name])
+    body = case.pop("body", b"")
+    summary, out = run_rung(FakeHttps(body=body if isinstance(body, bytes) else json.dumps(body).encode(), **case))
+    assert summary["estate_unreadable"] is True
+    assert summary["role_rungs_without_approved_estate"] == 0
+    assert "WARNING: estate directory unreadable" in out and KEY not in out
