@@ -59,6 +59,7 @@ class World:
 def files(tmp_path, monkeypatch):
     monkeypatch.setattr(hs, "LOG_DIR", tmp_path / "logs")
     monkeypatch.setattr(hs, "HEARTBEAT_PATH", tmp_path / "beat.json")
+    monkeypatch.setattr(hs, "SLOTS_PATH", tmp_path / "slots.json")
     monkeypatch.setattr(hs.proc_tree, "kill_tree", lambda p: setattr(p, "killed", True))
     monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: None)
     monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "on")
@@ -98,6 +99,175 @@ def test_opening_the_door_does_not_release_a_slot_that_passed_while_it_was_shut(
     w.go(600)  # 08:00 passes
     monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "on")
     assert w.go(3600) == []
+
+
+# ---------------------------------------------------------------------------
+# A slot is due for a while, once
+# ---------------------------------------------------------------------------
+
+
+def _sync(**kw):
+    return _job("sync", at=hs._at_8h, **kw)
+
+
+def _at(hour, minute, second=0, day=2):
+    return datetime(2026, 12, day, hour, minute, second)
+
+
+def _restarted(w, after=0):
+    """A new container on the same volume: nothing but the files survives."""
+    return World(list(w.s.jobs), start=w.start + timedelta(seconds=w.t + after))
+
+
+def test_a_slot_is_not_lost_when_no_tick_falls_into_its_minute():
+    w = World([_sync()])
+    w.s.tick()  # 07:59:30
+    w.t = 125
+    w.s.tick()  # 08:01:35: a slow tick, a paused machine, a clock step
+    assert [p.cmd for p in w.procs] == [["sync"]]
+
+
+def test_one_blocked_tick_does_not_clear_a_waiting_slot(monkeypatch):
+    w = World([_job("audit", every_min=15, group="g"), _sync(group="g")])
+    assert w.go(60) == ["audit"], "08:00 found its group busy"
+    monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: "a folder could not be read")
+    w.go(hs.TICK_S)
+    monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: None)
+    w.procs[0].rc = 0
+    assert w.go(60) == ["audit", "sync"]
+
+
+def test_a_library_that_comes_back_within_the_window_gets_its_run_and_later_does_not(monkeypatch):
+    for minutes, ran in ((hs.SLOT_WINDOW_MIN - 5, ["sync"]), (hs.SLOT_WINDOW_MIN + 5, [])):
+        hs.SLOTS_PATH.unlink(missing_ok=True)
+        w = World([_sync()])
+        w.go(15)
+        monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: "not mounted")
+        w.go(minutes * 60)
+        monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: None)
+        assert w.go(3600) == ran, minutes
+
+
+def test_a_group_that_stays_busy_past_the_window_costs_that_slot_and_not_the_next():
+    w = World([_job("audit", every_min=24 * 60, timeout_min=600, group="g"), _sync(group="g")])
+    w.go(5 * 3600)
+    w.procs[0].rc = 0
+    assert w.go(2 * 3600) == ["audit"], "08:00 is hours late by now"
+    assert w.go(2 * 3600) == ["audit", "sync"], "16:00 is on time"
+
+
+def test_the_window_is_bounded_and_far_from_the_next_slot():
+    assert 15 <= hs.SLOT_WINDOW_MIN <= 60
+
+
+@pytest.mark.parametrize("gap", [5, 90, 600, 3000])
+def test_a_restart_neither_loses_nor_repeats_a_slot(gap):
+    w = World([_sync()])
+    w.go(15)  # 07:59:45
+    w = _restarted(w, gap)
+    assert w.go(60) == ["sync"], "due while the container was away"
+    again = _restarted(w, 30)
+    assert again.go(3600) == [], "the slot was started once; a restart during the run does not repeat it"
+
+
+def test_a_restart_long_after_the_slot_starts_nothing_stale():
+    w = World([_sync()])
+    w.go(15)
+    assert _restarted(w, 2 * 3600).go(3600) == []
+
+
+def test_the_first_start_ever_does_not_run_a_slot_that_passed_before_it():
+    assert World([_sync()], start=_at(8, 20)).go(1800) == []
+
+
+def test_switching_on_does_not_run_a_slot_that_passed_while_it_was_off_across_a_restart(monkeypatch):
+    w = World([_sync()])
+    w.go(15)
+    monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "off")
+    w.go(600)
+    monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "on")
+    assert _restarted(w).go(1800) == []
+
+
+def test_receiving_the_writer_role_does_not_run_a_slot_that_passed_before(monkeypatch):
+    real = hs.active_writer.record_path().read_text()
+    hs.active_writer.record_path().write_text('{"host": "", "released_to": "elsewhere"}')
+    w = World([_sync()])
+    w.go(600)
+    hs.active_writer.record_path().write_text(real)
+    assert w.go(1800) == []
+
+
+def test_a_record_that_cannot_be_read_for_a_moment_is_a_short_block(monkeypatch):
+    w = World([_sync()])
+    w.go(15)
+    path = hs.active_writer.record_path()
+    real = path.read_text()
+    path.write_text("{half")
+    w.go(120)
+    path.write_text(real)
+    assert w.go(60) == ["sync"]
+
+
+@pytest.mark.parametrize("back", [30, 90, 1800])
+def test_a_clock_that_steps_back_does_not_run_a_slot_twice(back):
+    w = World([_sync()])
+    assert w.go(60, end=0) == ["sync"]
+    w.start -= timedelta(seconds=back)
+    assert w.go(5400, end=0) == ["sync"]
+
+
+def test_a_clock_that_was_far_in_the_future_does_not_block_the_slots():
+    w = World([_sync()], start=_at(7, 59, 30, day=20))
+    assert w.go(60, end=0) == ["sync"]
+    w = World([_sync()], start=_at(7, 50))
+    w.go(15)
+    assert w.go(1800, end=0) == ["sync"]
+
+
+def test_a_slot_that_cannot_be_written_down_is_not_started(monkeypatch):
+    """Otherwise a restart would run it again."""
+    w = World([_sync()])
+    w.go(15)
+    real = hs.write_json_atomic
+
+    def broken(path, *a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(hs, "write_json_atomic", broken)
+    assert w.go(300) == []
+    monkeypatch.setattr(hs, "write_json_atomic", real)
+    assert w.go(60) == ["sync"]
+
+
+def test_a_command_that_could_not_be_started_has_not_used_up_its_slot():
+    w = World([_sync()])
+    w.go(15)
+    real, w.s.popen = w.s.popen, lambda *a, **k: (_ for _ in ()).throw(OSError("no memory"))
+    with pytest.raises(OSError):
+        w.go(60)
+    w.s.popen = real
+    assert w.go(60) == ["sync"]
+
+
+@pytest.mark.parametrize("content", ["", "{half", "null", "[]", '{"open_since": 5, "done": 7}',
+                                     '{"open_since": null, "done": 7}', '{"open_since": "x", "done": {"sync": "y"}}'])
+def test_an_unreadable_slot_file_starts_nothing_stale(content):
+    hs.SLOTS_PATH.write_text(content)
+    w = World([_sync()], start=_at(8, 20))
+    assert w.go(1800) == []
+    assert w.go(8 * 3600, end=0) == ["sync"]
+
+
+def test_the_weekly_job_has_the_same_window():
+    sunday = datetime(2026, 12, 6, 1, 59, 0)
+    w = World([_job("audit", at=hs._weekly)], start=sunday)
+    w.s.tick()
+    w.t = 600
+    w.s.tick()
+    assert [p.cmd for p in w.procs] == [["audit"]]
+    assert hs._weekly(datetime(2026, 12, 6, 1, 59)) == datetime(2026, 11, 29, 2, 0)
+    assert hs._at_8h(_at(7, 59)) == _at(0, 0) and hs._at_8h(_at(16, 0)) == _at(16, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -494,3 +664,10 @@ def test_a_container_is_one_that_says_so_or_that_docker_marked(monkeypatch, tmp_
 
 def test_the_compose_file_says_it_is_a_container(service):
     assert service[0]["environment"]["PIPELINE_CONTAINER"] == "1"
+
+
+def test_the_example_time_zone_keeps_the_slots_where_they_are_today():
+    """00:00, 08:00 and 16:00 are Phoenix times (no daylight saving). In UTC the same
+    slots would be 17:00, 01:00 and 09:00 there."""
+    text = (DOCKER_DIR / "env.example").read_text(encoding="utf-8")
+    assert re.findall(r"^TZ=(.*)$", text, re.M) == ["America/Phoenix"]

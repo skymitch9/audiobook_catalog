@@ -23,6 +23,13 @@ second container exits at once. Only then may it clear a pipeline lock a predece
 left behind (pipeline_lock.reap_previous_container): pids mean nothing across
 containers. Then it shares the lock, so its own jobs can hold it too, for life.
 
+A SLOT (00:00, 08:00, 16:00; Sunday 02:00) is due for SLOT_WINDOW_MIN after its
+time, once. So a slow tick, a restart, a folder that could not be read for a moment
+or a busy group delays it instead of losing it, and nothing starts hours late. What
+was started is written down BEFORE it starts (pipeline_slots.json), so a restart
+does not repeat it. A slot from before the door was opened by a person (the switch,
+the writer role) never runs: the file also remembers since when it has been open.
+
 GROUPS. The 8-hourly run, the purchase audit and the remote "run now" all
 acquire from Audible, and that stage takes no pipeline lock. On Windows the audit
 asks Task Scheduler whether the 8-hourly task is running; here they are one group
@@ -39,7 +46,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -49,9 +56,14 @@ from app.core.atomic_json import write_json_atomic
 from app.core.instance_lock import SecondInstance
 
 HEARTBEAT_PATH: Path = OUTPUT_DIR / "pipeline_container.json"
+SLOTS_PATH: Path = OUTPUT_DIR / "pipeline_slots.json"
 LOG_DIR: Path = OUTPUT_DIR / "logs"
 TICK_S = 15
 HEARTBEAT_MAX_AGE_S = 180
+# How late a slot may still start. Longer than a restart, a remount, a slow tick or
+# an ordinary purchase audit; with the run's own 2 h wait for the lock
+# (pipeline_schedule) it still begins 5 h before the next slot.
+SLOT_WINDOW_MIN = 60
 # Three missed 8-hour slots. Older than this, the container is not healthy.
 RUN_MAX_AGE_H = 26.0
 LOG_MAX_BYTES = 20 * 1024 * 1024
@@ -65,18 +77,20 @@ class Job:
     name: str
     commands: tuple[tuple[str, ...], ...]
     every_min: int = 0                     # an interval ...
-    at: Callable[[datetime], bool] | None = None  # ... or fixed wall-clock slots
+    at: Callable[[datetime], datetime] | None = None  # ... or wall-clock slots: the last one by now
     timeout_min: int = 60
     group: str = ""
     env: dict = field(default_factory=dict)
 
 
-def _at_8h(now: datetime) -> bool:
-    return now.hour in (0, 8, 16) and now.minute == 0
+def _at_8h(now: datetime) -> datetime:
+    return now.replace(hour=now.hour // 8 * 8, minute=0, second=0, microsecond=0)
 
 
-def _weekly(now: datetime) -> bool:
-    return now.weekday() == 6 and now.hour == 2 and now.minute == 0
+def _weekly(now: datetime) -> datetime:
+    """Sunday 02:00."""
+    slot = now.replace(hour=2, minute=0, second=0, microsecond=0) - timedelta(days=(now.weekday() + 1) % 7)
+    return slot if slot <= now else slot - timedelta(days=7)
 
 
 JOBS: tuple[Job, ...] = (
@@ -109,6 +123,30 @@ def blocked() -> str | None:
     if not run_mode.env_on("PIPELINE_SCHEDULE_ENABLED"):
         return "PIPELINE_SCHEDULE_ENABLED is off"
     return active_writer.refusal() or library_guard.problem()
+
+
+def switched_off() -> bool:
+    """Shut by a person, as opposed to blocked for now: the schedule switch, or the
+    writer role being elsewhere. A record that cannot be read is blocked for now."""
+    if not run_mode.env_on("PIPELINE_SCHEDULE_ENABLED"):
+        return True
+    got = active_writer.denial()
+    return got is not None and got.kind != active_writer.UNREADABLE
+
+
+def _load_slots() -> tuple[datetime | None, dict[str, datetime]]:
+    """(open since, last slot started per job). Unreadable reads as "never open",
+    which starts nothing that is already past."""
+    try:
+        raw = json.loads(SLOTS_PATH.read_text(encoding="utf-8"))
+        since = raw["open_since"]
+        return (datetime.fromisoformat(since) if since else None,
+                {str(k): datetime.fromisoformat(v) for k, v in raw["done"].items()})
+    except FileNotFoundError:
+        return None, {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        _log(f"{SLOTS_PATH.name} is unreadable ({type(e).__name__}): slots before now will not run")
+        return None, {}
 
 
 # ---------------------------------------------------------------------------
@@ -148,8 +186,7 @@ class Scheduler:
         self.jobs, self.clock, self.now, self.popen = jobs, clock, now, popen
         self.running: dict[str, Running] = {}
         self.last_start: dict[str, float] = {}
-        self.last_slot: dict[str, datetime] = {}
-        self.pending: set[str] = set()
+        self.open_since, self.done = _load_slots()
         self.last_ok: dict[str, str] = {}
         self._why = ""
 
@@ -157,12 +194,33 @@ class Scheduler:
         if job.at is None:
             last = self.last_start.get(job.name)
             return last is None or self.clock() - last >= job.every_min * 60
-        slot = self.now().replace(second=0, microsecond=0)
-        if job.at(slot) and self.last_slot.get(job.name) != slot:
-            # A slot that finds its group busy is kept, not skipped.
-            self.last_slot[job.name] = slot
-            self.pending.add(job.name)
-        return job.name in self.pending
+        now = self.now()
+        slot, window = job.at(now), timedelta(minutes=SLOT_WINDOW_MIN)
+        if now - slot > window or self.open_since is None or slot < self.open_since.replace(second=0, microsecond=0):
+            return False
+        # The slots of one job are far more than a window apart, so the last one
+        # started is the only one that could come round again (a clock stepping back).
+        return self.done.get(job.name) != slot
+
+    def _save_slots(self) -> bool:
+        try:
+            write_json_atomic(SLOTS_PATH, {"open_since": self.open_since and self.open_since.isoformat(),
+                                           "done": {k: v.isoformat() for k, v in self.done.items()}})
+            return True
+        except OSError as e:
+            _log(f"{SLOTS_PATH.name} could not be written ({type(e).__name__})")
+            return False
+
+    def _watch_door(self) -> None:
+        """Remember since when the door has been open, across restarts."""
+        now = self.now()
+        if switched_off():
+            if self.open_since is not None:
+                self.open_since = None
+                self._save_slots()
+        elif self.open_since is None or self.open_since - now > timedelta(minutes=SLOT_WINDOW_MIN):
+            self.open_since = now
+            self._save_slots()
 
     def free(self, job: Job) -> bool:
         if job.name in self.running:
@@ -181,9 +239,20 @@ class Scheduler:
         return Running(job, step, proc, log, self.clock() + job.timeout_min * 60)
 
     def start(self, job: Job) -> None:
-        self.pending.discard(job.name)
+        before = dict(self.done)
+        if job.at:
+            self.done[job.name] = job.at(self.now())
+            if not self._save_slots():  # it would run again after a restart
+                self.done = before
+                return
+        try:
+            self.running[job.name] = self._spawn(job, 0)
+        except OSError:
+            if job.at:
+                self.done = before
+                self._save_slots()
+            raise
         self.last_start[job.name] = self.clock()
-        self.running[job.name] = self._spawn(job, 0)
         if job.every_min > 5 or job.at:
             _log(f"started {job.name}")
 
@@ -217,6 +286,7 @@ class Scheduler:
 
     def tick(self) -> None:
         self.reap()
+        self._watch_door()
         wanted = [j for j in self.jobs if self.due(j)]
         if not wanted:
             return  # the door is only looked at when somebody wants through it
@@ -225,9 +295,6 @@ class Scheduler:
             if why != self._why:
                 _log(f"idle: {why}")
             self._why = why
-            # A slot that passed while the door was shut is gone, so opening it
-            # does not release a run nobody expects.
-            self.pending.clear()
             return
         if self._why:
             _log("the schedules are on")

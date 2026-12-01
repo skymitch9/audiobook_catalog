@@ -39,7 +39,7 @@ services:
     mem_limit: ${PIPELINE_MEM_LIMIT:-8g}
 
     environment:
-      TZ: ${TZ:?the time zone the schedules run in, for example Etc/UTC}
+      TZ: ${TZ:?the time zone the schedules run in, for example America/Phoenix}
       # Who this host is. A container's own host name changes every time it is
       # recreated, so locks and the active-writer record use this instead.
       PIPELINE_HOST_ID: ${PIPELINE_HOST_ID:?a fixed name for this host, also used in the active-writer record}
