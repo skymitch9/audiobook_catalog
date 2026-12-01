@@ -305,6 +305,34 @@ def parse_wmic_cpu(raw: str) -> Optional[float]:
     return float(max(vals)) if vals else None
 
 
+def parse_proc_stat(raw: str) -> Optional[Tuple[int, int]]:
+    """`(busy, total)` jiffies of all processors, from the first line of /proc/stat."""
+    fields = (raw or "").split("\n", 1)[0].split()
+    if len(fields) < 5 or fields[0] != "cpu" or not all(f.isdigit() for f in fields[1:]):
+        return None
+    # user nice system idle iowait irq softirq steal; guest time is inside user already
+    times = [int(f) for f in fields[1:9]]
+    return sum(times) - sum(times[3:5]), sum(times)
+
+
+def _proc_stat_cpu(read=None, sleep=time.sleep) -> Optional[float]:
+    """Percent busy over one second, where the system has /proc/stat (Linux)."""
+    def read_file() -> str:
+        with open("/proc/stat", encoding="ascii") as fh:
+            return fh.read(4096)
+
+    read = read or read_file
+    try:
+        before = parse_proc_stat(read())
+        sleep(1.0)
+        after = parse_proc_stat(read())
+    except (OSError, ValueError):
+        return None
+    if not before or not after or after[1] <= before[1]:
+        return None
+    return 100.0 * (after[0] - before[0]) / (after[1] - before[1])
+
+
 def cpu_utilisation(timeout: float = 25.0) -> Optional[float]:
     """Total CPU utilisation percent, or None when nothing could read it."""
     try:
@@ -318,6 +346,11 @@ def cpu_utilisation(timeout: float = 25.0) -> Optional[float]:
                 return float(value)
         except Exception:
             pass
+
+    if not _WINDOWS:
+        value = _proc_stat_cpu()
+        if value is not None:
+            return value
 
     for cmd, parser in (
         (["typeperf", r"\Processor(_Total)\% Processor Time", "-sc", "1"],
@@ -1037,6 +1070,16 @@ def control_defers_check(state: ControlState, now: Optional[datetime] = None) ->
     return None
 
 
+# ⚠️ Tests patch this, never os.name: pathlib reads os.name.
+_WINDOWS = os.name == "nt"
+
+
+def named_service_account() -> str:
+    """The credential FIREBASE_SERVICE_ACCOUNT names, or "". Not asked on Windows, where
+    this module has always used the file beside the scripts and nothing else."""
+    return "" if _WINDOWS else os.getenv("FIREBASE_SERVICE_ACCOUNT", "").strip()
+
+
 def _firestore_client():
     """Service-account Firestore, or None. Import is deferred and soft so a
     machine without firebase-admin degrades rather than crashing - the same
@@ -1046,7 +1089,7 @@ def _firestore_client():
         from firebase_admin import credentials, firestore
     except Exception:
         return None
-    key_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
+    key_path = named_service_account() or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__)))), "scripts", "firebase_service_account.json")
     if not os.path.exists(key_path):
         return None
@@ -1066,6 +1109,10 @@ def read_control(collection: str = None) -> ControlState:
         # service account (a fresh checkout, CI) must still be able to run the
         # ingester by hand; the owner's pause lives in Firestore and an absent
         # Firestore means the owner has not paused anything.
+        # ⚠️ A credential that is NAMED and does not work is something else: that
+        # machine is meant to see the pause and cannot, so it reads as paused.
+        if named_service_account():
+            return ControlState(readable=False, error="FIREBASE_SERVICE_ACCOUNT names a credential that cannot be used")
         return ControlState(readable=True, error="firestore unavailable (no client)")
     try:
         snap = client.collection(collection).document(CONTROL_DOC).get()

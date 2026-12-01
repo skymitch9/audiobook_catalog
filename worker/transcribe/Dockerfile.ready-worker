@@ -1,0 +1,26 @@
+# The job queue's ready worker on top of the job command's image, because the command runs
+# inside it. The ready worker belongs to the queue and is not in this repository: it comes
+# from a second build context, the folder that holds jobq_client.
+#
+#   docker build -f worker/transcribe/Dockerfile.ready-worker --build-context jobq=<that folder> \
+#     --build-arg BASE=audiobook-transcribe --build-arg CODE_COMMIT=<commit> -t audiobook-ready-worker worker/transcribe
+#
+# The image's own digest cannot be known in here: whoever starts it reads it with
+# `docker image inspect` and sets JOBQ_IMAGE_DIGEST. A job must name that and the commit.
+# Mounted: /run/jobq (worker.json and its token, read-only), /scratch, /models/large-v3.
+ARG BASE
+FROM ${BASE}
+ARG CODE_COMMIT
+USER 0
+RUN test -n "${CODE_COMMIT}" && mkdir -p /scratch /opt/jobq && chown 10011:10011 /scratch
+COPY --from=jobq jobq_client /opt/jobq/jobq_client
+RUN chmod -R a+rX /opt/jobq
+ENV JOBQ_CODE_COMMIT=${CODE_COMMIT}
+USER 10011:10011
+# As the user that will do it, and without any environment, as the ready worker starts a job.
+RUN env -i PATH=/usr/local/bin:/usr/bin:/bin python -m transcribe --help > /dev/null \
+    && python -c "import sys; sys.path.insert(0, '/opt/jobq'); import jobq_client.worker, jobq_client.supervise"
+WORKDIR /scratch
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["python", "-c", "import sys; sys.path.insert(0, '/opt/jobq'); from jobq_client.worker import main; sys.exit(main(['/run/jobq/worker.json']))"]
+CMD []
