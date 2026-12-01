@@ -35,6 +35,7 @@ def _library_guard_isolated(tmp_path, monkeypatch):
 
     monkeypatch.setattr(library_guard, "STATE_PATH", tmp_path / "_guard" / "library_guard.json")
     monkeypatch.setattr(library_guard, "CATALOG_CSV", tmp_path / "_guard" / "catalog.csv")
+    monkeypatch.setattr(library_guard, "EBOOKS_JSON", tmp_path / "_guard" / "ebooks.json", raising=False)
     monkeypatch.setenv("LIBRARY_SENTINEL", "optional")
 
 

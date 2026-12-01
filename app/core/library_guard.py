@@ -24,9 +24,16 @@ Rule 4's baseline is a HIGH-WATER MARK (``output_files/library_guard.json``): it
 only rises by itself, so a slow leak of 1% a run cannot creep past it. It comes
 down one way, ``accept``, run by a person after a deliberate clean-up. With no
 mark yet, the committed ``site/catalog.csv`` is the baseline for the audiobook
-count. ⚠️ NOT upload_manifest.json: measured 2026-12-01, 125 of its 1,553
+count and ``site/ebooks.json`` (when this machine has one) for the ebooks. A state
+file that exists but is null or malformed refuses: it is not "no mark yet".
+⚠️ NOT upload_manifest.json: measured 2026-12-01, 125 of its 1,553
 entries name files that were since renamed or replaced, so a healthy library is
 8% "smaller" than it.
+
+What counts: a file with a book's extension and at least one byte, outside the
+staging pile (app/core/library_layout.py). A folder that vanishes while the tree
+is being counted makes the count start again; a library that will not stand still
+is ``LibraryBusy``, which still refuses a run but is not "missing".
 
     python -m app.core.library_guard status          # what a run would decide
     python -m app.core.library_guard init-sentinel   # once, on the mounted disk
@@ -46,19 +53,26 @@ import csv
 import json
 import os
 import sys
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from app.config import EXTS, OUTPUT_DIR, ROOT_DIR, SITE_CSV_NAME, SITE_DIR
 from app.core.atomic_json import write_json_atomic
+from app.core.library_layout import EXCLUDED_DIR_NAMES
 from app.core.run_mode import EXIT_LIBRARY, RunRefused
 
 SENTINEL_NAME = ".audiobook-library.json"
 STATE_PATH: Path = OUTPUT_DIR / "library_guard.json"
 CATALOG_CSV: Path = SITE_DIR / SITE_CSV_NAME
+EBOOKS_JSON: Path = SITE_DIR / "ebooks.json"
 MIN_ALLOWED_LOSS = 3
+# A clean walk is required; this is how often one is tried when a folder vanishes
+# under it (a sort or a converter is working), and the pause between two tries.
+COUNT_TRIES = 4
+RECOUNT_WAIT_S = 0.5
 
 AUDIO_EXTS = frozenset(e.lower() for e in EXTS)
 EBOOK_EXTS = frozenset({".pdf", ".epub", ".mobi", ".azw3"})  # app.metadata.COMPANION_EXTS
@@ -68,6 +82,15 @@ class LibraryRefused(RunRefused):
     """The library is missing, empty or far too small. Nothing was changed."""
 
     exit_code = EXIT_LIBRARY
+
+
+class LibraryBusy(LibraryRefused):
+    """It is there, but folders come and go while it is being counted. The next
+    look will do; nobody has to repair anything."""
+
+
+class _Vanished(Exception):
+    """Something listed a moment ago is gone: count again."""
 
 
 @dataclass(frozen=True)
@@ -116,17 +139,34 @@ def sentinel_required() -> bool:
 
 
 def load_state() -> dict:
-    """The last known good state; {} when there is none. ⚠️ An unreadable state
-    REFUSES: treating it as "no state" would silently drop the high-water mark."""
+    """The last known good state; {} when there is none. ⚠️ A state that is there
+    but unreadable, null or malformed REFUSES: treating it as "no state" would
+    silently drop the high-water mark."""
     try:
         data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
-    except (OSError, json.JSONDecodeError) as e:
-        raise LibraryRefused(f"{STATE_PATH.name} is unreadable ({type(e).__name__}): the last known size of the "
-                             "library is unknown. Fix or restore the file, or run "
-                             "`python -m app.core.library_guard accept` after checking the library.")
-    return data if isinstance(data, dict) else {}
+    except (OSError, ValueError) as e:  # ValueError: bad JSON, bad UTF-8
+        raise _bad_state(f"unreadable ({type(e).__name__})")
+    if not _well_formed(data):
+        raise _bad_state("malformed")
+    return data
+
+
+def _bad_state(how: str) -> LibraryRefused:
+    return LibraryRefused(f"{STATE_PATH.name} is {how}: the last known size of the library is unknown. Fix or restore "
+                          "the file, or run `python -m app.core.library_guard accept` after checking the library.")
+
+
+def _well_formed(data) -> bool:
+    """Is this something record() or accept() wrote? Both always write a count of
+    at least one audiobook."""
+    def whole(key, least):
+        n = data.get(key, least)
+        return isinstance(n, int) and not isinstance(n, bool) and n >= least
+
+    return (isinstance(data, dict) and "audio" in data and whole("audio", 1) and whole("ebooks", 0)
+            and whole("catalog_rows", 0) and isinstance(data.get("library_id"), (str, type(None))))
 
 
 def _save_state(state: dict) -> None:
@@ -163,18 +203,51 @@ def read_sentinel(root: Path) -> str | None:
         return None
 
 
-def count(root: Path) -> Counts:
-    """Walk the library. An unreadable folder REFUSES rather than counting less."""
+def shelf_rows(path: Path) -> int:
+    """Ebooks the published shelf lists that count() would count; 0 when there is
+    no usable shelf (it is not in git, so a fresh clone has none)."""
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))["ebooks"]
+        paths = [PureWindowsPath(str(r["path"])) for r in rows if isinstance(r, dict) and r.get("path")]
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+    return sum(p.suffix.lower() in EBOOK_EXTS
+               and not any(part.casefold() in EXCLUDED_DIR_NAMES for part in p.parts[:-1]) for p in paths)
+
+
+def _count_once(root: Path) -> tuple[int, int]:
     def fail(e: OSError):
+        if isinstance(e, FileNotFoundError) and e.filename and Path(e.filename) != root:
+            raise _Vanished
         raise LibraryRefused(f"part of the library could not be read ({type(e).__name__}: {e.strerror})")
 
     audio = ebooks = 0
-    for _dir, _dirs, names in os.walk(root, onerror=fail):
+    for folder, dirs, names in os.walk(root, onerror=fail):
+        dirs[:] = [d for d in dirs if d.casefold() not in EXCLUDED_DIR_NAMES]
         for name in names:
             ext = os.path.splitext(name)[1].lower()
-            audio += ext in AUDIO_EXTS
-            ebooks += ext in EBOOK_EXTS
-    return Counts(audio, ebooks, read_sentinel(root))
+            if ext not in AUDIO_EXTS and ext not in EBOOK_EXTS:
+                continue
+            full = False
+            try:
+                full = os.path.getsize(os.path.join(folder, name)) > 0  # an empty file is a missing book
+            except OSError as e:
+                fail(e)
+            audio += full and ext in AUDIO_EXTS
+            ebooks += full and ext in EBOOK_EXTS
+    return audio, ebooks
+
+
+def count(root: Path) -> Counts:
+    """Walk the library. An unreadable folder REFUSES rather than counting less,
+    and only a walk that saw nothing vanish is believed."""
+    for _ in range(COUNT_TRIES):
+        try:
+            audio, ebooks = _count_once(root)
+            return Counts(audio, ebooks, read_sentinel(root))
+        except _Vanished:
+            time.sleep(RECOUNT_WAIT_S)
+    raise LibraryBusy("the library is changing while it is being counted")
 
 
 def _check_sentinel(got: str | None, state: dict) -> None:
@@ -202,10 +275,13 @@ def _check_size(now: Counts, state: dict) -> None:
             f"{allowed_loss(mark, pct)} are missing. If they were removed on purpose, run "
             "`python -m app.core.library_guard accept`."
         )
-    ebook_mark = _int(state, "ebooks")
+    ebook_mark, source = _int(state, "ebooks"), "the last known good run"
+    if not state:
+        ebook_mark, source = shelf_rows(EBOOKS_JSON), "the published shelf"
     ebook_pct = _pct("EBOOK_MAX_SHRINK_PCT", 15.0)
     if too_small(now.ebooks, ebook_mark, ebook_pct):
-        raise LibraryRefused(f"the library holds {now.ebooks} ebooks, but the last known good run had {ebook_mark}")
+        raise LibraryRefused(f"the library holds {now.ebooks} ebooks, but {source} had {ebook_mark}. "
+                             "If they were removed on purpose, run `python -m app.core.library_guard accept`.")
 
 
 def check(root: Path | None = None) -> Counts:

@@ -180,6 +180,7 @@ from app.config import OUTPUT_DIR, ROOT_DIR
 # FILE is separate on purpose; only the decision is shared.
 from app.core.pipeline_lock import pid_alive
 from app.core.library_guard import SENTINEL_NAME
+from app.core.library_layout import EXCLUDED_DIR_NAMES
 from app.core import active_writer
 from app.core.host_identity import host_id, pid_namespace, same_host
 
@@ -198,8 +199,8 @@ LOCK_PATH: Path = OUTPUT_DIR / "audio_archive.lock"
 # ⚠️ Standing rule (MEMORY: "Ignore zzzz_Books_to_be_Converted"): a staging pile
 # of part-files awaiting m4b assembly. Excluded from every library sweep, never
 # tidied, and NOT archived — the assembled m4b is what matters and it lands in
-# an author folder. Compared case-folded against every path segment.
-EXCLUDED_DIR_NAMES = {"zzzz_books_to_be_converted"}
+# an author folder. Compared case-folded against every path segment. The definition
+# is app/core/library_layout.py (EXCLUDED_DIR_NAMES, imported above).
 
 # 100 MiB parts. R2 caps a multipart upload at 10,000 parts -> ~976 GB ceiling
 # per object, against a 4.11 GB largest file. Big enough that a 600 MB mean book

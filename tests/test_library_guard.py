@@ -335,3 +335,195 @@ def test_the_sentinel_is_not_archived_or_listed_as_a_stray_book(lib):
     lg.init_sentinel(lib)
     archivable, unsorted = arch.scan_local(lib)
     assert lg.SENTINEL_NAME not in unsorted and lg.SENTINEL_NAME not in archivable
+
+
+# ---------------------------------------------------------------------------
+# What counts as a book
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("folder", ["zzzz_books_to_be_converted", "zzzz_Books_to_be_Converted",
+                                    "Author 0/zzzz_books_to_be_converted/deep"])
+def test_the_staging_pile_is_not_part_of_the_library(lib, folder):
+    pile = lib / folder
+    pile.mkdir(parents=True)
+    for i in range(50):
+        (pile / f"part {i}.m4a").write_bytes(b"x")
+        (pile / f"part {i}.epub").write_bytes(b"x")
+    got = lg.enter_run()
+    assert (got.audio, got.ebooks) == (100, 20)
+    for p in pile.iterdir():
+        p.unlink()
+    assert lg.problem() is None, "converting the pile is not a loss"
+
+
+def test_the_guard_the_archive_and_the_watcher_share_one_definition():
+    from app.core import library_layout
+    from scripts import archive_audio_r2
+
+    names = library_layout.EXCLUDED_DIR_NAMES
+    assert lg.EXCLUDED_DIR_NAMES is names
+    assert archive_audio_r2.EXCLUDED_DIR_NAMES is names and fs_watcher.EXCLUDED_DIR_NAMES is names
+
+
+def test_a_zero_byte_book_is_a_missing_book(lib):
+    lg.enter_run()
+    for p in list(lib.rglob("*.m4b"))[:50]:
+        p.write_bytes(b"")
+    assert lg.count(lib).audio == 50
+    with pytest.raises(lg.LibraryRefused, match="are missing"):
+        lg.check()
+
+
+def test_a_library_of_empty_files_is_an_empty_library(lib):
+    for p in lib.rglob("*.*"):
+        p.write_bytes(b"")
+    with pytest.raises(lg.LibraryRefused, match="no audiobooks at all"):
+        lg.check()
+
+
+# ---------------------------------------------------------------------------
+# A state file that exists is never "the first run"
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("content", [
+    b"null", b"[]", b"{}", b'"text"', b"5", b"", b"{half", bytes([255, 254, 123]), b'{"ebooks": 3}',
+    b'{"audio": 0}', b'{"audio": "many"}', b'{"audio": null}', b'{"audio": true}', b'{"audio": -5}',
+    b'{"audio": 100, "ebooks": "x"}', b'{"audio": 100, "library_id": 7}', b'{"audio": 1.5}',
+])
+def test_a_null_or_malformed_state_refuses_and_names_the_way_out(lib, content):
+    lg.enter_run()
+    lg.STATE_PATH.write_bytes(content)
+    for p in list(lib.rglob("*.m4b"))[:60]:
+        p.unlink()
+    with pytest.raises(lg.LibraryRefused, match="library_guard accept"):
+        lg.enter_run()
+    assert lg.STATE_PATH.read_bytes() == content
+    assert lg.main(["accept"]) == 0
+    assert lg.main(["status"]) == 0 and _state()["audio"] == 40
+
+
+def test_every_state_this_module_writes_is_one_it_reads(lib):
+    lg.enter_run()
+    assert lg.load_state()["audio"] == 100
+    lg.accept(lib)
+    assert lg.load_state()["audio"] == 100
+    lg.init_sentinel(lib)
+    lg.enter_run()
+    assert lg.load_state()["library_id"] == lg.read_sentinel(lib)
+
+
+# ---------------------------------------------------------------------------
+# The first run and the ebooks
+# ---------------------------------------------------------------------------
+
+
+def _shelf(n, suffix="epub", folder="A"):
+    lg.EBOOKS_JSON.parent.mkdir(parents=True, exist_ok=True)
+    lg.EBOOKS_JSON.write_text(json.dumps({"ebooks": [{"path": f"{folder}/{i}.{suffix}"} for i in range(n)]}),
+                              encoding="utf-8")
+
+
+def test_the_first_run_takes_the_published_shelf_as_the_ebook_baseline(lib):
+    _shelf(100)
+    with pytest.raises(lg.LibraryRefused, match="20 ebooks, but the published shelf had 100"):
+        lg.check()
+    _shelf(21)
+    lg.check()
+
+
+def test_the_shelf_baseline_counts_only_what_the_guard_counts(lib):
+    _shelf(100, "kepub")
+    lg.check()
+    _shelf(100, folder="zzzz_Books_to_be_Converted")
+    lg.check()
+
+
+@pytest.mark.parametrize("content", [None, "", "null", "[]", '{"ebooks": 5}', '{"ebooks": [null, 7]}'])
+def test_no_shelf_is_no_baseline(lib, content):
+    if content is not None:
+        _shelf(0)
+        lg.EBOOKS_JSON.write_text(content, encoding="utf-8")
+    lg.check()
+
+
+def test_a_recorded_mark_wins_over_the_published_shelf(lib):
+    lg.enter_run()
+    _shelf(100)
+    lg.check()
+
+
+# ---------------------------------------------------------------------------
+# A folder that goes away while it is being counted
+# ---------------------------------------------------------------------------
+
+
+def _vanishing(monkeypatch, victim, times):
+    """os.walk, with `victim` removed after it was listed and before it is read."""
+    import shutil
+
+    real, left = os.walk, [times]
+
+    def walk(top, onerror=None, **k):
+        gen = real(top, onerror=onerror, **k)
+        yield next(gen)
+        if left[0]:
+            left[0] -= 1
+            shutil.rmtree(victim)
+        yield from gen
+
+    monkeypatch.setattr(lg.os, "walk", walk)
+    monkeypatch.setattr(lg, "RECOUNT_WAIT_S", 0)
+
+
+def test_a_folder_removed_during_the_count_is_counted_again_and_is_not_a_missing_library(lib, monkeypatch):
+    (lib / "Gone").mkdir()
+    _vanishing(monkeypatch, lib / "Gone", 1)
+    assert lg.check().audio == 100
+
+
+def test_the_recount_does_not_weaken_the_guard(lib, monkeypatch):
+    """The folder that vanished held 10 books: the recount is complete and says so."""
+    lg.enter_run()
+    _vanishing(monkeypatch, lib / "Author 9", 1)
+    with pytest.raises(lg.LibraryRefused, match="holds 90 audiobooks"):
+        lg.check()
+
+
+def test_a_library_that_never_stands_still_is_busy_and_not_missing(lib, monkeypatch):
+    def walk(top, onerror=None, **k):
+        yield str(top), [], []
+        onerror(FileNotFoundError(2, "gone", os.path.join(str(top), "Author 1")))
+
+    monkeypatch.setattr(lg.os, "walk", walk)
+    monkeypatch.setattr(lg, "RECOUNT_WAIT_S", 0)
+    with pytest.raises(lg.LibraryBusy, match="changing while it is being counted"):
+        lg.check()
+    assert issubclass(lg.LibraryBusy, lg.LibraryRefused), "a run is still refused"
+
+
+def test_the_root_itself_going_away_during_the_count_is_a_missing_library(lib, monkeypatch):
+    def walk(top, onerror=None, **k):
+        onerror(FileNotFoundError(2, "gone", str(top)))
+        return iter(())
+
+    monkeypatch.setattr(lg.os, "walk", walk)
+    with pytest.raises(lg.LibraryRefused, match="could not be read") as exc:
+        lg.check()
+    assert not isinstance(exc.value, lg.LibraryBusy)
+
+
+def test_a_file_that_is_moved_between_the_listing_and_its_size_is_counted_again(lib, monkeypatch):
+    real, left = os.path.getsize, [1]
+
+    def getsize(p):
+        if left[0]:
+            left[0] -= 1
+            os.rename(p, lib / ("moved" + os.path.splitext(p)[1]))  # into a folder already walked
+        return real(p)
+
+    monkeypatch.setattr(lg.os.path, "getsize", getsize)
+    monkeypatch.setattr(lg, "RECOUNT_WAIT_S", 0)
+    got = lg.count(lib)
+    assert got.audio + got.ebooks == 120

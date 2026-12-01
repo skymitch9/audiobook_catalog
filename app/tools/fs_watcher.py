@@ -87,6 +87,7 @@ from typing import Optional
 
 from app.config import EXTS, OUTPUT_DIR, PROJECT_ROOT, ROOT_DIR
 from app.core import active_writer, library_guard, pipeline_lock
+from app.core.library_layout import EXCLUDED_DIR_NAMES
 
 # Tunables — env-overridable so an operator can tighten/loosen without a
 # code change. Defaults are the agreed design numbers.
@@ -108,7 +109,6 @@ NOTICE_HOURS = 6
 # (json sidecars, jpgs, temp files) is noise — but FOLDER structure changes
 # are always tracked regardless of contents.
 WATCH_EXTS = frozenset(e.lower() for e in EXTS) | {".epub"}
-EXCLUDED_DIR_NAMES = frozenset({"zzzz_books_to_be_converted"})
 
 
 def _now() -> float:
