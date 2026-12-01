@@ -5,12 +5,15 @@
 # itself, so the checkout has to outlive the image. No credential is ever copied
 # in. Build context is the repository root (see compose.homelab.yml); only
 # requirements.txt is taken from it.
-FROM python:3.12-slim
+FROM node:22-trixie-slim AS node
+
+FROM python:3.12-slim-trixie
 
 # git + ssh: the pipeline publishes by pushing. ffmpeg: decrypt and remux.
-# nodejs + npm: STEPS 5.7, 5.75 and 5.8 upload through wrangler.
+# node + npm: STEPS 5.7, 5.75 and 5.8 upload through wrangler, which needs
+# Node 22.12 or newer; Debian 13 ships 20, so Node comes from its own image.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git openssh-client ca-certificates ffmpeg nodejs npm tzdata \
+    && apt-get install -y --no-install-recommends git openssh-client ca-certificates ffmpeg tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 # audible-cli is pinned: it is the version whose stored sign-ins and activation
@@ -18,6 +21,11 @@ RUN apt-get update \
 # as a move.
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt "audible-cli==0.3.3" boto3
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 # npx --yes would otherwise fetch wrangler on the first upload.
 ARG WRANGLER_VERSION

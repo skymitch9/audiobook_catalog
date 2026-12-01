@@ -175,7 +175,7 @@ REPO_ROOT = SCRIPT_DIR.parent
 # A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
 if str(REPO_ROOT) not in sys.path:  # run as a plain script
     sys.path.insert(0, str(REPO_ROOT))
-from app.core import active_writer, proc_tree  # noqa: E402
+from app.core import active_writer, proc_tree, run_mode  # noqa: E402
 # Sibling repo — the estate auth Worker owns the D1 database this script reads.
 # Layout: .../vs-code-repos/bookbuddy/audiobook_catalog (REPO_ROOT) and
 #         .../vs-code-repos/catalog-platform/apps/auth-worker — two levels
@@ -1704,5 +1704,6 @@ def _emit_json_summary(args, state: str, counts: dict, apply_result, estate_erro
 
 
 if __name__ == "__main__":
-    active_writer.require_cli("--commit")
+    if not run_mode.drive_parity_home():  # the machine named as its home is not the writer
+        active_writer.require_cli("--commit")
     sys.exit(main())

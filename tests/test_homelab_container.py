@@ -454,7 +454,7 @@ def test_compose_safe_defaults(service):
     env = service[0]["environment"]
     assert env["PIPELINE_SCHEDULE_ENABLED"] == "${PIPELINE_SCHEDULE_ENABLED:-off}"
     assert env["ACTIVE_WRITER_MODE"] == "enforce" and env["LIBRARY_SENTINEL"] == "required"
-    assert env["ESTATE_STEPS"] == "off" and env["SYNC_NON_INTERACTIVE"] == "1"
+    assert env["ESTATE_STEPS"] == "${ESTATE_STEPS:-off}" and env["SYNC_NON_INTERACTIVE"] == "1"
     assert env["PIPELINE_HOST_ID"].startswith("${PIPELINE_HOST_ID:?") and env["TZ"].startswith("${TZ:?")
     assert env["DRIVE_PULL_ENABLED"] == "${DRIVE_PULL_ENABLED:-0}"
     assert env["ACTIVE_WRITER_FILE"].startswith("/state/") and env["SYNC_DATA_DIR"] == "/state"
@@ -471,7 +471,14 @@ def test_compose_never_creates_a_missing_host_folder_and_mounts_the_library_writ
 
 def test_the_image_carries_no_credentials_and_does_not_run_as_root():
     text = (DOCKER_DIR / "Dockerfile").read_text(encoding="utf-8")
-    assert re.findall(r"^COPY .*", text, re.M) == ["COPY requirements.txt /tmp/requirements.txt"]
+    copies = re.findall(r"^COPY .*", text, re.M)
+    # From the checkout: one file. From another image: only Node, which Debian has too old.
+    assert [c for c in copies if "--from=" not in c] == ["COPY requirements.txt /tmp/requirements.txt"]
+    assert {c for c in copies if "--from=" in c} == {
+        "COPY --from=node /usr/local/bin/node /usr/local/bin/node",
+        "COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules",
+    }
+    assert re.findall(r"^FROM .*", text, re.M) == ["FROM node:22-trixie-slim AS node", "FROM python:3.12-slim-trixie"]
     assert "ADD " not in text and re.search(r"^USER pipeline$", text, re.M)
     assert "audible-cli==0.3.3" in text
     ignore = (DOCKER_DIR / "Dockerfile.dockerignore").read_text(encoding="utf-8")

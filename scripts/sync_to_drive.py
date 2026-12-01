@@ -2847,7 +2847,7 @@ def _step_link() -> None:
     worse than redundant — step() marks everything before the key's index in
     the FULL STEPS list done, and against a one-entry scaffold that means
     marking this very step 'done' the moment it starts."""
-    if not run_mode.estate_steps_enabled():
+    if 11 not in run_mode.estate_steps():
         print("  Skipped: the estate steps are off on this machine (ESTATE_STEPS).")
         pstatus.step_detail("link", "skipped: estate steps are off on this machine")
         return
@@ -3213,12 +3213,18 @@ def _mirror_estate_backups(label: str = "[STEP 10] Mirroring the estate backups 
 def _run_estate_steps(mark_link_step: bool = True) -> None:
     """STEPS 9, 10 and 11, in that order, on the machine they belong to. The
     ONE place both cycle paths (and scripts/run_estate_steps.py) call them."""
-    if not run_mode.estate_steps_enabled():
+    here = run_mode.estate_steps()
+    if not here:
         print("\n[STEPS 9-11] Skipped: the estate steps are off on this machine (ESTATE_STEPS).")
         return
-    _publish_docs_snapshot()
-    _mirror_estate_backups()
-    _run_sibling_link(mark_step=mark_link_step)
+    for n in sorted(run_mode.ESTATE_STEP_NUMBERS - here):
+        print(f"\n[STEP {n}] Skipped: it is off on this machine (ESTATE_STEPS).")
+    if 9 in here:
+        _publish_docs_snapshot()
+    if 10 in here:
+        _mirror_estate_backups()
+    if 11 in here:
+        _run_sibling_link(mark_step=mark_link_step)
 
 
 SHELF_COLLECTIONS_SCRIPT = PROJECT_ROOT / "scripts" / "sync_shelf_collections.py"
@@ -3297,6 +3303,12 @@ def _run_drive_parity(label: str = "[STEP 8] Drive ⇄ role parity (report + aut
     import subprocess
 
     print(f"\n{label}...")
+
+    if not run_mode.drive_parity_enabled():
+        # Not a failure and not a silent gap: the panel says who should look.
+        print("  [INFO] Parity SKIPPED: it is off on this machine (DRIVE_PARITY).")
+        _parity_report("skipped", "off on this machine (DRIVE_PARITY)")
+        return
 
     if not DRIVE_PARITY_TOKEN.exists():
         # A named skip, never silence: a machine that never reconciles must be
