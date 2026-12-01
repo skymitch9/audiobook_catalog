@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 from app.config import SITE_DIR
-from app.core import proc_tree
+from app.core import active_writer, audible_stage, proc_tree
 
 PROJECT_ROOT = SITE_DIR.parent
 DEFAULT_OUT = PROJECT_ROOT / "runtime" / "openaudible" / "books"
@@ -407,8 +407,13 @@ def main():
     parser.add_argument("--narrator", default=None, help="write as composer/narrator tag")
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT))
     args = parser.parse_args()
-    dest = download_and_convert(args.asin, args.title, args.profile,
-                                Path(args.out_dir), narrator=args.narrator)
+    with audible_stage.running():
+        why = active_writer.refusal()
+        if why:  # one machine downloads, and one machine owns the Audible sign-in
+            print(f"[REFUSED] {why}")
+            return active_writer.EXIT_NOT_WRITER
+        dest = download_and_convert(args.asin, args.title, args.profile,
+                                    Path(args.out_dir), narrator=args.narrator)
     print(f"OK: {dest} ({dest.stat().st_size/1e6:.0f} MB)")
     return 0
 

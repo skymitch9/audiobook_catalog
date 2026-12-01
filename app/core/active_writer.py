@@ -13,14 +13,13 @@ exceptions built in:
     no record, an unreadable record, or a record naming another machine
     -> this machine does not write.
 
-It is asked by the pipeline lock itself, so everything that takes the lock is
-covered, and by the entry points that write without it: the watchers, the Audible
-downloader, the R2 archive, the Drive pull and the publishing scripts run by
-hand. NOT asked by the estate steps or the ingest lane, which belong to a machine
+It is asked by the pipeline lock itself (before AND after taking it), so everything
+that takes the lock is covered, and by the entry points that write without it: the
+watchers, both Audible downloaders, the R2 archive, the Drive pull and the
+publishing scripts run by hand. NOT asked by the estate steps or the ingest lane, which belong to a machine
 that is not the writer.
 
-Handing over is two commands and a file copy, in an order that has no moment
-with two writers:
+Handing over is two commands and a file copy:
 
     old machine   python -m app.core.active_writer release --to NEW
                   (the old machine is now off)
@@ -28,8 +27,13 @@ with two writers:
     new machine   python -m app.core.active_writer claim
                   (works only if the record says it was released to it)
 
-Others: ``status``; ``init``, for the very first record on the machine that is
-the writer today; ``force-claim --from OLD --old-machine-is-off``, for an old
+``release`` refuses while a run, the R2 archive or an Audible acquisition is at work
+on this machine; it takes their locks while it writes the record. It cannot see a
+tool that takes none of them (``drive_pull``, the older one-off scripts), so every
+scheduled task has to be disabled AND no longer running first.
+
+Others: ``status``; ``init --this-is-the-first-writer HOST``, for the very first
+record on the machine that is the writer today; ``force-claim --from OLD --old-machine-is-off``, for an old
 machine that died and cannot release; ``take-lock --from OLD``, see
 pipeline_lock.take_over.
 
@@ -39,18 +43,22 @@ force-claim while the old machine was in fact alive, are two writers. The
 commands refuse every way of getting there without a person saying so; only a
 record on shared storage makes it impossible.
 
-ACTIVE_WRITER_MODE=shadow logs what would have been refused and lets it through,
-for proving the record on the machine that already writes. Anything else enforces.
+ACTIVE_WRITER_MODE=shadow excuses ONE thing, a record that does not exist yet, for
+the first rollout on the machine that already writes. A record that is there (naming
+another machine, released, unreadable) is enforced in shadow too, and nothing is
+released or claimed while it is on. Anything else enforces.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 from app.config import OUTPUT_DIR
 from app.core.atomic_json import write_json_atomic
@@ -59,9 +67,23 @@ from app.core.run_mode import EXIT_NOT_WRITER, RunRefused
 
 
 class NotActiveWriter(RunRefused):
-    """This machine is not the one that may write."""
+    """This machine is not the one that may write. ``kind`` says which refusal."""
 
     exit_code = EXIT_NOT_WRITER
+
+    def __init__(self, msg: str, kind: str = ""):
+        super().__init__(msg)
+        self.kind = kind
+
+
+# Why a machine may not write. The first two mean nobody knows who the writer is;
+# the third means this machine knows that it is not.
+NO_RECORD, UNREADABLE, NOT_THIS_ONE = "no-record", "unreadable", "not-this-one"
+
+
+class Denial(NamedTuple):
+    kind: str
+    why: str
 
 
 def record_path() -> Path:
@@ -76,43 +98,57 @@ def read() -> dict | None:
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as e:
-        raise NotActiveWriter(f"the active-writer record is unreadable ({type(e).__name__}), so no machine may write")
-    if not isinstance(data, dict):
-        raise NotActiveWriter("the active-writer record is malformed, so no machine may write")
+        raise NotActiveWriter(f"the active-writer record is unreadable ({type(e).__name__}), so no machine may write",
+                              UNREADABLE)
+    if not isinstance(data, dict) or not (data.get("host") or data.get("released_to")):
+        raise NotActiveWriter("the active-writer record is malformed, so no machine may write", UNREADABLE)
     return data
 
 
-def _denied() -> str | None:
+def _denied() -> Denial | None:
     try:
         rec = read()
     except NotActiveWriter as e:
-        return str(e)
+        return Denial(e.kind, str(e))
     me = host_id()
     if rec is None:
-        return (f"no active-writer record on this machine ({me}), so it may not write. If this IS the writer: "
-                "`python -m app.core.active_writer init`.")
+        return Denial(NO_RECORD, (
+            f"no active-writer record on this machine ({me}), so it may not write. If another machine was the writer: "
+            f"`release --to {me}` there, copy its record here, then `python -m app.core.active_writer claim`. Only if "
+            "no machine was ever named as the writer: "
+            f"`python -m app.core.active_writer init --this-is-the-first-writer {me}`."))
     named = str(rec.get("host") or "")
     if named and same_host(named, me):
         return None
     if named:
-        return f"{named} is the active writer, not this machine ({me})"
-    to = str(rec.get("released_to") or "nobody")
-    return f"the writer role was released to {to} and not claimed yet; this machine is {me}"
+        return Denial(NOT_THIS_ONE, f"{named} is the active writer, not this machine ({me})")
+    return Denial(NOT_THIS_ONE, f"the writer role was released to {rec['released_to']} and not claimed yet; "
+                                f"this machine is {me}")
+
+
+def in_shadow() -> bool:
+    return (os.getenv("ACTIVE_WRITER_MODE") or "").strip().lower() == "shadow"
+
+
+def denial() -> Denial | None:
+    """Why this machine may not write, or None when it may."""
+    got = _denied()
+    if got and got.kind == NO_RECORD and in_shadow():
+        print(f"[active-writer] SHADOW: would have refused: {got.why}", file=sys.stderr, flush=True)
+        return None
+    return got
 
 
 def refusal() -> str | None:
-    """Why this machine may not write, or None when it may."""
-    why = _denied()
-    if why and (os.getenv("ACTIVE_WRITER_MODE") or "").strip().lower() == "shadow":
-        print(f"[active-writer] SHADOW: would have refused: {why}", file=sys.stderr, flush=True)
-        return None
-    return why
+    """denial() for a caller that only wants the words."""
+    got = denial()
+    return got.why if got else None
 
 
 def require() -> None:
-    why = refusal()
-    if why:
-        raise NotActiveWriter(why)
+    got = denial()
+    if got:
+        raise NotActiveWriter(got.why, got.kind)
 
 
 def require_cli(*only_with: str, unless: str = "") -> None:
@@ -144,35 +180,70 @@ def _epoch(rec: dict | None) -> int:
         return 0
 
 
-def init() -> None:
-    """Name this machine, if nothing was ever named here."""
+def _not_in_shadow(what: str) -> None:
+    """A hand-over is only worth something where the record is enforced."""
+    if in_shadow():
+        raise NotActiveWriter(f"ACTIVE_WRITER_MODE=shadow is set: remove it before you {what} the role")
+
+
+def init(first_writer: str = "") -> None:
+    """Name this machine, if nothing was ever named here. The person says which
+    machine that is, because the refusal text is read on every machine."""
+    if not same_host(first_writer, host_id()):
+        raise NotActiveWriter("a second machine with its own first record is a second writer. If another machine is or "
+                              "was the writer, `claim` the role instead. If this one is the first: "
+                              f"init --this-is-the-first-writer {host_id()}")
     if record_path().exists():
         raise NotActiveWriter("a record already exists; use release/claim (see `status`)")
     _write({"host": host_id(), "epoch": 1})
 
 
-def release(to: str) -> None:
-    """Give the role up. Only the writer can, and not in the middle of a run."""
-    from app.core import pipeline_lock
+@contextlib.contextmanager
+def _nothing_writing():
+    """Hold what a run, the archive and an Audible acquisition hold, so that none
+    of them is at work and none can start. Each asks this record again AFTER it has
+    its lock, so one that slipped past an earlier check is stopped there."""
+    from app.core import audible_stage, file_lock, pipeline_lock
+    from scripts import archive_audio_r2 as archive
 
+    with contextlib.ExitStack() as held:
+        try:
+            held.callback(audible_stage.keep_out().close)
+        except file_lock.Busy:
+            raise NotActiveWriter("an Audible acquisition is running; release when it has ended")
+        try:
+            held.callback(pipeline_lock.acquire("release").release)
+        except pipeline_lock.PipelineLockHeld as e:
+            raise NotActiveWriter(f"a pipeline run is in flight ({e.holder.describe()}); release when it has ended")
+        try:
+            held.callback(archive.ArchiveLock().acquire().release)
+        except archive.ArchiveLockHeld as e:
+            raise NotActiveWriter(f"the R2 archive is uploading ({e}); release when it has ended")
+        yield
+
+
+def release(to: str) -> None:
+    """Give the role up. Only the writer can, and not while anything writes."""
+    _not_in_shadow("release")
     rec = read()
     if rec is None or not same_host(str(rec.get("host") or ""), host_id()):
         raise NotActiveWriter("only the active writer can release the role")
     if not to.strip() or same_host(to, host_id()):
         raise NotActiveWriter("release names the OTHER machine")
-    if pipeline_lock.lock_status()[0] == pipeline_lock.LOCK_HELD:
-        raise NotActiveWriter("a pipeline run is in flight; release when it has ended")
-    _write({"host": "", "released_to": to.strip(), "released_by": host_id(), "epoch": _epoch(rec) + 1})
+    with _nothing_writing():
+        _write({"host": "", "released_to": to.strip(), "released_by": host_id(), "epoch": _epoch(rec) + 1})
 
 
 def claim() -> None:
     """Take the role this machine was given."""
+    _not_in_shadow("claim")
     rec = read()
     if rec is None:
         raise NotActiveWriter("no record to claim: copy it from the old machine after `release --to "
                               f"{host_id()}`")
     if rec.get("host") or not same_host(str(rec.get("released_to") or ""), host_id()):
-        raise NotActiveWriter(_denied() or "this machine is already the writer")
+        got = _denied()
+        raise NotActiveWriter(got.why if got else "this machine is already the writer")
     _write({"host": host_id(), "epoch": _epoch(rec) + 1, "claimed_from": rec.get("released_by")})
 
 
@@ -188,18 +259,28 @@ def force_claim(old: str, old_machine_is_off: bool) -> None:
 
 
 def _status() -> int:
-    why = _denied()
+    """What a run on this machine would be told, shadow included."""
+    got, shadow = _denied(), in_shadow()
+    excused = got is not None and shadow and got.kind == NO_RECORD
     print(f"this machine : {host_id()}")
     print(f"record       : {record_path()}")
-    print("may write    : " + ("yes" if why is None else f"NO - {why}"))
-    return 0 if why is None else EXIT_NOT_WRITER
+    if shadow:
+        print("mode         : SHADOW IS ON (ACTIVE_WRITER_MODE): a missing record is excused, nothing else is")
+    if got is None:
+        print("may write    : yes")
+    elif excused:
+        print(f"may write    : yes, ONLY because of shadow - {got.why}")
+    else:
+        print(f"may write    : NO - {got.why}")
+    return 0 if got is None or excused else EXIT_NOT_WRITER
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("status", "init", "claim"):
+    for name in ("status", "claim"):
         sub.add_parser(name)
+    sub.add_parser("init").add_argument("--this-is-the-first-writer", dest="first", default="", metavar="HOST")
     sub.add_parser("release").add_argument("--to", required=True, metavar="HOST")
     forced = sub.add_parser("force-claim")
     forced.add_argument("--from", dest="old", required=True, metavar="HOST")
@@ -208,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.cmd == "init":
-            init()
+            init(args.first)
         elif args.cmd == "release":
             release(args.to)
         elif args.cmd == "claim":
@@ -223,8 +304,8 @@ def main(argv: list[str] | None = None) -> int:
     except RunRefused as e:
         print(f"REFUSED: {e}")
         return EXIT_NOT_WRITER
-    _status()
-    return 0
+    code = _status()
+    return code if args.cmd == "status" else 0
 
 
 if __name__ == "__main__":

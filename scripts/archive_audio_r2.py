@@ -906,6 +906,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         # LastTaskResult here would train everyone to ignore this task's status.
         print(f"Another archive run is in flight — {held}. Nothing to do.")
         return 0
+    # Again, now that the lock is ours: `active_writer release` writes the record
+    # while holding it, and reading the manifest above can take a while.
+    why = active_writer.refusal()
+    if why:
+        lock.release()
+        print(f"[REFUSED] {why}")
+        return active_writer.EXIT_NOT_WRITER
 
     started = time.time()
     uploaded: List[str] = []

@@ -56,6 +56,15 @@ def _this_machine_is_the_writer(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("ACTIVE_WRITER_FILE", str(record))
 
 
+@pytest.fixture(autouse=True)
+def _kernel_locks_isolated(tmp_path_factory, monkeypatch):
+    """No test may hold, or be stopped by, a lock file of the real machine."""
+    from app.core import audible_stage
+
+    folder = tmp_path_factory.mktemp("kernel_locks")
+    monkeypatch.setattr(audible_stage, "LOCK_PATH", folder / "audible_acquire.lock")
+
+
 # ---------------------------------------------------------------------------
 # The offline tripwire (2026-11-30, homelab port).
 #

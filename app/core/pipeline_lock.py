@@ -510,6 +510,13 @@ def _do_acquire(lock: PipelineLock) -> None:
                 f.write(data)
             lock._acquired = True
             lock._holder = LockHolder(**payload)
+            # Again, now that the lock is ours: `active_writer release` writes the
+            # record while holding it, and the first check may be older than that.
+            try:
+                active_writer.require()
+            except BaseException:
+                lock.release()
+                raise
             return
 
     raise RuntimeError(
