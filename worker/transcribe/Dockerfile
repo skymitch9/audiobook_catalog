@@ -1,0 +1,45 @@
+# The transcription worker's job command, for a Linux host with an NVIDIA card and the
+# NVIDIA container runtime. The build context is THIS folder:
+#
+#   docker build -t audiobook-transcribe worker/transcribe
+#
+# No model, no book and no credential is in the image. The model folder is mounted
+# read-only at /models/large-v3; at run time the container needs no network:
+#
+#   docker run --rm --gpus all --network none --read-only --cap-drop ALL \
+#     --mount type=bind,src=<model folder>,dst=/models/large-v3,readonly \
+#     --mount type=volume,dst=/work ... audiobook-transcribe --batch-size 8
+FROM python:3.12-slim-trixie
+
+# ffmpeg and ffprobe only. --no-install-recommends keeps the display drivers out.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --no-deps -r /tmp/requirements.txt && pip check
+
+# The loader reads this when a process starts, so it must be set before python is.
+ENV CUDA_WHEELS=/usr/local/lib/python3.12/site-packages/nvidia
+ENV LD_LIBRARY_PATH=${CUDA_WHEELS}/cublas/lib:${CUDA_WHEELS}/cudnn/lib:${CUDA_WHEELS}/cuda_nvrtc/lib
+# Fail the build, not the first book, if a wheel changes its layout.
+RUN for d in cublas cudnn cuda_nvrtc; do test -d "${CUDA_WHEELS}/$d/lib" || exit 1; done
+
+COPY *.py /opt/worker/transcribe/
+
+# Whoever runs the job writes into mounted folders; the ids are the ready worker's to choose.
+RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin worker \
+    && mkdir -p /work /models && chown worker:worker /work
+USER worker
+
+ENV PYTHONPATH=/opt/worker \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONIOENCODING=utf-8 \
+    HF_HUB_OFFLINE=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    TRANSCRIBE_MODEL_DIR=/models/large-v3 \
+    TRANSCRIBE_WORK_DIR=/work
+VOLUME /work
+
+ENTRYPOINT ["python", "-m", "transcribe"]

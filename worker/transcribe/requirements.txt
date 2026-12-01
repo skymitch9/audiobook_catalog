@@ -1,0 +1,37 @@
+# Exact versions, taken from the environment that made every transcript so far.
+# Installed with --no-deps: what is not listed here is not there.
+#
+# av 18.1.0 is YANKED on PyPI (seen 2026-12-01). An exact pin still installs a yanked
+# release; a deleted one would not. It is imported by faster-whisper but decodes nothing
+# here: ffmpeg does that, and the model is given samples.
+faster-whisper==1.2.1
+ctranslate2==4.8.1
+av==18.1.0
+onnxruntime==1.29.0
+tokenizers==0.23.1
+numpy==2.5.2
+huggingface_hub==1.28.0
+
+# CUDA 12 libraries as wheels: the host needs a driver and the container runtime, no toolkit.
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cudnn-cu12==9.24.0.43
+nvidia-cuda-nvrtc-cu12==12.9.86
+
+# What the ones above import.
+anyio==4.14.2
+certifi==2026.7.22
+click==8.4.2
+filelock==3.32.3
+flatbuffers==25.12.19
+fsspec==2026.7.0
+h11==0.16.0
+hf-xet==1.6.0
+httpcore==1.0.9
+httpx==0.28.1
+idna==3.19
+packaging==26.3
+protobuf==7.35.1
+PyYAML==6.0.3
+setuptools==84.0.0
+tqdm==4.70.0
+typing_extensions==4.16.0
