@@ -196,6 +196,7 @@ def test_run_step_body_success_calls_finish_run_success(monkeypatch, isolated_en
 
 
 def test_run_step_body_failure_never_calls_finish_run_success(monkeypatch, isolated_env):
+    monkeypatch.setattr(sync.library_guard, "enter_run", lambda dry_run=False: None)
     fake_status = isolated_env
 
     def boom():

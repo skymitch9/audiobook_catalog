@@ -33,6 +33,7 @@ sys.path.insert(0, str(_HERE.parent))
 sys.path.insert(0, str(_HERE))
 
 import audit_drive_vs_local as A  # noqa: E402  (sibling Drive client)
+from app.core import library_guard  # noqa: E402
 from app.core.drive_pull import ALL_EXTS, plan_pull  # noqa: E402
 from app.core.run_mode import DriveAuthError  # noqa: E402
 
@@ -75,9 +76,16 @@ def main() -> int:
             }))
 
     try:
+        if args.enforce:
+            # An unmounted library looks like "everything is missing locally",
+            # and this would download all of it into the empty mount point.
+            library_guard.check(A.LIBRARY_ROOT)
         service = A.build_drive_service()
     except DriveAuthError as e:
         print(f"[ERROR] Drive auth failed: {e}")
+        return e.exit_code
+    except library_guard.LibraryRefused as e:
+        print(f"[ERROR] Nothing pulled: {e}")
         return e.exit_code
 
     drive = A.get_all_drive_files(service)

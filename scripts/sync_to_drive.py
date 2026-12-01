@@ -81,6 +81,8 @@ from app.core import pipeline_schedule
 from app.core.atomic_json import write_json_atomic
 # Interactive or not, the refusals and their exit codes (2026-11-30 wedge).
 from app.core import run_mode
+# Is the library really here? Asked before anything is uploaded or published.
+from app.core import library_guard
 # The one rule for a persisted library path (written POSIX, read either way).
 from app.core import path_keys
 # Every subprocess a run starts: its timeout ends the whole tree, and it can
@@ -1712,6 +1714,10 @@ def _run_pipeline_body(
     pstatus.start_run(trigger=trigger)
     print(f"  {pstatus.status_note()}")
 
+    # BEFORE STEP 0b, which would download the whole library back from Drive
+    # into an unmounted disk's empty folder. Raises LibraryRefused (exit 4).
+    library_guard.enter_run(dry_run=dry_run)
+
     # -----------------------------------------------------------------------
     # Step 0: Purchase audit — are recent Audible purchases missing locally?
     # (Book sort breaks OpenAudible's own tracking; this diff is the real
@@ -1830,6 +1836,7 @@ def _run_pipeline_body(
     # — same stance as steps 0, 5.5–5.7.
     # -----------------------------------------------------------------------
     print("\n[STEP 1b] Refreshing ebook manifest (site/ebooks.json)...")
+    library_guard.check()  # still there? a disk can go away between two steps
     try:
         from scripts.build_ebook_manifest import build_manifest
         rc = build_manifest(dry=dry_run)
@@ -1901,6 +1908,8 @@ def _run_pipeline_body(
                     pstatus.EBOOK_MANIFEST_BUILT,
                     detail=f"built, but site/ebooks.json could not be read back: {e}",
                 )
+    except run_mode.RunRefused:
+        raise  # an empty or far smaller shelf must never be published
     except Exception as e:
         print(f"  [WARN] Ebook manifest refresh failed: {e}")
         if not dry_run:
@@ -1912,6 +1921,7 @@ def _run_pipeline_body(
     print("\n[STEP 2] Detecting new books to upload...")
     pstatus.step("detect")
     manifest = load_manifest()
+    library_guard.check()
     new_files = detect_new_books(manifest, just_moved=just_moved)
     print(f"  Found {len(new_files)} new file(s) to upload.")
     pstatus.step_detail("detect", f"{len(new_files)} to upload")
@@ -2161,6 +2171,8 @@ def _run_pipeline_body(
                 pstatus.set_summary(books=_total)
             except Exception:
                 pass
+        except run_mode.RunRefused:
+            raise  # the library went away: stop the run, publish nothing
         except Exception as e:
             print(f"  [WARN] Catalog rebuild failed: {e}")
             pstatus.step_detail("catalog", f"FAILED: {e}")
@@ -2462,6 +2474,7 @@ def _run_rebuild_only_body(trigger: str = "manual") -> None:
         detail="--rebuild-only: STEP 1b is excluded by design",
     )
 
+    library_guard.enter_run()
     print("\n[REBUILD-ONLY] Rebuilding catalog (STEP 5)...")
     pstatus.step("catalog")
     try:
@@ -2477,6 +2490,8 @@ def _run_rebuild_only_body(trigger: str = "manual") -> None:
             pstatus.set_summary(books=_total)
         except Exception:
             pass
+    except run_mode.RunRefused:
+        raise
     except Exception as e:
         print(f"  [WARN] Catalog rebuild failed: {e}")
         pstatus.step_detail("catalog", f"FAILED: {e}")
@@ -2611,6 +2626,8 @@ STEP_INFO: dict[str, dict[str, str]] = {
     "link": {"label": "Link sibling catalogues", "kind": "publishing"},
 }
 STEP_CHOICES: tuple[str, ...] = tuple(STEP_INFO.keys())
+# The steps that read the library folder, or publish what was read from it.
+LIBRARY_STEPS: frozenset[str] = frozenset({"sort", "detect", "upload", "catalog", "publish"})
 
 
 def _step_audit() -> None:
@@ -2861,6 +2878,8 @@ def _run_step_body(step: str, trigger: str) -> None:
         pstatus.EBOOK_MANIFEST_SKIPPED,
         detail=f"single step '{step}': STEP 1b is not part of it",
     )
+    if step in LIBRARY_STEPS:
+        library_guard.enter_run()
     # A handler may return a run-state string (e.g. 'partial' from a failed
     # push in the publish step, F1); handlers that return None mean 'success'.
     handler_state = _STEP_HANDLERS[step]()
@@ -3862,6 +3881,8 @@ def _auto_commit_and_push() -> bool:
     one WARN and return, while finish_run keyed only on upload failures, so the
     panel went green, deploy.yml never fired, and prod silently fell behind."""
     import subprocess
+
+    library_guard.check_publish()  # raises: never commit a shrunken catalogue
 
     try:
         # Check if there are changes to commit

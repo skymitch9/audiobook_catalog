@@ -25,6 +25,19 @@ def _bounded_calls_in_process(monkeypatch):
     monkeypatch.setenv("DISCORD_WEBHOOK", "")
 
 
+@pytest.fixture(autouse=True)
+def _library_guard_isolated(tmp_path, monkeypatch):
+    """No test may read or write the real machine's library baseline: its mark
+    would refuse every three-book test library, and a test's count would become
+    the real run's mark. No sentinel is required either; the tests of that rule
+    ask for it."""
+    from app.core import library_guard
+
+    monkeypatch.setattr(library_guard, "STATE_PATH", tmp_path / "_guard" / "library_guard.json")
+    monkeypatch.setattr(library_guard, "CATALOG_CSV", tmp_path / "_guard" / "catalog.csv")
+    monkeypatch.setenv("LIBRARY_SENTINEL", "optional")
+
+
 # ---------------------------------------------------------------------------
 # The offline tripwire (2026-11-30, homelab port).
 #

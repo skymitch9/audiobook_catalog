@@ -42,6 +42,10 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(fsw, "LOG_PATH", tmp_path / "pipeline_8h.log")
     monkeypatch.setattr(pl, "LOCK_PATH", tmp_path / "pipeline.lock")
 
+    # The library check has its own tests (tests/test_library_guard.py); these
+    # trees hold zero or one fake book.
+    monkeypatch.setattr(fsw.library_guard, "problem", lambda root: None)
+
     clock = {"t": 1_000_000.0}
     monkeypatch.setattr(fsw, "_now", lambda: clock["t"])
 

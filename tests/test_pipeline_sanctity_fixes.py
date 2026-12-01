@@ -119,7 +119,12 @@ def test_stranded_commit_that_will_not_push_returns_false(monkeypatch):
     assert sync._auto_commit_and_push() is False
 
 
-def test_publish_step_reports_partial_on_push_failure(monkeypatch):
+@pytest.fixture
+def library_present(monkeypatch):
+    monkeypatch.setattr(sync.library_guard, "enter_run", lambda dry_run=False: None)
+
+
+def test_publish_step_reports_partial_on_push_failure(library_present, monkeypatch):
     """End-to-end F1 wiring: the standalone 'publish' step must land the run
     card as 'partial' (not green) when the push fails.
 
@@ -142,7 +147,7 @@ def test_publish_step_reports_partial_on_push_failure(monkeypatch):
     assert finished["state"] == "partial"
 
 
-def test_publish_step_reports_success_on_push_ok(monkeypatch):
+def test_publish_step_reports_success_on_push_ok(library_present, monkeypatch):
     monkeypatch.setattr(sync, "_auto_commit_and_push", lambda: True)
     monkeypatch.setattr(sync, "_push_estate_index", lambda *a, **k: None)
     import app.tools.fetch_content_warnings as fcw

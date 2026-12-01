@@ -22,6 +22,7 @@ from app.config import (
     SITE_DIR,
     SITE_INDEX_NAME,
 )
+from app.core import library_guard
 from app.core.catalog_twins import apply_catalog_twins
 from app.core.file_dedupe import dedupe_library
 from app.metadata import extract_metadata, walk_library
@@ -86,6 +87,9 @@ def main() -> None:
         except Exception as e:
             print(f"[WARN] Failed reading {p}: {e}", file=sys.stderr)
 
+    # Before ANYTHING is written: never replace the catalogue with an empty or a
+    # much smaller one (an unmounted disk, or a tag reader that started failing).
+    library_guard.check_catalog(len(rows))
     if not rows:
         print("No audiobook files found.")
         return
@@ -202,4 +206,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except library_guard.LibraryRefused as refused:
+        print(f"[REFUSED] {refused}", file=sys.stderr)
+        sys.exit(refused.exit_code)

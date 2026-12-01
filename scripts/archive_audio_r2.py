@@ -179,6 +179,7 @@ from app.config import OUTPUT_DIR, ROOT_DIR
 # Windows can TERMINATE an unrelated process that reused the pid). The LOCK
 # FILE is separate on purpose; only the decision is shared.
 from app.core.pipeline_lock import pid_alive
+from app.core.library_guard import SENTINEL_NAME
 
 # ---------------------------------------------------------------------------
 # constants
@@ -409,6 +410,8 @@ def iter_library(root: Path) -> Iterator[Tuple[str, os.stat_result]]:
         # a huge staging pile costs nothing to skip.
         dirnames[:] = [d for d in dirnames if d.casefold() not in EXCLUDED_DIR_NAMES]
         for name in filenames:
+            if name == SENTINEL_NAME:
+                continue  # marks the mounted disk (app/core/library_guard.py); not a book
             full = Path(dirpath) / name
             try:
                 rel = normalise_rel(str(full.relative_to(root)))
