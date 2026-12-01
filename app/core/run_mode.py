@@ -71,6 +71,13 @@ def estate_steps_enabled() -> bool:
     return os.name == "nt"
 
 
+def drive_parity_enabled() -> bool:
+    """Does STEP 8 (Drive access against the estate's roles) belong to this
+    machine? It needs the exceptions file, a catalog-platform checkout and a
+    database login. DRIVE_PARITY=off says it does not; anything else leaves it on."""
+    return (os.getenv("DRIVE_PARITY") or "").strip().lower() not in ("0", "false", "no", "off")
+
+
 class RunRefused(RuntimeError):
     """A run that must stop, on purpose, with its own exit code. Every one of
     these propagates through the lock's ``finally``, so the lock is released."""

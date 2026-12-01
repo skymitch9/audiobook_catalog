@@ -3298,6 +3298,12 @@ def _run_drive_parity(label: str = "[STEP 8] Drive ⇄ role parity (report + aut
 
     print(f"\n{label}...")
 
+    if not run_mode.drive_parity_enabled():
+        # Not a failure and not a silent gap: the panel says who should look.
+        print("  [INFO] Parity SKIPPED: it is off on this machine (DRIVE_PARITY).")
+        _parity_report("skipped", "off on this machine (DRIVE_PARITY)")
+        return
+
     if not DRIVE_PARITY_TOKEN.exists():
         # A named skip, never silence: a machine that never reconciles must be
         # distinguishable from one that reconciles and finds nothing.

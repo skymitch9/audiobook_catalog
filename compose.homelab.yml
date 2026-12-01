@@ -55,6 +55,7 @@ services:
       EBOOK_MAX_SHRINK_PCT: ${EBOOK_MAX_SHRINK_PCT:-15}
       MAX_UPLOADS_PER_RUN: ${MAX_UPLOADS_PER_RUN:-150}
       ESTATE_STEPS: "off"                 # STEPS 9-11 stay on the machine they belong to
+      DRIVE_PARITY: ${DRIVE_PARITY:-off}  # STEP 8 needs a checkout and a database login this host lacks
       SYNC_NON_INTERACTIVE: "1"
       DRIVE_PULL_ENABLED: ${DRIVE_PULL_ENABLED:-0}   # off until the first clean week
       # --- where things are, inside the container --------------------------
