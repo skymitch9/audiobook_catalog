@@ -198,6 +198,9 @@ def test_the_speech_found_in_blocks_is_the_speech_of_the_whole_book(extra, per_c
     assert got == [[s["start"], s["end"]] for s in vad.get_speech_timestamps(floats_of(pcm), options)] and len(got) > 10
     assert [a for a, _ in reads] == list(range(0, len(pcm) + (extra == 0), per_call * 512)) and reads[-1][1] == len(pcm)
     assert max(b - a for a, b in reads) <= per_call * 512
+    # The answers themselves: a lost state or past need not move a stretch of speech to be wrong.
+    whole = vad.get_vad_model()(np.pad(floats_of(pcm), (0, 512 - len(pcm) % 512)))
+    assert np.array_equal(windows.speech_probs(vad.get_vad_model().session, read, len(pcm)), whole)
 
 
 def test_the_windows_are_packed_by_the_library_over_the_whole_book():
@@ -1065,6 +1068,15 @@ def test_a_segment_may_start_before_the_one_before_it_does(good):
     overlap(good, 3, 0.7)
     assert good["segments"][3]["start"] < good["segments"][2]["start"]
     check.check(good)
+
+
+@pytest.mark.parametrize("seconds", [0.2, 0.83, 5])
+def test_inside_a_segment_words_do_not_go_back(good, seconds):
+    """They do not in any of the 1,160."""
+    words = good["segments"][3]["words"]
+    words[2]["s"] = round(words[1]["s"] - seconds, 2)
+    with pytest.raises(check.BadTranscript, match="word times"):
+        check.check(good)
 
 
 @pytest.mark.parametrize("seconds", [1.05, 5, 30])

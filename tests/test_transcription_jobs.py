@@ -611,6 +611,9 @@ def test_a_malformed_job_is_reported_and_stops_nobody(waiting, name, paused, mon
     assert (report.placed if paused else report.finished) == [good["key"]], "the other one goes through"
     told = [p["why"] for p in report.problems] + [r["why"] for r in report.rejected]
     assert len(told) >= 1 and waiting.job["state"] != "done" and "new_book.json" not in waiting.files()
+    if "length" in name:
+        # The result may be good: what cannot be judged is not refused, for that would make it again.
+        assert "malformed" in told[0] and report.rejected == [] and waiting.job["state"] == "uploaded"
 
 
 def test_a_malformed_list_entry_is_reported_and_stops_nobody(waiting):

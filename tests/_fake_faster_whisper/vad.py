@@ -18,9 +18,9 @@ class Session:
     def run(self, _, given):
         x, h, c = given["input"], given["h"].copy(), given["c"]
         assert x.dtype == np.float32 and x.shape[1] == 576
-        out, state = np.empty((len(x), 1), dtype="float32"), float(h[0, 0, 0])
+        out, state, keep, take = np.empty((len(x), 1), dtype="float32"), h[0, 0, 0], np.float32(0.4), np.float32(0.6)
         for i, loud in enumerate(np.abs(x).max(1) > 0):
-            state = 0.4 * state + 0.6 * loud
+            state = keep * state + take * np.float32(loud)
             out[i, 0] = state
         h[0, 0, 0] = state
         return out, h, c
