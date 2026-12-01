@@ -444,6 +444,46 @@ def test_d_a_wedged_live_holder_keeps_the_lock_until_the_24h_net(shared, monkeyp
 
 
 # ---------------------------------------------------------------------------
+# (d2) the incident itself: a book is waiting and Drive cannot be used at STEP 3
+# ---------------------------------------------------------------------------
+
+
+def _waiting_book(e):
+    new = e.lib / "An Author Nobody Has Seen" / "Brand New.m4b"
+    new.parent.mkdir()
+    new.write_bytes(b"x")
+    os.utime(new, (time.time() - 86400,) * 2)
+
+
+@pytest.mark.parametrize("argv", [[], ["--upload-only"], ["--step", "upload"], ["--step", "folders"]])
+@pytest.mark.parametrize("trigger", ["scheduled", "manual"])
+@pytest.mark.parametrize("err", [run_mode.DriveUnavailable, run_mode.DriveReauthRequired])
+def test_d_a_drive_auth_error_in_the_real_run_exits_3_and_releases_the_lock(estate, monkeypatch, capsys, trigger, err,
+                                                                            argv):
+    """The 2026-11-30 shape, through the real run body. Swallowing the error and
+    returning used to exit 0, which looks like a run with nothing to do."""
+    from scripts import drive_auth
+
+    _waiting_book(estate)
+
+    def down():
+        raise err("could not reach Google")
+
+    monkeypatch.setattr(drive_auth, "build_drive_service", down)
+    before = _snapshot(estate)
+
+    code = _main(monkeypatch, *argv, trigger=trigger)
+
+    assert code == run_mode.EXIT_AUTH
+    assert not pl.LOCK_PATH.exists(), "the lock must be released"
+    after = _snapshot(estate)
+    assert (after["csv"], after["manifest"]) == (before["csv"], before["manifest"])
+    assert "fail_run" in estate.status and "finish_run" not in estate.status
+    assert "upload_file_to_drive" not in estate.out and "catalogue rebuilt" not in estate.out
+    assert "[REFUSED] could not reach Google" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
 # (e) a dry run reaches nothing
 # ---------------------------------------------------------------------------
 
