@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import PROJECT_ROOT
+from app.core.host_identity import host_id
 
 # Step 0-6 mirror scripts/sync_to_drive.py run_pipeline(). Kept here so the UI
 # can render the whole list greyed out before the run reaches each one.
@@ -131,7 +132,7 @@ def start_run(trigger: str = "scheduled") -> str:
             "trigger": trigger,
             "startedAt": _run_started,
             "updatedAt": _run_started,
-            "host": os.getenv("COMPUTERNAME") or "unknown",
+            "host": host_id(),
             "stepIndex": -1,
             "stepKey": None,
             "stepLabel": None,
@@ -372,7 +373,7 @@ def start_step_run(step_key: str, step_label: str, trigger: str) -> str:
             "trigger": trigger,
             "startedAt": _run_started,
             "updatedAt": _run_started,
-            "host": os.getenv("COMPUTERNAME") or "unknown",
+            "host": host_id(),
             "stepIndex": 0,
             "stepKey": step_key,
             "stepLabel": step_label,
@@ -412,7 +413,7 @@ def force_upload_result(ok: bool, configured: bool, reachable: bool | None, mess
             "state": state,
             "message": message,
             "updatedAt": _now(),
-            "host": os.getenv("COMPUTERNAME") or "unknown",
+            "host": host_id(),
         }
         db.collection(f"shelf_upload_status{_lane_suffix()}").document("current").set(doc)
     except Exception:
@@ -448,7 +449,7 @@ def blocked_run(trigger: str, holder_desc: str) -> None:
             "startedAt": now,
             "updatedAt": now,
             "finishedAt": now,
-            "host": os.getenv("COMPUTERNAME") or "unknown",
+            "host": host_id(),
             "stepIndex": -1,
             "stepKey": None,
             "stepLabel": None,
@@ -479,7 +480,7 @@ def deferring(trigger: str, holder_desc: str, deferring_since: str, attempt: int
             "startedAt": deferring_since,
             "updatedAt": now,
             "finishedAt": None,
-            "host": os.getenv("COMPUTERNAME") or "unknown",
+            "host": host_id(),
             "stepIndex": -1,
             "stepKey": None,
             "stepLabel": None,
@@ -520,7 +521,7 @@ def deferral_abandoned(trigger: str, holder_desc: str, deferring_since: str, att
             "startedAt": deferring_since,
             "updatedAt": now,
             "finishedAt": now,
-            "host": os.getenv("COMPUTERNAME") or "unknown",
+            "host": host_id(),
             "stepIndex": -1,
             "stepKey": None,
             "stepLabel": None,

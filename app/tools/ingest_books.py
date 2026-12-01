@@ -82,6 +82,7 @@ from app.core.ingest_transcripts import (
 # see app/core/pipeline_lock.py's module docstring for why os.kill is unsafe on
 # Windows). The estate forbids a second copy of a decision-making function, so
 # this lock borrows that one primitive rather than re-implementing it here.
+from app.core.host_identity import host_id
 from app.core.pipeline_lock import pid_alive
 from app.core.review_join import normalise_title
 
@@ -97,7 +98,7 @@ def log(msg: str) -> None:
 def _this_host() -> str:
     # Same env probe pipeline_lock uses (a trivial read, not a decision), so the
     # host recorded in the lock and the host we compare against agree.
-    return os.getenv("COMPUTERNAME") or os.getenv("HOSTNAME") or "unknown"
+    return host_id()
 
 
 def _read_lock_holder(path: Path) -> Optional[dict]:

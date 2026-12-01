@@ -62,7 +62,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
 if str(PROJECT_ROOT) not in sys.path:  # run as a plain script
     sys.path.insert(0, str(PROJECT_ROOT))
-from app.core import proc_tree  # noqa: E402
+from app.core import active_writer, proc_tree  # noqa: E402
 
 COVERS_DIR = PROJECT_ROOT / "site" / "covers"
 CATALOG_PATH = PROJECT_ROOT / "site" / "catalog.csv"
@@ -379,4 +379,5 @@ def main(argv: List[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    active_writer.require_cli(unless="--dry-run")
     sys.exit(main())

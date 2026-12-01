@@ -77,7 +77,7 @@ except Exception:  # pragma: no cover - defensive
 # lock, so every entry point (normal run, --sort-only, --upload-only,
 # --rebuild-only, and the remote-trigger watcher, which runs this same
 # script as a subprocess) is covered no matter how it's invoked.
-from app.core import pipeline_lock
+from app.core import active_writer, pipeline_lock
 from app.core import pipeline_schedule
 # F3: the ONE atomic JSON writer. This module's own `_atomic_write_json` was
 # the only correct copy in the repo; it now lives in app/core so the ingest
@@ -4197,7 +4197,10 @@ def main():
         # A refusal with its own exit code (Drive sign-in, library, writer). The
         # lock was released on the way out; no traceback, the message is the point.
         print(f"\n[REFUSED] {e}")
-        pstatus.fail_run(e)
+        if not isinstance(e, active_writer.NotActiveWriter):
+            # pipeline_status/current is the WRITER's card; a machine that is not
+            # the writer must not write "failed" over it.
+            pstatus.fail_run(e)
         sys.exit(e.exit_code)
     except BaseException as e:
         pstatus.fail_run(e)

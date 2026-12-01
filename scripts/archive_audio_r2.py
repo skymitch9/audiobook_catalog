@@ -180,6 +180,8 @@ from app.config import OUTPUT_DIR, ROOT_DIR
 # FILE is separate on purpose; only the decision is shared.
 from app.core.pipeline_lock import pid_alive
 from app.core.library_guard import SENTINEL_NAME
+from app.core import active_writer
+from app.core.host_identity import host_id, pid_namespace, same_host
 
 # ---------------------------------------------------------------------------
 # constants
@@ -534,6 +536,13 @@ def lock_is_stale(holder: Optional[dict]) -> bool:
     """
     if holder is None:
         return _lock_age_hours(None) >= STALE_LOCK_HOURS
+    # Another machine's pid (or another container's) means nothing here: HELD,
+    # however old. Same rule as app/core/pipeline_lock.py.
+    host, ns, here = str(holder.get("host") or ""), str(holder.get("pidns") or ""), pid_namespace()
+    if host not in ("", "unknown") and not same_host(host, host_id()):
+        return False
+    if ns and here and ns != here:
+        return False
     pid = holder.get("pid")
     try:
         pid = int(pid)
@@ -570,7 +579,8 @@ class ArchiveLock:
             else:
                 self._payload = {
                     "pid": os.getpid(),
-                    "host": os.getenv("COMPUTERNAME") or "unknown",
+                    "host": host_id(),
+                    "pidns": pid_namespace(),
                     "started_at": now_iso(),
                     "current_file": None,
                     "done_this_run": 0,
@@ -881,6 +891,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         if len(pending) > 20:
             print(f"    ... and {len(pending) - 20} more")
         return 0
+
+    why = active_writer.refusal()
+    if why:
+        print(f"[REFUSED] {why}")
+        return active_writer.EXIT_NOT_WRITER
 
     try:
         lock = ArchiveLock().acquire()

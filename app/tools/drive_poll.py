@@ -78,7 +78,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import OUTPUT_DIR, PROJECT_ROOT
-from app.core import bounded_call, pipeline_lock, pipeline_requests, proc_tree
+from app.core import active_writer, bounded_call, pipeline_lock, pipeline_requests, proc_tree
 from app.core.drive_pull import ALL_EXTS, is_copy_name
 from app.core.run_mode import DriveReauthRequired
 
@@ -423,6 +423,10 @@ def poll_once(dry_run: bool = False) -> int:
 
 
 def _tick(dry_run: bool = False) -> int:
+    why = active_writer.refusal()
+    if why:
+        _notice(f"idle — {why}")
+        return 0
     if not _flag("DRIVE_POLL_ENABLED"):
         _notice("idle — DRIVE_POLL_ENABLED=0 (kill switch)")
         return 0

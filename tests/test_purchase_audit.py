@@ -34,6 +34,7 @@ import json
 
 import pytest
 
+from app.core.host_identity import host_id
 from app.core import pipeline_lock as pl
 from app.tools import purchase_audit as pa
 
@@ -194,7 +195,7 @@ def _foreign_lock(monkeypatch, *, alive: bool, hours_ago: float = 0.0) -> None:
 
     started = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
     pl.LOCK_PATH.write_text(json.dumps(
-        {"pid": 999999, "host": "h", "trigger": "scheduled",
+        {"pid": 999999, "host": host_id(), "trigger": "scheduled",
          "started_at": started.isoformat()}), encoding="utf-8")
     monkeypatch.setattr(pl, "pid_alive", lambda pid: alive and pid == 999999)
     # the fake holder is the same process that took the lock (no pid reuse)

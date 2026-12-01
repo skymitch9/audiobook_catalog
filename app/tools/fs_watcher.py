@@ -86,7 +86,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.config import EXTS, OUTPUT_DIR, PROJECT_ROOT, ROOT_DIR
-from app.core import library_guard, pipeline_lock
+from app.core import active_writer, library_guard, pipeline_lock
 
 # Tunables — env-overridable so an operator can tighten/loosen without a
 # code change. Defaults are the agreed design numbers.
@@ -478,6 +478,10 @@ def poll_once() -> int:
 
 
 def _tick() -> int:
+    why = active_writer.refusal()
+    if why:
+        _notice(f"idle — {why}")
+        return 0
     # An unmounted library reads as "every book was removed": that would fire a
     # run (refused), and after three refusals re-baseline onto the EMPTY folder.
     missing = library_guard.problem(WATCH_ROOT)

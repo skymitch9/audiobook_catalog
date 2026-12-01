@@ -29,6 +29,7 @@ import json
 
 import pytest
 
+from app.core.host_identity import host_id
 from app.core import pipeline_lock as pl
 from app.tools import drive_poll as dp
 
@@ -286,7 +287,7 @@ def test_a_dead_runs_leftover_lock_does_not_defer_the_pull(poll, monkeypatch, ca
     _seed_token("tok-start")
     pl.LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     pl.LOCK_PATH.write_text(json.dumps({
-        "pid": 999999, "host": "h", "trigger": "scheduled",
+        "pid": 999999, "host": host_id(), "trigger": "scheduled",
         "started_at": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
     monkeypatch.setattr(pl, "pid_alive", lambda pid: False)
     service = _FakeService(pages=[

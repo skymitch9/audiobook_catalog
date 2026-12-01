@@ -69,6 +69,7 @@ from pathlib import Path
 from typing import Callable
 
 from app.config import OUTPUT_DIR
+from app.core.host_identity import host_id, same_host
 from app.core.pipeline_lock import LockHolder, PipelineLockHeld, acquire, pid_alive
 
 DEFER_MARKER_PATH: Path = OUTPUT_DIR / "pipeline_defer.json"
@@ -88,10 +89,6 @@ except Exception:  # pragma: no cover - defensive
             return lambda *a, **k: ""
 
     pstatus = _NoStatus()
-
-
-def _hostname() -> str:
-    return os.getenv("COMPUTERNAME") or os.getenv("HOSTNAME") or "unknown"
 
 
 def _log(msg: str) -> None:
@@ -166,6 +163,10 @@ def _marker_is_live(m: DeferralMarker | None) -> bool:
         return False
     if m.window_elapsed():
         return False  # its grace period is already up; not "live" anymore
+    if m.host not in ("", "?") and not same_host(m.host, host_id()):
+        # Another machine's pid means nothing here. Believe it until its own 2h
+        # window is up (checked above): the cost of being wrong is one slot.
+        return True
     return pid_alive(m.pid)
 
 
@@ -250,7 +251,7 @@ def _defer_and_retry(run_fn: Callable[[], None], first_holder: LockHolder) -> st
     else:
         since = datetime.now(timezone.utc).isoformat()
 
-    marker = DeferralMarker(deferring_since=since, pid=os.getpid(), host=_hostname(), attempts=0)
+    marker = DeferralMarker(deferring_since=since, pid=os.getpid(), host=host_id(), attempts=0)
     _write_marker(marker)
     deadline_note = f"retrying every ~{RETRY_INTERVAL_MIN:.0f} min, giving up after 2h if still blocked."
     _log(f"lock held by {first_holder.describe()} — deferring (since {since}). {deadline_note}")

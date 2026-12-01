@@ -28,6 +28,7 @@ import pytest
 
 from app.core import pipeline_lock as pl
 from app.core import pipeline_schedule as sched
+from app.core.host_identity import host_id
 from app.tools import fs_watcher as fsw
 
 
@@ -279,7 +280,7 @@ def _write_foreign_lock(env, alive: bool):
     from datetime import datetime, timezone
 
     pl.LOCK_PATH.write_text(json.dumps({
-        "pid": FAKE_PID, "host": "TESTHOST", "trigger": "scheduled",
+        "pid": FAKE_PID, "host": host_id(), "trigger": "scheduled",
         "started_at": datetime.now(timezone.utc).isoformat(),
     }), encoding="utf-8")
     liveness = {"alive": alive}
@@ -299,7 +300,7 @@ def test_live_foreign_holder_is_observed_exactly_as_before(env, capsys):
     assert env.calls == []
     st = _state()
     assert st["pending"] != {}
-    assert st["foreign_run"].startswith(f"pid {FAKE_PID} on TESTHOST")
+    assert st["foreign_run"].startswith(f"pid {FAKE_PID} on {host_id()}")
     out = capsys.readouterr().out
     assert out.count("observing, not evaluating") == 1
     assert "leftover" not in out

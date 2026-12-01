@@ -158,7 +158,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
 if str(PROJECT_ROOT) not in sys.path:  # run as a plain script
     sys.path.insert(0, str(PROJECT_ROOT))
-from app.core import proc_tree  # noqa: E402
+from app.core import active_writer, proc_tree  # noqa: E402
 
 EBOOKS_JSON = PROJECT_ROOT / "site" / "ebooks.json"
 RECORD_PATH = PROJECT_ROOT / "site" / "ebook_files_manifest.json"
@@ -652,4 +652,5 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    active_writer.require_cli("--commit")
     sys.exit(main())

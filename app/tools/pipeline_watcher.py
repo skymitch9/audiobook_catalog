@@ -34,7 +34,7 @@ from typing import Optional
 from datetime import datetime, timedelta, timezone
 
 from app.config import PROJECT_ROOT
-from app.core import bounded_call
+from app.core import active_writer, bounded_call
 from app.pipeline_status import _client, _lane_suffix  # shared credential path
 
 COOLDOWN_MIN = int(os.getenv("PIPELINE_COOLDOWN_MIN", "10"))
@@ -298,6 +298,13 @@ def poll_once() -> int:
     Returns 0 = nothing to do / ran fine, 1 = misconfigured or Firestore
     unreachable.
     """
+    # ⚠️ BEFORE the claim, which consumes the request: a machine that is not the
+    # writer must leave it for the one that is.
+    why = active_writer.refusal()
+    if why:
+        _notice(f"idle — {why}")
+        return 0
+
     # ⚠️ BOUNDED (2026-11-23). This is the call that wedged AudiobookPipelineWatcher
     # from 2026-10-19 17:06: Firestore DNS failed, one read never returned, the
     # .bat's >> kept the log open, and every later 3-minute run exited 1 for

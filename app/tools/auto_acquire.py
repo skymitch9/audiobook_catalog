@@ -39,7 +39,7 @@ import sys
 import time
 
 from app.config import SITE_DIR
-from app.core import proc_tree
+from app.core import active_writer, proc_tree
 from app.tools.audit_new_purchases import run_audit
 
 PROJECT_ROOT = SITE_DIR.parent
@@ -190,6 +190,11 @@ def main():
     parser.add_argument("--no-sync", action="store_true", help="skip the library refresh (audit only)")
     parser.add_argument("--no-download", action="store_true", help="report only; don't auto-download")
     args = parser.parse_args()
+
+    why = active_writer.refusal()
+    if why:  # even a report refreshes the Audible sign-in, which has one owner
+        print(f"[REFUSED] {why}")
+        return active_writer.EXIT_NOT_WRITER
 
     # Preferred source: fresh audible-cli exports — no container involved.
     from app.tools.audit_new_purchases import audible_cli_books

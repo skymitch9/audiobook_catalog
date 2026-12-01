@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from app.core import pipeline_lock as pl
+from app.core.host_identity import host_id
 
 HOLDER_SCRIPT = Path(__file__).resolve().parent / "_pipeline_lock_holder.py"
 
@@ -197,10 +198,10 @@ def test_corrupt_lock_file_falls_back_to_mtime_age():
     lock.release()
 
 
-def _write_raw_lock(pid: int, started_at: str, trigger: str = "manual", host: str = "ghost") -> None:
+def _write_raw_lock(pid: int, started_at: str, trigger: str = "manual", host: str = "") -> None:
     pl.LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     pl.LOCK_PATH.write_text(
-        json.dumps({"pid": pid, "host": host, "trigger": trigger, "started_at": started_at}),
+        json.dumps({"pid": pid, "host": host or host_id(), "trigger": trigger, "started_at": started_at}),
         encoding="utf-8",
     )
 

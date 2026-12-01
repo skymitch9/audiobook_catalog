@@ -38,6 +38,23 @@ def _library_guard_isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("LIBRARY_SENTINEL", "optional")
 
 
+@pytest.fixture(autouse=True)
+def _this_machine_is_the_writer(tmp_path_factory, monkeypatch):
+    """Name this machine in a record of the test's own, so a test that takes the
+    lock can, and no test reads or writes the real one. An env var, not an
+    attribute: the lock tests start real child processes."""
+    import json
+
+    from app.core.host_identity import host_id
+
+    monkeypatch.delenv("ACTIVE_WRITER_MODE", raising=False)
+    monkeypatch.delenv("PIPELINE_HOST_ID", raising=False)
+    # Not under tmp_path: several tests assert exactly what their folder holds.
+    record = tmp_path_factory.mktemp("writer") / "active_writer.json"
+    record.write_text(json.dumps({"host": host_id(), "epoch": 1}), encoding="utf-8")
+    monkeypatch.setenv("ACTIVE_WRITER_FILE", str(record))
+
+
 # ---------------------------------------------------------------------------
 # The offline tripwire (2026-11-30, homelab port).
 #

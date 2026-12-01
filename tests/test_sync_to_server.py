@@ -211,7 +211,12 @@ def test_run_rclone_failure_is_reported_not_swallowed(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_run_locked_takes_and_releases_the_pipeline_lock(monkeypatch):
+@pytest.fixture
+def library_present(monkeypatch):
+    monkeypatch.setattr(s2s.library_guard, "check", lambda root=None: None)
+
+
+def test_run_locked_takes_and_releases_the_pipeline_lock(library_present, monkeypatch):
     seen = {}
     monkeypatch.setattr(
         s2s, "run",
@@ -237,7 +242,16 @@ def test_run_locked_blocked_reports_and_raises(monkeypatch, isolated_env):
         held.release()
 
 
-def test_run_locked_publishes_result(monkeypatch, isolated_env):
+def test_an_unmounted_library_is_never_mirrored_onto_the_shelf(tmp_path, monkeypatch):
+    """--mirror deletes on the shelf what is not here."""
+    monkeypatch.setattr(s2s.library_guard, "ROOT_DIR", tmp_path / "not-mounted")
+    monkeypatch.setattr(s2s, "run", lambda **k: pytest.fail("the shelf was touched"))
+    with pytest.raises(s2s.RunRefused):
+        s2s.run_locked(mirror=True)
+    assert not pl.LOCK_PATH.exists()
+
+
+def test_run_locked_publishes_result(library_present, monkeypatch, isolated_env):
     monkeypatch.setattr(s2s, "run", lambda dry_run=False, mirror=False: s2s.ShelfUploadResult(False, False, None, "not configured"))
     s2s.run_locked()
     published = isolated_env.calls_named("force_upload_result")

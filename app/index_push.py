@@ -514,4 +514,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    from app.core import active_writer
+
+    active_writer.require_cli(unless="--dry-run")
     raise SystemExit(main())
