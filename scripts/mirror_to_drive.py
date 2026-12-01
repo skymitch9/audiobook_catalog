@@ -396,6 +396,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             if not stored.get("md5Checksum") or not is_same(stored, size, _md5(path)):
                 print(f"  [ERROR] {kind}/{store}/{path.name}: what Drive stored is not the local "
                       "file. Nothing was retired; next cycle retries.")
+                trash(service, stored)  # only what this run just uploaded, or it would pile up
                 failed += 1
                 continue
             uploaded += 1

@@ -167,7 +167,10 @@ def test_an_upload_drive_did_not_store_whole_counts_as_failed(world, tmp_path, c
     world.cut, world.no_md5 = cut, no_md5
     assert m.main(args) == 1
     assert b"first text" in [f["data"] for f in world.live("t.json")]
-    assert all(x[0] != "trash" for x in world.log)
+    assert b"first text" in [f["data"] for f in world.live("t.json")]
+    for _ in range(4):
+        assert m.main(args) == 1
+    assert [f["data"] for f in world.live("t.json")] == [b"first text"]  # bad uploads do not pile up
 
 
 def test_a_retranscribed_file_replaces_the_old_one_after_the_upload(world, tmp_path):
