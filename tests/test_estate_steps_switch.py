@@ -1,0 +1,125 @@
+"""ESTATE_STEPS — STEPS 9, 10 and 11 run on the machine they belong to, or not at
+all. The default is what has always happened on Windows."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.core import pipeline_lock, run_mode
+from scripts import sync_to_drive as sync
+
+
+@pytest.fixture
+def ran(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(sync, "_publish_docs_snapshot", lambda *a, **k: calls.append("9"))
+    monkeypatch.setattr(sync, "_mirror_estate_backups", lambda *a, **k: calls.append("10"))
+    monkeypatch.setattr(sync, "_run_sibling_link", lambda *a, **k: calls.append(f"11 mark={k.get('mark_step', True)}"))
+    monkeypatch.delenv("ESTATE_STEPS", raising=False)
+    return calls
+
+
+def _on(monkeypatch, system):
+    monkeypatch.setattr(run_mode.os, "name", system)
+
+
+@pytest.mark.parametrize("value,expect", [
+    ("on", True), ("1", True), ("YES", True), ("off", False), ("0", False), ("No", False),
+])
+@pytest.mark.parametrize("system", ["nt", "posix"])
+def test_an_explicit_word_wins_on_every_system(monkeypatch, system, value, expect):
+    monkeypatch.setenv("ESTATE_STEPS", value)
+    _on(monkeypatch, system)
+    got = run_mode.estate_steps_enabled()
+    monkeypatch.undo()
+    assert got is expect
+
+
+@pytest.mark.parametrize("value", [None, "", "  ", "maybe"])
+@pytest.mark.parametrize("system,expect", [("nt", True), ("posix", False)])
+def test_unset_or_unreadable_means_on_for_windows_and_off_elsewhere(monkeypatch, value, system, expect):
+    monkeypatch.delenv("ESTATE_STEPS", raising=False)
+    if value is not None:
+        monkeypatch.setenv("ESTATE_STEPS", value)
+    _on(monkeypatch, system)
+    got = run_mode.estate_steps_enabled()
+    monkeypatch.undo()
+    assert got is expect
+
+
+def test_on_runs_all_three_in_order(ran, monkeypatch):
+    monkeypatch.setenv("ESTATE_STEPS", "on")
+    sync._run_estate_steps()
+    sync._run_estate_steps(mark_link_step=False)
+    assert ran == ["9", "10", "11 mark=True", "9", "10", "11 mark=False"]
+
+
+def test_off_runs_none_and_says_so(ran, monkeypatch, capsys):
+    monkeypatch.setenv("ESTATE_STEPS", "off")
+    sync._run_estate_steps()
+    assert ran == []
+    assert "estate steps are off" in capsys.readouterr().out
+
+
+def test_the_single_link_step_obeys_the_switch(ran, monkeypatch):
+    monkeypatch.setattr(sync, "pstatus", sync._NoStatus())
+    monkeypatch.setenv("ESTATE_STEPS", "off")
+    sync._step_link()
+    assert ran == []
+    monkeypatch.setenv("ESTATE_STEPS", "on")
+    sync._step_link()
+    assert ran == ["11 mark=False"]
+
+
+def test_both_cycle_paths_go_through_the_switch_and_nothing_else_calls_the_steps():
+    """A call site that bypasses _run_estate_steps would run the steps on Linux."""
+    src = (sync.SCRIPTS_DIR / "sync_to_drive.py").read_text(encoding="utf-8")
+    calls = [ln.strip() for ln in src.splitlines() if not ln.strip().startswith("#")]
+    assert sum(c.startswith("_run_estate_steps(") for c in calls) == 2
+    assert sum(c.startswith("_publish_docs_snapshot(") for c in calls) == 1
+    assert sum(c.startswith("_mirror_estate_backups(") for c in calls) == 1
+    # one inside _run_estate_steps, one inside _step_link (which checks first)
+    assert sum(c.startswith("_run_sibling_link(") for c in calls) == 2
+
+
+# ---------------------------------------------------------------------------
+# The standalone runner
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def runner(ran, tmp_path, monkeypatch):
+    from scripts import run_estate_steps
+
+    monkeypatch.setattr(pipeline_lock, "LOCK_PATH", tmp_path / "pipeline.lock")
+    monkeypatch.setattr(sync, "NON_INTERACTIVE", False)
+    monkeypatch.setenv("SYNC_NON_INTERACTIVE", "")
+    monkeypatch.setattr(sync, "pstatus", object())  # would raise if it were used
+    return run_estate_steps
+
+
+def test_the_runner_runs_them_without_touching_the_pipelines_status(runner, ran, monkeypatch):
+    monkeypatch.setenv("ESTATE_STEPS", "on")
+    assert runner.main() == 0
+    assert ran == ["9", "10", "11 mark=False"]
+    assert isinstance(sync.pstatus, sync._NoStatus)
+
+
+def test_the_runner_stands_aside_for_a_run_in_flight(runner, ran, monkeypatch, capsys):
+    monkeypatch.setenv("ESTATE_STEPS", "on")
+    with pipeline_lock.acquire("manual"):
+        assert runner.main() == 0
+    assert ran == [] and "in flight" in capsys.readouterr().out
+
+
+def test_the_runner_obeys_the_switch(runner, ran, monkeypatch):
+    monkeypatch.setenv("ESTATE_STEPS", "off")
+    assert runner.main() == 0
+    assert ran == []
+
+
+def test_the_runner_is_non_interactive_by_definition(runner, monkeypatch):
+    monkeypatch.setenv("SYNC_NON_INTERACTIVE", "")
+    monkeypatch.setenv("ESTATE_STEPS", "on")
+    runner.main()
+    assert run_mode.non_interactive() and not run_mode.browser_allowed()

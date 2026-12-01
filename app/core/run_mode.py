@@ -54,6 +54,23 @@ def browser_allowed() -> bool:
     return not non_interactive() and stdin_is_terminal()
 
 
+def estate_steps_enabled() -> bool:
+    """Do STEPS 9, 10 and 11 belong to this machine?
+
+    They are not audiobook work: they publish three repositories' local docs,
+    mirror the estate's backups and write another app's database, and they need
+    sibling checkouts, Node and a Cloudflare login that exist on ONE machine.
+
+    ESTATE_STEPS=on|off decides. Unset (or unreadable) means what has always
+    happened: on Windows they run, anywhere else they do not exist."""
+    want = (os.getenv("ESTATE_STEPS") or "").strip().lower()
+    if want in _ON:
+        return True
+    if want in ("0", "false", "no", "off"):
+        return False
+    return os.name == "nt"
+
+
 class RunRefused(RuntimeError):
     """A run that must stop, on purpose, with its own exit code. Every one of
     these propagates through the lock's ``finally``, so the lock is released."""

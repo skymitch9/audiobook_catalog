@@ -58,12 +58,16 @@ except ImportError:
 # Live status for the admin panel. Import is guarded so this script still runs
 # on a machine where app/ or firebase-admin is unavailable; the fallback shim
 # makes every pstatus.* call a no-op instead of an AttributeError.
+class _NoStatus:
+    """Every pipeline_status call as a no-op."""
+
+    def __getattr__(self, _name):
+        return lambda *a, **k: ""
+
+
 try:
     from app import pipeline_status as pstatus
 except Exception:  # pragma: no cover - defensive
-    class _NoStatus:
-        def __getattr__(self, _name):
-            return lambda *a, **k: ""
     pstatus = _NoStatus()
 
 # Single-flight lock + scheduled-trigger defer/retry (2026-08-16,
@@ -1970,13 +1974,14 @@ def _run_pipeline_body(
             # days the docs move most. Wiring this only to the busy path is
             # exactly how the corpus would go stale while every dashboard read
             # green — see _publish_docs_snapshot()'s own header.
-            _publish_docs_snapshot()
+            #
+            # (STEPS 9-11 are the three calls in _run_estate_steps, below;
+            # ESTATE_STEPS decides whether this machine runs them at all.)
             # STEP 10 — the off-Cloudflare backup mirror, on the IDLE path for
             # the plainest reason of all four: the backup workflow runs DAILY
             # whether or not this library gained a book, so a mirror that only
             # refreshed on busy cycles would track the estate's backups exactly
             # as often as the owner buys audiobooks. See its own header.
-            _mirror_estate_backups()
             # STEP 11 — link the sibling catalogues. 🔴 THE IDLE PATH IS THE
             # MORE IMPORTANT OF THE TWO for this step, and its reason is
             # stronger than STEP 8/9/10's: those merely have nothing to do with
@@ -1992,7 +1997,7 @@ def _run_pipeline_body(
             # .step() would mark sort/upload/catalog/publish 'done', and on
             # this path none of them ran. The detail line is still written —
             # the sweep really did run, and that is a real result.
-            _run_sibling_link(mark_step=False)
+            _run_estate_steps(mark_link_step=False)
             # F1: the idle path never commits, but it IS the self-healing pass
             # for a push that failed on an earlier busy run. Without this, a
             # commit stranded local-only stays unpushed until the next NEW book
@@ -2279,7 +2284,8 @@ def _run_pipeline_body(
         # Genuinely last: nothing in this cycle is a precondition for it and
         # nothing depends on it. Idempotent by content, so on a cycle where no
         # doc changed it walks ~119 files and skips the upload.
-        _publish_docs_snapshot()
+        # (STEPS 9-11 are the three calls in _run_estate_steps, below;
+        # ESTATE_STEPS decides whether this machine runs them at all.)
 
         # STEP 10 — the off-Cloudflare backup mirror. Last of all, and the
         # longest-running step: nothing in this cycle is a precondition for it
@@ -2287,7 +2293,6 @@ def _run_pipeline_body(
         # Idempotent by size+checksum — a cycle where the backup workflow has
         # not run since the last mirror skips all 12 objects and costs one
         # workflow-log read.
-        _mirror_estate_backups()
 
         # STEP 11 — link the sibling catalogues (audiobook ⇄ library). Last,
         # and outside every book-shaped gate for the same reason STEP 8 is: it
@@ -2296,7 +2301,7 @@ def _run_pipeline_body(
         # rewritten site/catalog.csv — which is exactly why it sits after the
         # commit rather than before it. ⚠️ The idle-path copy of this call is
         # the one that matters more; see its comment there and the header.
-        _run_sibling_link()
+        _run_estate_steps()
 
     # Fulfill any flagged books (site's "Request AI check" button or
     # cw_requests.txt) — full chain including Claude. Runs on EVERY non-dry
@@ -2822,6 +2827,10 @@ def _step_link() -> None:
     worse than redundant — step() marks everything before the key's index in
     the FULL STEPS list done, and against a one-entry scaffold that means
     marking this very step 'done' the moment it starts."""
+    if not run_mode.estate_steps_enabled():
+        print("  Skipped: the estate steps are off on this machine (ESTATE_STEPS).")
+        pstatus.step_detail("link", "skipped: estate steps are off on this machine")
+        return
     _run_sibling_link("[STEP] Linking sibling catalogues (audiobook ⇄ library)", mark_step=False)
 
 
@@ -3179,6 +3188,17 @@ def _mirror_estate_backups(label: str = "[STEP 10] Mirroring the estate backups 
                   "still stands. Next cycle retries.")
     except Exception as e:  # noqa: BLE001 — own failure domain, by design
         print(f"  [WARN] Drive mirror failed: {e}")
+
+
+def _run_estate_steps(mark_link_step: bool = True) -> None:
+    """STEPS 9, 10 and 11, in that order, on the machine they belong to. The
+    ONE place both cycle paths (and scripts/run_estate_steps.py) call them."""
+    if not run_mode.estate_steps_enabled():
+        print("\n[STEPS 9-11] Skipped: the estate steps are off on this machine (ESTATE_STEPS).")
+        return
+    _publish_docs_snapshot()
+    _mirror_estate_backups()
+    _run_sibling_link(mark_step=mark_link_step)
 
 
 SHELF_COLLECTIONS_SCRIPT = PROJECT_ROOT / "scripts" / "sync_shelf_collections.py"
