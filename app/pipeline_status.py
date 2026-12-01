@@ -32,6 +32,7 @@
 from __future__ import annotations
 
 import atexit
+import json
 import os
 import time
 import traceback
@@ -65,7 +66,7 @@ STEPS: list[tuple[str, str]] = [
 
 DEFAULT_KEY_PATH = PROJECT_ROOT / "scripts" / "firebase_service_account.json"
 MIN_WRITE_INTERVAL_S = 15.0  # throttle upload-progress chatter (each write is a process)
-DEADLINE_S = 10.0  # one write, from starting its process to killing it
+DEADLINE_S = 20.0  # one write, from starting its process to killing it (a cold start is slow)
 WAIT_S = 3.0       # the longest a write in the middle of a run waits for the one before
 REAP_S = 2.0       # ... and the longest killing one may take
 RPC_S = 8.0        # the write itself, inside the child, with no retry
@@ -163,6 +164,8 @@ def _send(docs: list, *, last: bool = False, wait_s: float = WAIT_S) -> None:
             return
         if not last and time.monotonic() < _down_until:
             return
+        # A value that is not JSON (a Path, a datetime) must not cost every later card.
+        docs = json.loads(json.dumps(docs, default=str))
         _pending = bounded_call.start(_write_docs, docs, timeout=DEADLINE_S, relay=False)
         if last or not bounded_call.IN_CHILD:
             _settle(DEADLINE_S)

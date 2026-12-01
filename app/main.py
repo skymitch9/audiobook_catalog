@@ -22,11 +22,14 @@ from app.config import (
     SITE_DIR,
     SITE_INDEX_NAME,
 )
-from app.core import library_guard
+from app.core import bounded_call, library_guard
 from app.core.catalog_twins import apply_catalog_twins
 from app.core.file_dedupe import dedupe_library
 from app.metadata import extract_metadata, walk_library
 from app.writers import render_output_html, stage_site_files, write_csv
+
+
+ANNOUNCE_TIMEOUT_S = 600.0  # the whole club pass; see step 6 of main()
 
 
 def main() -> None:
@@ -196,9 +199,15 @@ def main() -> None:
     #    (clubs/{id}/settings/discord, service-account read). Soft on purpose:
     #    no credentials logs one line inside, and any failure warns without
     #    failing the build. Manual check: python -m app.club_announcements --dry-run
+    #    ⚠️ In a child that is killed at its deadline: this runs inside the sync,
+    #    which holds the pipeline lock, and its Firestore reads have no limit of
+    #    their own. A child killed between a post and its marker posts that once
+    #    more next run, so the deadline is far above any healthy pass.
     from app.club_announcements import announce_after_build
     try:
-        announce_after_build()
+        got = bounded_call.call(announce_after_build, timeout=ANNOUNCE_TIMEOUT_S)
+        if not got.ok:
+            print(f"[WARN] Club announcements failed (site build unaffected): {got.error}", file=sys.stderr)
     except Exception as e:  # noqa: BLE001 — announcements must never stall this pipeline
         print(f"[WARN] Club announcements failed (site build unaffected): {e}", file=sys.stderr)
 

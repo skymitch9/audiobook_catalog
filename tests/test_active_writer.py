@@ -288,7 +288,8 @@ def test_the_refusal_names_claim_before_init(monkeypatch):
     _as(monkeypatch, "this-pc")
     why = aw.refusal()
     assert 0 < why.index("release --to this-pc") < why.index("active_writer claim") < why.index("active_writer init")
-    assert "init --this-is-the-first-writer this-pc" in why
+    # ... and there is nothing to paste: a reviewer pasted the old text on a second machine, and it worked.
+    assert "--this-is-the-first-writer" not in why and "init --help" in why
 
 
 # ---------------------------------------------------------------------------

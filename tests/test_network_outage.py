@@ -346,7 +346,7 @@ MAIN_PROCESS = (
     "app/tools/audit_new_purchases.py", "app/tools/extract_chapters.py", "app/tools/fetch_content_warnings.py",
     "app/tools/club_books.py", "app/tools/purchase_audit.py", "app/tools/drive_poll.py", "app/tools/fs_watcher.py",
     "app/tools/pipeline_watcher.py", "app/tools/auto_acquire.py", "app/tools/audible_download.py",
-    "app/core/pipeline_requests.py", "app/core/pipeline_schedule.py",
+    "app/core/pipeline_requests.py", "app/core/pipeline_schedule.py", "app/club_announcements.py",
 )
 _NEEDS_TIMEOUT = ("requests.get", "requests.post", "requests.put", "requests.request", "urllib.request.urlopen",
                   "urlopen", "proc_tree.run", "bounded_call.call", "bounded_call.start", "socket.create_connection")
@@ -373,10 +373,11 @@ def test_a_firestore_client_is_only_built_where_a_child_runs_it():
         for node in ast.walk(ast.parse((PROJECT_ROOT / rel).read_text(encoding="utf-8"))):
             if isinstance(node, ast.FunctionDef):
                 calls = {ast.unparse(c.func) for c in ast.walk(node) if isinstance(c, ast.Call)}
-                if calls & {"_client", "firestore.client", "firestore.Client"}:
+                if calls & {"_client", "_firestore_client", "firestore.client", "firestore.Client"}:
                     found.setdefault(rel, set()).add(node.name)
     assert found == {
         "app/pipeline_status.py": {"_client", "_write_docs"},
+        "app/club_announcements.py": {"_firestore_client", "announce_after_build", "main"},
         "app/core/pipeline_requests.py": {"add_request"},
         "app/tools/pipeline_watcher.py": {"claim_request", "main"},
     }
@@ -399,3 +400,23 @@ def test_the_claude_client_says_how_long_it_waits_and_how_often_it_tries():
                             "scripts/build_ebook_manifest.py"}
     for rel, kw in clients.items():
         assert 0 < kw.get("timeout", 0) <= 300 and kw.get("max_retries") in (0, 1), rel
+
+
+def test_the_build_announces_in_a_child_with_a_deadline():
+    """The build runs inside the sync, which holds the pipeline lock, and the club
+    pass reads Firestore with no limit of its own (second Fable review)."""
+    tree = ast.parse((PROJECT_ROOT / "app/main.py").read_text(encoding="utf-8"))
+    calls = [c for c in ast.walk(tree) if isinstance(c, ast.Call)]
+    assert not [c for c in calls if ast.unparse(c.func) == "announce_after_build"]
+    bounded = [c for c in calls if ast.unparse(c.func) == "bounded_call.call"
+               and c.args and ast.unparse(c.args[0]) == "announce_after_build"]
+    assert len(bounded) == 1 and "timeout" in {k.arg for k in bounded[0].keywords}
+
+
+def test_a_value_that_is_not_json_does_not_cost_the_card(monkeypatch):
+    sent = []
+    monkeypatch.setattr(ps, "_write_docs", lambda docs: sent.append(docs) or "ok")
+    monkeypatch.setattr(ps, "_pending", None)
+    monkeypatch.setattr(ps, "_down_until", 0.0)
+    ps._send([["c", "d", {"where": PROJECT_ROOT, "when": datetime(2026, 12, 1)}]], last=True)
+    assert sent == [[["c", "d", {"where": str(PROJECT_ROOT), "when": "2026-12-01 00:00:00"}]]]

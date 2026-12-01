@@ -115,8 +115,7 @@ def _denied() -> Denial | None:
         return Denial(NO_RECORD, (
             f"no active-writer record on this machine ({me}), so it may not write. If another machine was the writer: "
             f"`release --to {me}` there, copy its record here, then `python -m app.core.active_writer claim`. Only if "
-            "no machine was ever named as the writer: "
-            f"`python -m app.core.active_writer init --this-is-the-first-writer {me}`."))
+            "no machine was ever named as the writer, anywhere: `python -m app.core.active_writer init --help`."))
     named = str(rec.get("host") or "")
     if named and same_host(named, me):
         return None
@@ -280,7 +279,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("status", "claim"):
         sub.add_parser(name)
-    sub.add_parser("init").add_argument("--this-is-the-first-writer", dest="first", default="", metavar="HOST")
+    sub.add_parser("init").add_argument("--this-is-the-first-writer", dest="first", default="", metavar="HOST",
+                   help="this machine's own name. Only if no machine was EVER the writer: "
+                        "where another one was, use release and claim, or there will be two")
     sub.add_parser("release").add_argument("--to", required=True, metavar="HOST")
     forced = sub.add_parser("force-claim")
     forced.add_argument("--from", dest="old", required=True, metavar="HOST")
