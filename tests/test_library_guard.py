@@ -212,6 +212,10 @@ def test_the_sentinel_is_never_written_into_an_empty_mount_point_or_replaced(tmp
 # ---------------------------------------------------------------------------
 
 
+class ReachedTheWriters(Exception):
+    pass
+
+
 @pytest.fixture
 def build(lib, monkeypatch):
     """app.main.main() with every writer replaced by a recorder."""
@@ -225,7 +229,7 @@ def build(lib, monkeypatch):
 
     def stop(*_a, **_k):
         wrote.append("wrote")
-        raise KeyboardInterrupt
+        raise ReachedTheWriters
 
     monkeypatch.setattr("app.core.reference_stamps.stamp_reference_data_safe", stop)
     return wrote
@@ -253,7 +257,7 @@ def test_the_catalogue_build_refuses_when_every_book_became_unreadable(build, mo
 
 def test_a_normal_catalogue_build_is_not_stopped(build):
     _csv(99)
-    with pytest.raises(KeyboardInterrupt):
+    with pytest.raises(ReachedTheWriters):
         catalog.main()
     assert build == ["reached the writers", "wrote"]
 

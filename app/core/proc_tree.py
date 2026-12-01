@@ -89,10 +89,10 @@ def forget(proc: subprocess.Popen) -> None:
 def _kill_windows(proc: subprocess.Popen) -> None:
     """Both ways, in this order.
 
-    Measured 2026-12-01: the job ALONE left a grandchild running. A venv's
-    python.exe is a launcher that puts the real interpreter in its own job with
-    silent breakaway allowed (and the Store Python is a packaged app), so its
-    children are outside ours. Walking the parent links first (taskkill /T) gets
+    Measured 2026-12-01: the job ALONE left a grandchild running. The likely
+    cause, not measured: a venv's python.exe is a launcher that puts the real
+    interpreter in its own job with silent breakaway allowed (and the Store Python
+    is a packaged app). Walking the parent links first (taskkill /T) gets
     those; the job then gets anything whose parent has already exited, which the
     walk cannot see."""
     try:

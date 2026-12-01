@@ -217,6 +217,11 @@ def estate(tmp_path, monkeypatch):
     record(upload_covers_r2, "main", 0)
     record(upload_ebooks_r2, "main", 0)
     record(publish_ebooks_manifest, "main", 0)
+    # The rebuild itself is a recorder too. These "books" are one byte, so the
+    # real one builds 0 rows and its own row check refuses EVERY rebuild, damaged
+    # library or not, which would hide a missing check at the start of the run.
+    # The row check is proved in tests/test_library_guard.py.
+    monkeypatch.setattr("app.main.main", lambda: e.out.append("catalogue rebuilt"))
     import requests
 
     record(requests, "post")
@@ -329,6 +334,13 @@ def test_b_the_same_run_on_the_healthy_library_is_not_refused(estate, monkeypatc
     assert _main(monkeypatch, "--upload-only") == 0
     assert "_push_estate_index" in estate.out and "finish_run" in estate.status
     assert "upload_file_to_drive" not in estate.out, "1,500 uploaded books: nothing to upload"
+
+
+@pytest.mark.parametrize("entry", ["rebuild only", "step upload", "step sort", "step catalog", "step publish"])
+def test_b_every_other_entry_point_also_runs_on_the_healthy_library(estate, monkeypatch, entry):
+    assert _main(monkeypatch, *ENTRY[entry]) == 0
+    assert "finish_run" in estate.status and "fail_run" not in estate.status
+    assert ("catalogue rebuilt" in estate.out) is (entry in ("rebuild only", "step catalog"))
 
 
 # ---------------------------------------------------------------------------
