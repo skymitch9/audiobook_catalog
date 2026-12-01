@@ -3864,7 +3864,8 @@ def _count_unpushed_commits() -> int | None:
     try:
         res = proc_tree.run(
             ["git", "rev-list", "--count", "@{u}..HEAD"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired:
         return None
@@ -3895,11 +3896,13 @@ def _push_pending_commits() -> bool:
     try:
         proc_tree.run(
             ["git", "pull", "--rebase", "--autostash"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         push = proc_tree.run(
             ["git", "push"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         if push.returncode != 0:
             print(f"  [WARN] Retry push failed: {push.stderr.strip()}")
@@ -3928,7 +3931,8 @@ def _auto_commit_and_push() -> bool:
         # Check if there are changes to commit
         status = proc_tree.run(
             ["git", "status", "--porcelain", "site/", "author_drive_map.json"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
         )
         if not status.stdout.strip():
             print("  No catalog changes to commit.")
@@ -4000,7 +4004,8 @@ def _auto_commit_and_push() -> bool:
         commit_msg = f"feat(catalog): Auto-update catalog ({num_changes} file changes)"
         result = proc_tree.run(
             ["git", "commit", "-m", commit_msg, "--", *_ALLOWLIST],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
         )
         if result.returncode != 0:
             print(f"  [WARN] Commit failed: {result.stderr.strip()}")
@@ -4024,7 +4029,8 @@ def _auto_commit_and_push() -> bool:
         # tolerant of unrelated uncommitted files sitting in the tree.
         pull_result = proc_tree.run(
             ["git", "pull", "--rebase", "--autostash"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         if pull_result.returncode != 0:
             print(f"  [WARN] Pull --rebase --autostash failed: {pull_result.stderr.strip()}")
@@ -4033,7 +4039,8 @@ def _auto_commit_and_push() -> bool:
         # Push
         result = proc_tree.run(
             ["git", "push"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         if result.returncode != 0:
             print(f"  [WARN] Push failed: {result.stderr.strip()}")

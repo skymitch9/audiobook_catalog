@@ -338,7 +338,7 @@ def sync_task_running() -> bool | None:
     try:
         proc = proc_tree.run(
             ["schtasks", "/query", "/tn", SYNC_TASK_NAME, "/fo", "LIST"],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, encoding=None, errors="replace", timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -770,7 +770,7 @@ def audible_cli_available() -> bool | None:
     try:
         proc = proc_tree.run(
             [AUDIT_PYTHON, "-c", "import audible_cli"],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
         )
     except (OSError, subprocess.SubprocessError):
         return None

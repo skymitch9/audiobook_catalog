@@ -104,3 +104,72 @@ def test_a_child_has_no_stdin_and_git_may_not_prompt():
     code = "import os, sys; print(repr(sys.stdin.read()), os.environ['GIT_TERMINAL_PROMPT'], os.environ['GCM_INTERACTIVE'])"
     out = proc_tree.run([sys.executable, "-c", code], timeout=30, text=True).stdout.split()
     assert out == ["''", "0", "never"]
+
+
+# ---------------------------------------------------------------------------
+# The same answer subprocess.run gives
+# ---------------------------------------------------------------------------
+
+BYTES_CHILD = "import sys; sys.stdout.buffer.write(bytes.fromhex(sys.argv[1])); sys.stderr.buffer.write(bytes([101, 13, 10]))"
+
+
+@pytest.mark.parametrize("kw", [
+    dict(text=True), dict(text=True, encoding="utf-8"), dict(encoding="cp1252"), dict(errors="replace"),
+    dict(text=True, encoding="utf-8", errors="replace"), dict(text=True, encoding="ascii", errors="backslashreplace"),
+    dict(universal_newlines=True), dict(),
+])
+def test_text_is_decoded_exactly_as_subprocess_run_decodes_it(kw):
+    raw = b"a\r\nb\rc\n" + ("caf" + chr(233)).encode("cp1252" if kw.get("encoding") == "cp1252" else "utf-8")
+    cmd = [sys.executable, "-c", BYTES_CHILD, raw.hex()]
+    want, got = subprocess.run(cmd, capture_output=True, **kw), proc_tree.run(cmd, **kw)
+    assert want.returncode == 0
+    assert (got.stdout, got.stderr, got.returncode) == (want.stdout, want.stderr, want.returncode)
+
+
+def test_bytes_the_encoding_cannot_read_are_an_error_and_not_silently_replaced():
+    with pytest.raises(UnicodeDecodeError):
+        proc_tree.run([sys.executable, "-c", BYTES_CHILD, "ff"], text=True, encoding="utf-8")
+
+
+def test_a_timeout_is_a_timeout_even_when_the_partial_output_cannot_be_read():
+    code = "import sys, time; sys.stdout.buffer.write(bytes([99, 255])); sys.stdout.flush(); time.sleep(30)"
+    with pytest.raises(subprocess.TimeoutExpired):
+        proc_tree.run([sys.executable, "-c", code], text=True, encoding="utf-8", timeout=3)
+
+
+def test_check_raises_like_subprocess_run():
+    with pytest.raises(subprocess.CalledProcessError) as exc:
+        proc_tree.run([sys.executable, "-c", "print('why'); raise SystemExit(3)"], check=True, text=True)
+    assert exc.value.returncode == 3 and exc.value.stdout.strip() == "why"
+    assert proc_tree.run([sys.executable, "-c", "pass"], check=True).returncode == 0
+
+
+@pytest.mark.parametrize("kw,value", [(dict(), b"a\x00b"), (dict(text=True, encoding="utf-8"), "line " + chr(233) + "\n")])
+def test_input_reaches_the_child(kw, value):
+    code = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"
+    cmd = [sys.executable, "-c", code]
+    assert proc_tree.run(cmd, input=value, **kw).stdout == subprocess.run(cmd, input=value, capture_output=True, **kw).stdout
+
+
+@pytest.mark.parametrize("name", ["stdin", "stdout", "stderr", "bufsize"])
+def test_an_argument_it_cannot_honour_is_refused_by_name(name):
+    with pytest.raises(TypeError, match=name):
+        proc_tree.run([sys.executable, "-c", "pass"], **{name: 1})
+
+
+def test_every_call_that_wants_text_says_how_to_decode_it():
+    """The decoding is strict now, as subprocess.run's is. A console code page or
+    one odd byte must not turn a push that worked into an exception."""
+    import ast
+
+    from app.config import PROJECT_ROOT
+
+    bad = []
+    for folder in ("app", "scripts"):
+        for path in (PROJECT_ROOT / folder).rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Call) and ast.unparse(node.func) == "proc_tree.run":
+                    names = {k.arg for k in node.keywords}
+                    if "text" in names and not {"encoding", "errors"} <= names:
+                        bad.append(f"{path.name}:{node.lineno}")
+    assert bad == []

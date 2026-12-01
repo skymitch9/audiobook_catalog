@@ -48,7 +48,8 @@ COMPOSE = ["docker", "compose", "-f", str(PROJECT_ROOT / "docker-compose.sync.ym
 
 
 def compose(*args, timeout=180):
-    return proc_tree.run(COMPOSE + list(args), capture_output=True, text=True, timeout=timeout)
+    return proc_tree.run(COMPOSE + list(args), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         timeout=timeout)
 
 
 def read_status():
@@ -64,7 +65,7 @@ def container_running():
     if not shutil.which("docker"):
         return None
     r = proc_tree.run(["docker", "ps", "--filter", "name=openaudible", "--format", "{{.Names}}"],
-                      capture_output=True, text=True, timeout=30)
+                      capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     return "openaudible" in (r.stdout or "")
 
 

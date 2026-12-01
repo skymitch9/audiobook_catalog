@@ -16,6 +16,11 @@ Two changes, both needed:
   process that cannot be killed has nothing this process waits on. The same
   choice app/core/bounded_call.py made, for the same reason.
 
+Output is decoded as ``subprocess.run`` decodes it: the encoding asked for (else
+the locale's), strict unless ``errors`` says otherwise, newlines made ``
+``. So a
+call site that wants text names both; tests/test_proc_tree.py checks that.
+
 After a timeout the call returns within ``REAP_WAIT_S``, always, by raising
 ``subprocess.TimeoutExpired`` exactly as ``subprocess.run`` does.
 
@@ -26,6 +31,7 @@ caller either.
 
 from __future__ import annotations
 
+import io
 import os
 import signal
 import subprocess
@@ -130,18 +136,51 @@ def kill_tree(proc: subprocess.Popen) -> None:
     forget(proc)
 
 
+def _decoded(raw: bytes, encoding: str | None, errors: str | None) -> str:
+    """Bytes as text exactly as subprocess's own pipe reader makes it."""
+    return io.TextIOWrapper(io.BytesIO(raw), encoding=encoding, errors=errors).read()
+
+
+def _input_file(value, decode: bool, encoding: str | None, errors: str | None):
+    """What the child reads as stdin: a file, never a pipe (see the header)."""
+    fh = tempfile.TemporaryFile()
+    if decode:
+        text = io.TextIOWrapper(fh, encoding=encoding, errors=errors, write_through=True)
+        text.write(value)
+        fh = text.detach()
+    else:
+        fh.write(value)
+    fh.seek(0)
+    return fh
+
+
+# What this function decides itself. Passing one on would be a confusing
+# TypeError from Popen, or (bufsize) would silently mean nothing.
+_OURS = frozenset({"stdin", "stdout", "stderr", "bufsize", "pipesize"})
+
+
 def run(cmd, *, timeout: float | None = None, capture_output: bool = True, text: bool = False,
-        encoding: str | None = None, errors: str | None = None, env: dict | None = None,
-        **kw) -> subprocess.CompletedProcess:
+        universal_newlines: bool = False, encoding: str | None = None, errors: str | None = None,
+        env: dict | None = None, check: bool = False, input=None, **kw) -> subprocess.CompletedProcess:
     """``subprocess.run`` for a step that must end. Output is always captured;
     ``capture_output`` is accepted so a call site reads the same."""
-    decode = text or encoding is not None
+    refused = sorted(_OURS & kw.keys())
+    if refused:
+        raise TypeError(f"proc_tree.run does not take {', '.join(refused)}: output goes to temp files and stdin "
+                        "comes from input= or is empty")
+    decode = bool(text or universal_newlines or encoding or errors)
     child_env = dict(os.environ if env is None else env)
     for key, value in NO_PROMPT_ENV.items():
         child_env.setdefault(key, value)
 
+    given = None if input is None else _input_file(input, decode, encoding, errors)
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=err, env=child_env, **kw)
+        try:
+            proc = popen(cmd, stdin=subprocess.DEVNULL if given is None else given, stdout=out, stderr=err,
+                         env=child_env, **kw)
+        finally:
+            if given is not None:
+                given.close()
         timed_out = False
         try:
             proc.wait(timeout=timeout)
@@ -155,10 +194,15 @@ def run(cmd, *, timeout: float | None = None, capture_output: bool = True, text:
         def read(fh):
             fh.seek(0)
             raw = fh.read()
-            return raw.decode(encoding or "utf-8", errors or "replace") if decode else raw
+            if not decode:
+                return raw
+            # A timeout must stay a timeout, so its partial output never raises.
+            return _decoded(raw, encoding, errors or ("replace" if timed_out else None))
 
         stdout, stderr = read(out), read(err)
     if timed_out:
         raise subprocess.TimeoutExpired(cmd, timeout, output=stdout, stderr=stderr)
     forget(proc)
+    if check and proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, cmd, output=stdout, stderr=stderr)
     return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)

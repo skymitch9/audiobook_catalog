@@ -363,7 +363,7 @@ def run_drive_pull() -> tuple[int, int]:
     try:
         proc = proc_tree.run(
             cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True,
-            text=True, timeout=PULL_TIMEOUT_S,
+            text=True, encoding="utf-8", errors="replace", timeout=PULL_TIMEOUT_S,
         )
     except subprocess.TimeoutExpired:
         _log(f"drive_pull.py exceeded {PULL_TIMEOUT_S}s — treating as failed, token NOT advanced")

@@ -49,7 +49,7 @@ def find_ffmpeg():
 
 
 def _run(args, timeout=7200):
-    return proc_tree.run(args, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
+    return proc_tree.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
 
 
 def _audible(profile, *args, timeout=7200):

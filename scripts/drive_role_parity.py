@@ -501,6 +501,8 @@ def fetch_estate_directory():
             cwd=str(AUTH_WORKER_DIR),
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             # Windows only: npx is npx.cmd there and needs the shell. On POSIX a
             # LIST with shell=True runs bare `npx` and drops every argument.
             shell=os.name == "nt",
