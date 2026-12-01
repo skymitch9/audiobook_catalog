@@ -79,6 +79,8 @@ from app.core import pipeline_schedule
 # the only correct copy in the repo; it now lives in app/core so the ingest
 # queue's two writers use the same code instead of a drifted near-duplicate.
 from app.core.atomic_json import write_json_atomic
+# The one rule for a persisted library path (written POSIX, read either way).
+from app.core import path_keys
 
 # OpenAudible export location.
 #
@@ -230,6 +232,10 @@ def _atomic_write_json(path: Path, data) -> None:
 
 def load_manifest() -> dict:
     """Load upload manifest. Structure: {relative_path: {uploaded_at, drive_file_id}}.
+
+    Keys may be in EITHER separator style (see app/core/path_keys.py): new ones
+    are written with "/", older ones are kept exactly as stored. Compare through
+    path_keys, never with a bare ``in``.
 
     A corrupt, truncated or otherwise unreadable manifest degrades to EMPTY
     with a loud WARN rather than crashing every future run (F3, 2026-08-24).
@@ -802,13 +808,9 @@ def detect_new_books(
         if p.is_file() and p.suffix.lower() in uploadable and _settled(p)
     ]
 
-    new_files = []
-    for f in all_files:
-        rel_path = str(f.relative_to(library_root))
-        if rel_path not in manifest:
-            new_files.append(f)
-
-    return new_files
+    # Separator-blind: a manifest written on Windows must match on Linux, or
+    # every uploaded book looks new (app/core/path_keys.py).
+    return path_keys.not_in(all_files, library_root, manifest)
 
 
 # ---------------------------------------------------------------------------
@@ -1605,7 +1607,7 @@ def _upload_new_files(
         )
 
         if drive_file_id:
-            manifest_updates[str(rel)] = {
+            manifest_updates[path_keys.posix_key(rel)] = {
                 "uploaded_at": datetime.now().isoformat(),
                 "drive_file_id": drive_file_id,
                 "drive_folder": folder_name,
@@ -2055,7 +2057,8 @@ def _run_pipeline_body(
     manifest_updates, outcome, new_folders_created, resolved_links = _upload_new_files(
         new_files, ROOT_DIR, aliases, drive_folders, service, dry_run=dry_run,
     )
-    manifest.update(manifest_updates)
+    for _key, _entry in manifest_updates.items():
+        path_keys.put(manifest, _key, _entry)
 
     uploaded_count = outcome.uploaded_count
     skipped_count = outcome.already_count
@@ -2717,7 +2720,8 @@ def _step_upload() -> None:
     manifest_updates, outcome, _new_folders, resolved_links = _upload_new_files(
         new_files, ROOT_DIR, aliases, drive_folders, service, dry_run=False,
     )
-    manifest.update(manifest_updates)
+    for _key, _entry in manifest_updates.items():
+        path_keys.put(manifest, _key, _entry)
     save_manifest(manifest)
     save_drive_folders_cache(drive_folders)
     persist_author_links(resolved_links)

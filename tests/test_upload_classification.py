@@ -147,8 +147,8 @@ def test_uploaded_and_already_on_drive_are_distinguished(root, monkeypatch):
     assert outcome.already_on_drive == [str(Path("Author B") / "Dup Book.m4b")]
     assert outcome.failed_count == 0
     assert set(manifest_updates) == {
-        str(Path("Author A") / "New Book.m4b"),
-        str(Path("Author B") / "Dup Book.m4b"),
+        "Author A/New Book.m4b",  # persisted keys are POSIX on every system
+        "Author B/Dup Book.m4b",
     }
     assert outcome.run_state() == "success"
 
