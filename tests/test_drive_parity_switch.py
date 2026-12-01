@@ -108,7 +108,7 @@ def test_the_daily_job_says_when_step_8_is_not_its_business(estate, monkeypatch,
     assert ran == ["9-11"]
 
 
-@pytest.mark.parametrize("state,rc", [("applied", 0), ("in-sync", 0), ("failed", 1), ("skipped", 1)])
+@pytest.mark.parametrize("state,rc", [("applied", 0), ("in-sync", 0), ("failed", 1), ("skipped", 1), ("estate-unreadable", 1)])
 def test_the_daily_job_fails_when_step_8_did_not_reconcile(estate, monkeypatch, capsys, state, rc):
     runner, ran = estate
     monkeypatch.setenv("ESTATE_STEPS", "9,10")

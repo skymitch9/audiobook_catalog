@@ -180,7 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(f"[STEP 8] not run here: DRIVE_PARITY is {os.getenv('DRIVE_PARITY')!r}, not 'home'.")
     sync._run_estate_steps(mark_link_step=False)
-    if recorder.parity in ("failed", "skipped"):
+    if recorder.parity in ("failed", "skipped", "estate-unreadable"):
         print(f"[STEP 8] did not reconcile Drive access: {recorder.parity}.")
         return 1
     return 0
