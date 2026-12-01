@@ -63,6 +63,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.author_names import load_shelf_aliases, resolve_shelf_author  # noqa: E402
 from app.config import ROOT_DIR  # noqa: E402
+from app.core import atomic_move  # noqa: E402
 from app.metadata import COMPANION_EXTS  # noqa: E402
 from scripts.rename_epubs import get_epub_metadata  # noqa: E402
 
@@ -180,7 +181,7 @@ def apply_moves(root: Path, moves: list[dict[str, str]]) -> list[Path]:
         src, dst = root / m["from"], root / m["to"]
         dst.parent.mkdir(parents=True, exist_ok=True)
         try:
-            src.rename(dst)
+            atomic_move.move(src, dst)  # POSIX rename would overwrite silently
             done.append(dst)
         except OSError as e:
             print(f"  [FAIL] {m['from']} -> {m['to']}: {e}")

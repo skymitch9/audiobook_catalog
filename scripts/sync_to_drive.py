@@ -88,6 +88,8 @@ from app.core.atomic_json import write_json_atomic
 from app.core import run_mode
 # Is the library really here? Asked before anything is uploaded or published.
 from app.core import library_guard
+# A book is never in the library half-written (the two-disk layout).
+from app.core import atomic_move
 # The one rule for a persisted library path (written POSIX, read either way).
 from app.core import path_keys
 # Every subprocess a run starts: its timeout ends the whole tree, and it can
@@ -561,9 +563,8 @@ def sort_books(
         print(f"  [MOVE] {f.name} -> {author}/{f.name}")
         if not dry_run:
             author_folder.mkdir(parents=True, exist_ok=True)
-            import shutil
             try:
-                shutil.move(str(f), str(dest))
+                atomic_move.move(f, dest)
                 moved.append(dest)
             except Exception as e:
                 print(f"  [ERROR] Failed to move {f.name}: {e}")
@@ -605,8 +606,6 @@ def sort_companion_files(dry_run: bool = False) -> list[Path]:
     are left alone (standalone ebooks with no audiobook live there on purpose).
     Idempotent. Returns the destination Paths that were moved.
     """
-    import shutil
-
     from app.config import ROOT_DIR
     from app.metadata import COMPANION_EXTS
 
@@ -639,7 +638,7 @@ def sort_companion_files(dry_run: bool = False) -> list[Path]:
             if not dry_run:
                 book.parent.mkdir(parents=True, exist_ok=True)
                 try:
-                    shutil.move(str(f), str(dest))
+                    atomic_move.move(f, dest)
                     moved.append(dest)
                 except Exception as e:
                     print(f"  [ERROR] Failed to move {f.name}: {e}")
@@ -673,8 +672,6 @@ def _set_aside_duplicates(
     """Move each colliding loose ebook out of the library. Never deletes and
     never overwrites — a second duplicate of the same name gets the timestamp
     in its filename. Returns one named line per file set aside."""
-    import shutil
-
     lines: list[str] = []
     dup_root = ebook_duplicates_dir(root)
     for c in collisions:
@@ -693,7 +690,7 @@ def _set_aside_duplicates(
                 log.write(json.dumps(
                     {"at": stamp, "kind": "duplicate", "from": c["from"], "to": str(dest)},
                     ensure_ascii=False) + "\n")
-            shutil.move(str(src), str(dest))
+            atomic_move.move(src, dest)
             lines.append(line)
         except Exception as e:
             print(f"  [ERROR] Could not set aside {src.name}: {e}")
