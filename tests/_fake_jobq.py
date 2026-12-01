@@ -209,7 +209,8 @@ class Queue:
         return 200, {"job": self.view(job)}
 
     def release(self, job, b):
-        job.update(state="cancelled" if job["cancel_requested"] else "queued", lease=None, attempts=job["attempts"] - 1)
+        job.update(state="cancelled" if job["cancel_requested"] else "queued", lease=None, attempts=job["attempts"] - 1,
+                   releases=job["releases"] + 1)
         return 200, {"job": self.view(job)}
 
     # -- HTTP

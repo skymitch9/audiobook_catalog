@@ -61,7 +61,6 @@ class World:
                 (tj, "LOCK_PATH", self.out / "jobs.lock"), (archive_audio_r2, "MANIFEST_PATH", self.out / "archive.json"),
                 (library_guard, "check", lambda root=None: None), (ingest_queue, "count_reviews_by_book_id", lambda: {}),
                 (ingest_control, "read_control", lambda: self.control), (ingest_control, "recent_realtime_factors", lambda *a, **k: []),
-                (worker_audio, "probe_duration", lambda p: Path(p).stat().st_size / 2 / fakes.RATE),
                 (ingest_books, "upload_pack", self._pack), (ingest_pack, "r2_put", lambda key, path: self.uploads.append(key)),
                 (ingest_books, "load_transcript_ledger", dict), (ingest_books, "save_transcript_ledger", lambda led: None),
                 (ingest_books, "upload_transcript", self._backup)):
@@ -69,6 +68,8 @@ class World:
         for name in ("TRANSCRIPTION_OUTSIDE_WINDOW", "TRANSCRIPTION_MAX_OPEN", "TRANSCRIPTION_MAX_BACKLOG", "TRANSCRIPTION_SOURCE_ROOT",
                      "TRANSCRIPTION_RAM_MB", "TRANSCRIPTION_VRAM_MB", "TRANSCRIPTION_CPUS"):
             monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv("TRANSCRIPTION_MODEL_SHA256", fakes.WEIGHTS)
+        monkeypatch.delenv("TRANSCRIPTION_MAX_FAILED", raising=False)
         monkeypatch.setenv("TRANSCRIPTION_WORKER_COMMIT", "a" * 40)
         monkeypatch.setenv("TRANSCRIPTION_WORKER_DIGEST", "sha256:" + "b" * 64)
         monkeypatch.setenv("TRANSCRIPTION_JOBS_ENABLED", "on")
@@ -82,6 +83,19 @@ class World:
         (self.site / "chapters.json").write_text("{}", encoding="utf-8")
         self.ebook("An Unrelated Ebook")
         self.pack_error = None
+        self.walks, self.probes = 0, 0
+        real_walk = tj.Tick.library
+
+        def library(tick):
+            self.walks += tick._files is None
+            return real_walk(tick)
+
+        def probe(path):
+            self.probes += 1
+            return Path(path).stat().st_size / 2 / fakes.RATE
+
+        monkeypatch.setattr(tj.Tick, "library", library)
+        monkeypatch.setattr(worker_audio, "probe_duration", probe)
 
     def _pack(self, gz, book_id):
         if self.pack_error:
@@ -149,7 +163,7 @@ def good_result(path, job):
     pcm = np.frombuffer(path.read_bytes(), dtype=np.int16)
     doc = one_pass(pcm)
     doc["meta"]["source_m4b"] = job["payload"]["source"]
-    report = {"input_sha256": job["inputs"][0]["sha256"], "total_samples": len(pcm), "windows": 4,
+    report = {"input_sha256": job["inputs"][0]["sha256"], "model_sha256": job["payload"]["model_sha256"], "total_samples": len(pcm), "windows": 4,
               "chunks": [{"first": 0, "last": 4, "segments": len(doc["segments"])}]}
     stem = job["payload"]["stem"]
     return {f"{stem}.json": json.dumps(doc, ensure_ascii=False).encode("utf-8"),
@@ -209,10 +223,11 @@ def test_what_the_job_says(world, monkeypatch):
     assert job["inputs"] == [{"name": "book.m4b", "sha256": sha256_bytes(path.read_bytes()), "bytes": path.stat().st_size,
                               "source": {"root": "audiobooks", "path": "An Author/A New Book.m4b"}}]
     assert job["payload"] == {"schema": 1, "book_id": "a-new-book", "title": "A New Book", "stem": "new_book",
-                              "source": "An Author/A New Book.m4b", "duration_s": float(SECONDS), "model": "large-v3",
+                              "source": "An Author/A New Book.m4b", "duration_s": float(SECONDS), "model": "large-v3", "model_sha256": fakes.WEIGHTS,
                               "compute_type": "float16", "language": "en"}
     assert job["args"] == ["--batch-size", "1"] and job["code"] == {"commit": "a" * 40, "image_digest": "sha256:" + "b" * 64}
-    assert job["resumable"] and not job["deterministic"] and job["max_attempts"] == 3 and job["resources"]["gpu"]
+    assert job["resumable"] and not job["deterministic"] and job["max_attempts"] == 3
+    assert job["resources"] == {"cpu": 4, "gpu": True, "ram_mb": 8192, "vram_mb": 8000, "disk_mb": 1024 + 3, "workers": 1}
     assert str(world.lib) not in json.dumps(job) and "\\" not in json.dumps(job["payload"])
 
 
@@ -290,6 +305,24 @@ def test_a_duplicate_submit_is_one_job(world, monkeypatch):
     assert len(world.queue.jobs) == 1 and report.sent == [] and len(world.queue.seen("POST /v1/jobs")) == 2
 
 
+@pytest.mark.parametrize("state", ["queued", "running", "uploaded"])
+def test_a_replaced_file_waits_for_the_job_of_the_old_one(world, state):
+    path = world.book("A New Book")
+    world.tick()
+    old = world.queue.jobs[0]
+    if state == "uploaded":
+        world.queue.put_result(old, {"x": b"1"})
+        world.control.paused = False
+        world.mp.setattr(tj.Tick, "take", lambda self, job, gates_open: 0)
+    else:
+        old["state"] = state
+    path.write_bytes(path.read_bytes() + bytes(32000))
+    report = world.tick()
+    assert len(world.queue.jobs) == 1 and "another file of this book is under way" in report.problems[0]["why"]
+    old["state"] = "failed"
+    assert len(world.tick().sent) == 1
+
+
 def test_a_replaced_file_is_another_job_and_the_old_failure_stays(world):
     path = world.book("A New Book")
     world.tick()
@@ -319,6 +352,63 @@ def test_only_a_few_are_open_at_a_time(world):
     assert len(world.tick().sent) == 0
     world.queue.jobs[0]["state"] = "failed"
     assert len(world.tick().sent) == 1
+
+
+def test_a_tick_with_nothing_new_walks_no_folder_and_reads_no_file(world):
+    """Books that wait for a place are not even looked for; books whose jobs are settled are
+    looked for once."""
+    world.mp.setenv("TRANSCRIPTION_MAX_FAILED", "9")
+    for n in range(5):
+        world.book(f"Book Number {n}")
+    for _ in range(3):
+        world.tick()
+        assert (world.walks, world.probes) == (1, 2)
+    world.queue.jobs[0]["state"] = world.queue.jobs[1]["state"] = "failed"
+    world.tick()
+    assert (world.walks, world.probes) == (2, 4)
+    world.queue.jobs[2]["state"] = world.queue.jobs[3]["state"] = "failed"
+    world.tick()
+    assert (world.walks, world.probes) == (3, 5)
+    for _ in range(3):
+        world.tick()
+        assert (world.walks, world.probes) == (3, 5)
+
+
+def test_what_is_known_of_a_file_is_used_again(world):
+    world.book("A New Book")
+    world.tick()
+    assert (world.walks, world.probes) == (1, 1)
+    for _ in range(3):
+        world.queue.jobs.clear()        # sent again each time, from what is remembered
+        assert len(world.tick().sent) == 1
+    assert (world.walks, world.probes) == (1, 1)
+
+
+def test_a_book_whose_file_moved_or_whose_row_changed_is_looked_for_again(world):
+    path = world.book("A New Book")
+    world.tick()
+    path.rename(path.with_name("A New Book - Unabridged.m4b"))
+    world.queue.jobs.clear()
+    world.tick()
+    assert world.walks == 2 and world.queue.jobs[0]["payload"]["source"] == "An Author/A New Book - Unabridged.m4b"
+    path.write_bytes(fakes.samples(fakes.talk(60), 60).tobytes())
+    world.rows[0]["cover_href"] = "covers/An Author/A New Book.png"
+    world.book("Unrelated")
+    world.queue.jobs.clear()
+    world.tick()
+    assert world.walks == 3 and world.queue.jobs[0]["payload"]["source"] == "An Author/A New Book.m4b"
+
+
+def test_a_book_that_cannot_be_sent_is_looked_for_again_after_hours_not_minutes(world):
+    path = world.book("A Lost Book")
+    kept = path.read_bytes()
+    path.unlink()
+    for minutes in (0, 10, 5 * 60):
+        report = world.tick(now=NIGHT + timedelta(minutes=minutes))
+        assert "cannot be sent" in report.problems[0]["why"] and world.walks == 1
+    path.write_bytes(kept)
+    assert world.tick(now=NIGHT + timedelta(hours=5)).sent == []
+    assert len(world.tick(now=NIGHT + timedelta(days=1)).sent) == 1 and world.walks == 2
 
 
 def test_a_book_without_a_file_is_reported_and_stops_nobody(world):
@@ -364,17 +454,20 @@ def test_the_archives_checksum_is_used_only_for_the_very_same_file(world):
     for change, want in (({}, "c" * 64), ({"mtime_ns": 1}, sha256_bytes(path.read_bytes())), ({"size": 1}, sha256_bytes(path.read_bytes())),
                          ({"sha256": None}, sha256_bytes(path.read_bytes()))):
         (world.out / "archive.json").write_text(json.dumps({"files": {rel: {**record, **change}}}), encoding="utf-8")
-        assert tj._hash(path, rel, tj.Memo()) == (want, st.st_size)
+        assert tj.facts(path, rel, tj.Memo()) == (want, st.st_size, float(SECONDS))
 
 
-def test_a_file_is_hashed_once_and_again_when_it_changed(world):
+def test_a_file_is_read_and_probed_once_and_again_when_it_changed(world):
     path = world.book("A New Book")
     memo = tj.Memo()
-    first, _ = tj._hash(path, "r", memo)
-    memo.hashes["r"][2] = "from memory"
-    assert tj._hash(path, "r", memo)[0] == "from memory"
+    first = tj.facts(path, "r", memo)
+    memo.files["r"][2:] = ["from memory", 7.0]
+    assert tj.facts(path, "r", memo) == ("from memory", first[1], 7.0) and world.probes == 1
     os.utime(path, ns=(1, 1))
-    assert tj._hash(path, "r", memo)[0] == first
+    assert tj.facts(path, "r", memo) == first and world.probes == 2
+    path.write_bytes(path.read_bytes()[:-2])
+    os.utime(path, ns=(1, 1))
+    assert tj.facts(path, "r", memo)[0] != first[0] and world.probes == 3
 
 
 def test_a_file_that_is_being_written_is_not_sent(world, monkeypatch):
@@ -432,6 +525,8 @@ def bad_results():
         "times that fall": ("json", lambda b: bent(b, lambda d: d["segments"][2].update(start=0.0)), "do not rise"),
         "another text": ("txt", lambda b: b + b"x", "rendering"),
         "a report of another file": ("report", lambda b: bent(b, lambda d: d.update(input_sha256="0" * 64)), "another file"),
+        "other weights": ("report", lambda b: bent(b, lambda d: d.update(model_sha256="d" * 64)), "weights"),
+        "unknown weights": ("report", lambda b: bent(b, lambda d: d.pop("model_sha256")), "weights"),
         "a hole": ("report", lambda b: bent(b, lambda d: d["chunks"][0].update(first=1)), "hole"),
         "no report": ("report", lambda b: None, "holds"),
         "no text": ("txt", lambda b: None, "holds"),
@@ -474,8 +569,69 @@ def test_a_job_whose_parts_do_not_belong_together_is_rejected(waiting):
         before = dict(waiting.job["payload"])
         waiting.job["payload"].update(change)
         with pytest.raises(check.BadTranscript):
-            tj.fetch_and_check(tj.make_client(), waiting.job)
+            tj.identify(waiting.job)
         waiting.job["payload"] = before
+
+
+MALFORMED = {
+    "no inputs": lambda j: j.update(inputs=[]), "inputs of another kind": lambda j: j.update(inputs=None),
+    "an input without a checksum": lambda j: j.update(inputs=[{"name": "book.m4b"}]),
+    "no length": lambda j: j["payload"].pop("duration_s"), "a length in words": lambda j: j["payload"].update(duration_s="long"),
+    "a length that is true": lambda j: j["payload"].update(duration_s=True),
+    "no files": lambda j: j["result"].pop("files"), "files of another kind": lambda j: j["result"].update(files=None),
+    "a file without a path": lambda j: j["result"]["files"][0].pop("path"), "a file without a checksum": lambda j: j["result"]["files"][0].pop("sha256"),
+    "no data": lambda j: j["result"].pop("data"), "data that is not JSON": lambda j: j["result"].update(data=float("nan")),
+    "no result": lambda j: j.update(result=None), "no key": lambda j: j.update(key=None),
+    "a title of another kind": lambda j: j["payload"].update(title=None), "no payload": lambda j: j.update(payload=None),
+}
+
+
+@pytest.mark.parametrize("name", sorted(MALFORMED))
+@pytest.mark.parametrize("paused", [False, True])
+def test_a_malformed_job_is_reported_and_stops_nobody(waiting, name, paused, monkeypatch):
+    import copy
+
+    waiting.book("Another New Book")
+    waiting.tick()
+    good = waiting.queue.by_key(next(j["key"] for j in waiting.queue.jobs if j is not waiting.job))
+    for job in (waiting.job, good):
+        waiting.queue.put_result(job, waiting.result(job))
+    client = tj.make_client()
+    real = client.get
+
+    def get(job_id):
+        job = copy.deepcopy(real(job_id))
+        if job_id == waiting.job["id"]:
+            MALFORMED[name](job)
+        return job
+
+    client.get = get
+    waiting.control.paused = paused
+    report = tj.run(client=client, now=NIGHT)
+    assert (report.placed if paused else report.finished) == [good["key"]], "the other one goes through"
+    told = [p["why"] for p in report.problems] + [r["why"] for r in report.rejected]
+    assert len(told) >= 1 and waiting.job["state"] != "done" and "new_book.json" not in waiting.files()
+
+
+def test_a_malformed_list_entry_is_reported_and_stops_nobody(waiting):
+    waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
+    client = tj.make_client()
+    real = client.list
+    client.list = lambda **q: real(**q) + ([{"key": "x"}] if q.get("state") == "uploaded" and not waiting.files() else [])
+    report = tj.run(client=client, now=NIGHT)
+    assert report.finished == [waiting.job["key"]] and "malformed" in report.problems[0]["why"]
+
+
+@pytest.mark.parametrize("said, damaged", [
+    ("[aac @ 0x1] Invalid data found when processing input\nmore", True), ("Error submitting packet to decoder", True),
+    ("Input #0, mov\n  Duration: 00:02:00", False), ("", False)])
+def test_damage_ffmpeg_saw_is_a_problem_to_report_and_not_a_refusal(waiting, said, damaged):
+    files = waiting.result(waiting.job)
+    files[settings.REPORT_NAME] = bent(files[settings.REPORT_NAME], lambda d: d.update(ffmpeg_stderr=said))
+    waiting.queue.put_result(waiting.job, files)
+    report = waiting.tick()
+    assert report.finished == [waiting.job["key"]] and report.rejected == []
+    assert [p for p in report.problems if "damaged" in p["why"]] == ([] if not damaged else report.problems) and bool(report.problems) == damaged
 
 
 def test_attempts_are_bounded_by_the_queue_and_a_failed_job_is_only_reported(waiting):
@@ -492,6 +648,70 @@ def test_attempts_are_bounded_by_the_queue_and_a_failed_job_is_only_reported(wai
     assert json.loads((waiting.out / "report.json").read_text(encoding="utf-8"))["failed"] == report.failed
 
 
+def fail_job(world, n):
+    job = world.queue.jobs[n]
+    job.update(state="failed", error={"code": "exit_2", "message": "the reason"})
+    return job
+
+
+def test_one_failed_book_stops_nobody_and_two_stop_everything(world):
+    for n in range(5):
+        world.book(f"Book Number {n}")
+    assert len(world.tick().sent) == 2
+    fail_job(world, 0)
+    report = world.tick()
+    assert report.blocked == "" and len(report.sent) == 1
+    fail_job(world, 1)
+    for _ in range(2):
+        report = world.tick()
+        assert "2 books that need a transcript have a failed job (Book Number 0, Book Number 1)" in report.blocked and report.sent == []
+    assert len(world.queue.jobs) == 3 and world.tick(dry_run=True).would_send == []
+
+
+def test_while_failed_books_stop_everything_nothing_is_given_back_either(world):
+    for n in range(4):
+        world.book(f"Book Number {n}")
+    world.tick()
+    world.control.paused = True
+    assert len(world.tick().withdrawn) == 2
+    world.control.paused = False
+    fail_job(world, 0)
+    other = {**world.queue.jobs[0], "id": "j" + "9" * 24, "key": "book-number-3:" + "0" * 64}
+    world.queue.jobs.append(other)
+    assert world.tick().restored == [] and world.queue.jobs[1]["state"] == "cancelled"
+
+
+def test_a_failed_job_of_a_book_that_needs_nothing_any_more_does_not_count(world):
+    for n in range(4):
+        world.book(f"Book Number {n}")
+    world.tick()
+    for n in (0, 1):
+        fail_job(world, n)
+    world.done_with("Book Number 0")
+    assert world.tick().blocked == ""
+
+
+def test_a_person_who_knows_better_raises_the_limit(world, monkeypatch):
+    for n in range(4):
+        world.book(f"Book Number {n}")
+    world.tick()
+    for n in (0, 1):
+        fail_job(world, n)
+    monkeypatch.setenv("TRANSCRIPTION_MAX_FAILED", "2")
+    assert len(world.tick().sent) == 2
+
+
+def test_a_result_is_taken_back_also_while_failed_books_stop_the_sending(world):
+    for n in range(3):
+        world.book(f"Book Number {n}")
+    world.mp.setenv("TRANSCRIPTION_MAX_OPEN", "3")
+    world.tick()
+    for n in (0, 1):
+        fail_job(world, n)
+    world.queue.put_result(world.queue.jobs[2], world.result(world.queue.jobs[2]))
+    assert world.tick().finished == [world.queue.jobs[2]["key"]]
+
+
 def test_a_person_can_send_a_failed_job_again(waiting, capsys):
     waiting.job.update(state="failed", attempts=3)
     assert tj.main(["--retry", waiting.job["id"]]) == 0
@@ -504,6 +724,37 @@ def test_an_existing_transcript_is_never_overwritten(waiting):
     report = waiting.tick()
     assert "never overwritten" in report.rejected[0]["why"] and waiting.job["state"] == "failed"
     assert other.read_text(encoding="utf-8") == '{"meta": {}, "segments": []}' and waiting.uploads == []
+
+
+def other_transcript(world):
+    """Of another name, and it answers for the book by the m4b it was made from."""
+    world.transcript("earlier name", json.dumps({"meta": {"source_m4b": "An Author/A New Book.m4b"}, "segments": []}))
+
+
+def test_another_transcript_that_answers_for_the_title_ends_it_at_once(waiting):
+    waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
+    other_transcript(waiting)
+    report = waiting.tick()
+    assert "another transcript answers" in report.rejected[0]["why"] and waiting.job["state"] == "failed" and "new_book.json" not in waiting.files()
+    calls = len(waiting.queue.seen("/results/"))
+    waiting.tick()
+    assert len(waiting.queue.seen("/results/")) == calls
+
+
+def test_one_that_comes_after_the_placing_ends_it_too(waiting, monkeypatch):
+    waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
+    real = tj.place
+
+    def place(*a):
+        real(*a)
+        other_transcript(waiting)
+
+    monkeypatch.setattr(tj, "place", place)
+    report = waiting.tick()
+    assert "another transcript answers" in report.rejected[0]["why"] and waiting.job["state"] == "failed" and waiting.uploads == []
+    for _ in range(3):
+        waiting.tick()
+    assert len(waiting.queue.seen("/results/")) == 3
 
 
 def test_a_queue_that_says_done_for_a_book_without_transcript_is_reported(waiting):
@@ -794,11 +1045,25 @@ def test_a_dry_run_sends_and_changes_nothing(waiting):
 
 
 @pytest.mark.parametrize("name", ["TRANSCRIPTION_QUEUE_URL", "TRANSCRIPTION_QUEUE_TOKEN_FILE", "TRANSCRIPTION_WORKER_COMMIT",
-                                  "TRANSCRIPTION_WORKER_DIGEST"])
+                                  "TRANSCRIPTION_WORKER_DIGEST", "TRANSCRIPTION_MODEL_SHA256"])
 def test_without_an_address_or_a_token_nothing_runs(world, name, monkeypatch, capsys):
     monkeypatch.delenv(name)
     world.book("A New Book")
     assert tj.main(["--run"]) == 1 and nothing_happened(world)
+
+
+@pytest.mark.parametrize("value", ["", "large-v3", "E" * 64, "e" * 63])
+def test_weights_that_are_not_named_exactly_are_not_named(world, value, monkeypatch):
+    world.book("A New Book")
+    monkeypatch.setenv("TRANSCRIPTION_MODEL_SHA256", value)
+    with pytest.raises(tj.Refusal, match="TRANSCRIPTION_MODEL_SHA256"):
+        world.tick()
+
+
+def test_a_worker_with_other_weights_does_not_touch_the_book(waiting):
+    worker = waiting.worker(FAKE_WEIGHTS="d" * 64)
+    assert worker.one_job() == "failed 75" and "the weights here are" in waiting.job["error"]["message"]
+    assert waiting.job["state"] == "queued" and waiting.job["checkpoint"] is None
 
 
 def test_a_queue_that_is_down_is_said_and_costs_nothing(world, capsys):
@@ -894,7 +1159,7 @@ def test_the_end_of_the_window_takes_it_back_too(waiting):
     assert waiting.tick(now=NIGHT).restored == [waiting.job["key"]]
 
 
-@pytest.mark.parametrize("change", [{"state": "running"}, {"attempts": 1}, {"failures": 1}, {"lost": 1}])
+@pytest.mark.parametrize("change", [{"state": "running"}, {"attempts": 1}, {"failures": 1}, {"lost": 1}, {"releases": 1}])
 def test_what_has_started_is_never_interrupted(waiting, change):
     waiting.job.update(change)
     waiting.control.paused = True
@@ -945,12 +1210,77 @@ def test_a_withdrawn_job_a_person_brought_back_is_left_to_its_own_fate(waiting, 
     assert json.loads((waiting.out / "memo.json").read_text(encoding="utf-8"))["withdrawn"] == []
 
 
-def test_a_result_is_taken_back_also_while_paused(waiting):
-    """As today: the pause stops books from starting, not a finished one from being packed."""
+SHUT = [(dict(paused=True), NIGHT), (dict(readable=False, error="no network"), NIGHT), (dict(error="firestore unavailable"), NIGHT), (dict(), DAY),
+        (dict(dont_check_until=LATER), NIGHT)]
+
+
+@pytest.mark.parametrize("control, now", SHUT)
+def test_while_the_gates_are_shut_a_result_is_fetched_and_placed_and_nothing_else(waiting, control, now):
+    """The pause stops the pack and the upload today, so it does here."""
+    waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
+    waiting.control = ControlState(**control)
+    before = waiting.state()
+    for _ in range(3):
+        report = waiting.tick(now=now)
+        assert report.placed == [waiting.job["key"]] and report.finished == [] and report.blocked
+    assert waiting.files() == ["new_book.json", "new_book.txt"] and waiting.job["state"] == "uploaded"
+    assert waiting.uploads == [] and waiting.state() == before and not (waiting.tr / "packs").exists() and not (waiting.tr / "receipts").exists()
+    assert len(waiting.queue.seen("/results/")) == 3, "fetched once, three files"
+    waiting.control = ControlState()
+    report = waiting.tick()
+    assert report.finished == [waiting.job["key"]] and waiting.uploads[0] == "text/a-new-book.json.gz"
+    assert len(waiting.queue.seen("/results/")) == 3
+
+
+@pytest.mark.parametrize("control, now", SHUT)
+def test_while_the_gates_are_shut_a_bad_result_is_not_sent_back_to_be_made_again(waiting, control, now):
+    waiting.queue.put_result(waiting.job, {**waiting.result(waiting.job), "new_book.txt": b"x"})
+    waiting.control = ControlState(**control)
+    for _ in range(3):
+        report = waiting.tick(now=now)
+        assert "refused when the gates open" in report.problems[0]["why"] and report.rejected == []
+    assert waiting.job["state"] == "uploaded" and not waiting.queue.seen("/verify") and waiting.files() == []
+    assert len(waiting.queue.seen("/results/")) == 3, "and not fetched again each time"
+    waiting.control = ControlState()
+    report = waiting.tick()
+    assert "rendering" in report.rejected[0]["why"] and waiting.job["state"] == "queued" and len(waiting.queue.seen("/results/")) == 3
+    assert json.loads((waiting.out / "memo.json").read_text(encoding="utf-8"))["bad"] == {}
+
+
+def test_a_new_result_of_the_same_job_is_judged_by_itself(waiting):
+    waiting.queue.put_result(waiting.job, {"new_book.json": b"nonsense"})
+    waiting.control.paused = True
+    waiting.tick()
+    waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
+    waiting.control.paused = False
+    assert waiting.tick().finished == [waiting.job["key"]]
+
+
+def test_the_control_is_read_before_anything_is_done(waiting, monkeypatch):
+    waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
+    calls = len(waiting.queue.calls)
+    seen = []
+    monkeypatch.setattr(ingest_control, "read_control", lambda: seen.append(len(waiting.queue.calls)) or ControlState(paused=True))
+    waiting.tick()
+    assert seen == [calls]
+
+
+def test_a_placed_result_that_is_waiting_is_not_transcribed_again(waiting):
     waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
     waiting.control.paused = True
+    waiting.tick()
+    assert tj.needing_a_transcript(tj.book_queue(ControlState())) == []
+
+
+def test_a_placed_file_that_was_changed_is_not_taken_for_the_result(waiting):
+    waiting.queue.put_result(waiting.job, waiting.result(waiting.job))
+    waiting.control.paused = True
+    waiting.tick()
+    path = waiting.transcripts / "new_book.json"
+    path.write_bytes(path.read_bytes() + b" ")
+    waiting.control.paused = False
     report = waiting.tick()
-    assert report.finished == [waiting.job["key"]] and "paused" in report.blocked
+    assert "never overwritten" in report.rejected[0]["why"] and waiting.uploads == []
 
 
 # ---------------------------------------------------------------------------

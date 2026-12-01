@@ -13,7 +13,8 @@ TAKE BACK. A finished job is fetched, checked (checksums, then worker/transcribe
 put into the transcripts folder by rename, and handed to ingest_books.pack_one, which packs,
 uploads and records it exactly as it always has. Only then is the queue told "accepted", so
 a kill anywhere in between repeats the rest and nothing twice. First, because a book whose
-transcript is already in place no longer looks as if it needed one.
+transcript is already in place no longer looks as if it needed one. Anything odd about one
+job is reported and stops that job, never the tick.
 
 HAND OUT. Which books need a transcript is not decided here: build_queue and
 ingest_books._transcript_for decide it. What is decided here is that a book and the exact
@@ -28,9 +29,11 @@ list refuses the tick instead of reading as "nothing is done yet".
 THE OWNER'S PAUSE AND THE WINDOW are asked of ingest_control, for every tick, with a
 credential that works (no credential refuses). Not asked: its GPU, CPU and process-list
 gates. They protect the desktop the work used to run on, and this machine has no card.
-While the gates are shut, a job that nobody has started is withdrawn (cancelled, and
-remembered as withdrawn by us), so that a card that wakes up later does not start it. A job
-that has started is never interrupted, as a running book never was.
+While they are shut, a result is only fetched, checked and put into place: no pack, no
+upload, no index and no answer to the queue (a "no" would start the book again), because
+that is what the pause stops today. And a job that nobody has started is withdrawn
+(cancelled, and remembered as withdrawn by us), so that a card that wakes up later does not
+start it. A job that has started is never interrupted, as a running book never was.
 
 Off unless TRANSCRIPTION_JOBS_ENABLED is on, and only on the active writer.
 """
@@ -42,9 +45,10 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import sys
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from app.config import OUTPUT_DIR, ROOT_DIR
@@ -66,6 +70,11 @@ CONTROL_TIMEOUT_S = 60
 MAX_RESULT_BYTES = 512 * 1024 * 1024
 PACK_TRIES = 3
 MAX_KEY = 200
+# How long a book that could not be sent is left alone before its file is looked for again.
+UNSENT_HOURS = 6
+_SHA = re.compile(r"[0-9a-f]{64}")
+# What ffmpeg says of damaged sound that it decoded all the same.
+DAMAGE = ("Invalid data", "Error")
 
 
 class Refusal(run_mode.RunRefused):
@@ -130,6 +139,8 @@ def require_ready() -> None:
     if not os.getenv("TRANSCRIPTION_WORKER_COMMIT") or not os.getenv("TRANSCRIPTION_WORKER_DIGEST"):
         # A ready worker refuses a job that does not name them, and that uses the job up.
         raise Refusal("TRANSCRIPTION_WORKER_COMMIT and TRANSCRIPTION_WORKER_DIGEST must name the worker image")
+    if not _SHA.fullmatch(os.getenv("TRANSCRIPTION_MODEL_SHA256") or ""):
+        raise Refusal("TRANSCRIPTION_MODEL_SHA256 must be the SHA-256 of the model's weights (model.bin)")
     why = _records_missing()
     if why:
         raise Refusal(why)
@@ -174,20 +185,29 @@ def gate(control: ingest_control.ControlState, now: datetime) -> str | None:
 
 @dataclass
 class Memo:
-    """``withdrawn`` job ids we cancelled ourselves; ``pack_tries`` per job; ``hashes`` of m4b
-    files by library path. Losing it costs hashing, and withdrawn jobs then read as cancelled
-    by a person: reported, not restarted."""
+    """``withdrawn`` job ids we cancelled ourselves; ``pack_tries`` per job; ``bad`` results that
+    are to be refused when the gates open; and what is known of the library, so that a tick
+    with nothing new in it reads no file and walks no folder: ``places`` (which file a book
+    is), ``files`` (that file's checksum and length, good while its size and time of change
+    stay), ``unsent`` (books that could not be sent, and until when they are left alone).
+
+    Losing it costs work, and withdrawn jobs then read as cancelled by a person: reported,
+    not restarted."""
 
     withdrawn: list = field(default_factory=list)
     pack_tries: dict = field(default_factory=dict)
-    hashes: dict = field(default_factory=dict)
+    bad: dict = field(default_factory=dict)
+    places: dict = field(default_factory=dict)
+    files: dict = field(default_factory=dict)
+    unsent: dict = field(default_factory=dict)
 
     @classmethod
     def load(cls) -> "Memo":
         try:
             raw = json.loads(MEMO_PATH.read_text(encoding="utf-8"))
-            return cls(list(raw["withdrawn"]), dict(raw["pack_tries"]), dict(raw["hashes"]))
-        except (OSError, ValueError, KeyError, TypeError):
+            blank = cls()
+            return cls(**{k: raw[k] for k, v in asdict(blank).items() if type(raw.get(k)) is type(v)})
+        except (OSError, ValueError, TypeError, AttributeError):
             return cls()
 
     def save(self) -> None:
@@ -208,6 +228,11 @@ def job_key(book_id: str, sha256: str) -> str:
     return key
 
 
+def book_part(key: str) -> str:
+    """Which book a key is of, whatever the file."""
+    return key.rsplit(":", 1)[0]
+
+
 def book_queue(control: ingest_control.ControlState) -> list[QueueItem]:
     """The existing queue, built the way ingest_books.run builds it, best book first."""
     return _queue(ingest_queue.count_reviews_by_book_id(), control.priority_front)
@@ -225,13 +250,15 @@ def needing_a_transcript(queue: list[QueueItem]) -> list[QueueItem]:
     return [i for i in queue if i.needs_gpu and not ingest_books._transcript_for(i.title)]
 
 
-def _hash(path: Path, rel: str, memo: Memo) -> tuple[str, int]:
-    """SHA-256 and size. From the archive's record or our own when the file is the same one
-    (size and time of change), otherwise read. OSError when it changes while it is read."""
+def facts(path: Path, rel: str, memo: Memo) -> tuple[str, int, float]:
+    """SHA-256, size and length of a file. Known while size and time of change are the same;
+    the checksum then comes from the archive's record if it is of this very file, and is
+    computed otherwise. OSError when the file changes while it is read."""
     before = path.stat()
     same = [before.st_size, before.st_mtime_ns]
-    if memo.hashes.get(rel, [])[:2] == same:
-        return memo.hashes[rel][2], before.st_size
+    if (memo.files.get(rel) or [])[:2] == same:
+        _, _, sha, seconds = memo.files[rel]
+        return sha, before.st_size, seconds
     from scripts import archive_audio_r2
 
     entry = archive_audio_r2.load_manifest()[0].get(rel) or {}
@@ -242,12 +269,13 @@ def _hash(path: Path, rel: str, memo: Memo) -> tuple[str, int]:
         with open(path, "rb") as fh:
             while block := fh.read(1 << 20):
                 digest.update(block)
-        after = path.stat()
-        if [after.st_size, after.st_mtime_ns] != same:
-            raise OSError("the file changed while it was read")
         sha = digest.hexdigest()
-    memo.hashes[rel] = [*same, sha]
-    return sha, before.st_size
+    seconds = worker_audio.probe_duration(path)
+    after = path.stat()
+    if [after.st_size, after.st_mtime_ns] != same:
+        raise OSError("the file changed while it was read")
+    memo.files[rel] = [*same, sha, seconds]
+    return sha, before.st_size, seconds
 
 
 def build_spec(item: QueueItem, rel: str, sha256: str, size: int, duration_s: float) -> dict:
@@ -261,11 +289,13 @@ def build_spec(item: QueueItem, rel: str, sha256: str, size: int, duration_s: fl
         "inputs": [{"name": settings.INPUT_NAME, "sha256": sha256, "bytes": size,
                     "source": {"root": os.getenv("TRANSCRIPTION_SOURCE_ROOT") or "audiobooks", "path": rel}}],
         "payload": {"schema": 1, "book_id": item.book_id, "title": item.title, "stem": transcript_filename_stem(item.title),
-                    "source": rel, "duration_s": round(duration_s, 3), **settings.MADE_WITH},
-        # Computed, not measured on the card this is for.
+                    "source": rel, "duration_s": round(duration_s, 3),
+                    "model_sha256": os.getenv("TRANSCRIPTION_MODEL_SHA256"), **settings.MADE_WITH},
+        # Card: measured, 7.1 GB at batch 8 on the card this is for. Memory: computed (about 5 GB,
+        # most of it the moment the weights are loaded); too little ends a job, so more is asked.
         "resources": {"cpu": _int("TRANSCRIPTION_CPUS", 4, 1, 1024), "gpu": True,
                       "ram_mb": _int("TRANSCRIPTION_RAM_MB", 8192, 16, 1 << 20),
-                      "vram_mb": _int("TRANSCRIPTION_VRAM_MB", 11000, 1, 1 << 20),
+                      "vram_mb": _int("TRANSCRIPTION_VRAM_MB", 8000, 1, 1 << 20),
                       # its samples at 32 kB a second, checkpoint and result; the worker adds the m4b itself
                       "disk_mb": int(duration_s * 0.032) + 1024,
                       "workers": 1},
@@ -285,6 +315,7 @@ class Report:
     would_send: list = field(default_factory=list)
     open: list = field(default_factory=list)
     waiting: list = field(default_factory=list)
+    placed: list = field(default_factory=list)
     finished: list = field(default_factory=list)
     rejected: list = field(default_factory=list)
     withdrawn: list = field(default_factory=list)
@@ -300,7 +331,7 @@ class Report:
 
     def lines(self) -> list[str]:
         out = [f"blocked: {self.blocked}"] if self.blocked else []
-        for name in ("sent", "would_send", "open", "waiting", "finished", "rejected", "withdrawn", "restored"):
+        for name in ("sent", "would_send", "open", "waiting", "placed", "finished", "rejected", "withdrawn", "restored"):
             out += [f"{name.replace('_', ' ')}: {x}" for x in getattr(self, name)]
         out += [f"FAILED, waits for a person: {f['key']} ({f['id']}): {f['error']}" for f in self.failed]
         out += [f"problem: {p['what']}: {p['why']}" for p in self.problems]
@@ -310,34 +341,69 @@ class Report:
 class Tick:
     def __init__(self, client: jobq.Client, memo: Memo, report: Report, now: datetime):
         self.client, self.memo, self.report, self.now = client, memo, report, now
+        self._files: list[Path] | None = None
 
     # -- hand out
-    def locate(self, item: QueueItem, rows: list, files: list) -> dict | None:
-        """The job for this book, or None and a line in the report."""
+    def library(self) -> list[Path]:
+        """Every m4b. A walk over the whole library, so at most once a tick, and only when a book
+        is asked for whose file is not known."""
+        if self._files is None:
+            self._files = [p for p in ROOT_DIR.rglob("*") if p.suffix.lower() == ".m4b"]
+        return self._files
+
+    def place_of(self, item: QueueItem, rows: list) -> Path:
+        """The book's file: the one it was last time, while that is there and the catalogue says
+        nothing else about the title; otherwise asked of the resolver."""
         from app.core.m4b_resolver import resolve_book_file
 
+        says = [r.get("cover_href") or "" for r in rows if r.get("title") == item.title]
+        rel, said = (self.memo.places.get(item.book_id) or [None, None])[:2]
+        if rel and said == [item.title, *says] and (ROOT_DIR / rel).is_file():
+            return ROOT_DIR / rel
+        path = resolve_book_file(item.title, rows=rows, root=ROOT_DIR, files=self.library())
+        self.memo.places[item.book_id] = [relative_key(path, ROOT_DIR), [item.title, *says]]
+        return path
+
+    def locate(self, item: QueueItem, rows: list) -> dict | None:
+        """The job for this book, or None and a line in the report."""
+        left = self.memo.unsent.get(item.book_id)
+        if left and self.now < datetime.fromisoformat(left["until"]):
+            self.report.problem(item.title, left["why"])
+            return None
         try:
-            path = resolve_book_file(item.title, rows=rows, root=ROOT_DIR, files=files)
+            path = self.place_of(item, rows)
             rel = relative_key(path, ROOT_DIR)
             if not transcript_filename_stem(item.title):
                 raise ValueError("its title gives no file name for a transcript")
             if any(part.startswith(".") for part in rel.split("/")) or not check.is_relative_source(rel):
                 raise ValueError("the queue cannot name its path")
-            sha, size = _hash(path, rel, self.memo)
-            return build_spec(item, rel, sha, size, worker_audio.probe_duration(path))
+            spec = build_spec(item, rel, *facts(path, rel, self.memo))
         except (OSError, ValueError, JobError) as e:
-            self.report.problem(item.title, f"cannot be sent: {e}")
+            why = f"cannot be sent: {e}"
+            self.memo.unsent[item.book_id] = {"why": why, "until": (self.now + timedelta(hours=UNSENT_HOURS)).isoformat()}
+            self.report.problem(item.title, why)
             return None
+        self.memo.unsent.pop(item.book_id, None)
+        return spec
 
-    def hand_out(self, queue: list[QueueItem], control: ingest_control.ControlState, dry_run: bool) -> None:
-        wanted = needing_a_transcript(queue)
+    def may_hand_out(self, wanted: list[QueueItem]) -> str | None:
+        """What is wrong with the whole list, or None."""
         limit = _int("TRANSCRIPTION_MAX_BACKLOG", 100, 1, 100000)
         if len(wanted) > limit:
-            self.report.blocked = (f"{len(wanted)} books seem to need a transcript, more than {limit}: that looks like a lost record, not "
-                                   "like new books. A person who knows better raises TRANSCRIPTION_MAX_BACKLOG")
-            return
+            return (f"{len(wanted)} books seem to need a transcript, more than {limit}: that looks like a lost record, not like new "
+                    "books. A person who knows better raises TRANSCRIPTION_MAX_BACKLOG")
+        failed = {book_part(f["key"]) for f in self.report.failed}
+        stuck = [i.title for i in wanted if book_part(job_key(i.book_id, "")) in failed]
+        limit = _int("TRANSCRIPTION_MAX_FAILED", 1, 0, 10000)
+        if len(stuck) > limit:
+            return (f"{len(stuck)} books that need a transcript have a failed job ({', '.join(stuck[:5])}): that looks like the worker, "
+                    "not like the books. Nothing more is sent until a person has looked (--retry ID, or TRANSCRIPTION_MAX_FAILED)")
+        return None
+
+    def hand_out(self, wanted: list[QueueItem], control: ingest_control.ControlState, dry_run: bool) -> None:
         rows = ingest_queue.load_catalog()
-        files = [p for p in ROOT_DIR.rglob("*") if p.suffix.lower() == ".m4b"] if wanted else []
+        under_way = {book_part(k): k for k in self.report.open}
+        under_way |= {book_part(j["key"]): j["key"] for j in self.client.list(kind=KIND, state="uploaded")}
         room = _int("TRANSCRIPTION_MAX_OPEN", 2, 1, 50) - len(self.report.open)
         names: set[str] = set()
         for item in wanted:
@@ -347,8 +413,12 @@ class Tick:
             if late:
                 self.report.problem(item.title, late)
                 continue
-            spec = self.locate(item, rows, files)
+            spec = self.locate(item, rows)
             if spec is None:
+                continue
+            other = under_way.get(book_part(spec["key"]), spec["key"])
+            if other != spec["key"]:
+                self.report.problem(item.title, f"a job for another file of this book is under way ({other}); this file waits for its end")
                 continue
             stem = spec["payload"]["stem"]
             if stem in names:
@@ -385,9 +455,10 @@ class Tick:
     # -- the gates
     def withdraw(self) -> None:
         """The gates are shut: nothing that nobody started may start. A job with an attempt
-        behind it has started; and withdrawing it would give it new attempts."""
+        behind it has started, and so has one that was given back; and withdrawing it would
+        give it new attempts."""
         for job in self.client.list(kind=KIND, state="queued"):
-            if job["attempts"] or job["failures"] or job["lost"]:
+            if job["attempts"] or job["failures"] or job["lost"] or job["releases"]:
                 continue
             if job["id"] not in self.memo.withdrawn:
                 self.memo.withdrawn.append(job["id"])
@@ -401,9 +472,9 @@ class Tick:
                 self.report.problem(job["key"], "a worker took it in the moment it was withdrawn; it stops at its next heartbeat")
             self.report.withdrawn.append(job["key"])
 
-    def restore(self, queue: list[QueueItem]) -> None:
+    def restore(self, books: list[QueueItem]) -> None:
         """The gates are open again: what we withdrew goes back, if the book still needs it."""
-        wanted = {i.book_id for i in needing_a_transcript(queue)}
+        wanted = {i.book_id for i in books}
         room = _int("TRANSCRIPTION_MAX_OPEN", 2, 1, 50) - len(self.report.open)
         for job_id in list(self.memo.withdrawn):
             try:
@@ -426,42 +497,75 @@ class Tick:
             self.memo.save()
 
     # -- take back
-    def take_back(self) -> int:
+    def take_back(self, gates_open: bool) -> int:
         """How many books were packed."""
         packed = 0
-        for brief in self.client.list(kind=KIND, state="uploaded"):
+        uploaded = self.client.list(kind=KIND, state="uploaded")
+        self.memo.bad = {k: v for k, v in self.memo.bad.items() if k in {j.get("id") for j in uploaded}}
+        for brief in uploaded:
+            what = str(brief.get("key"))
             try:
-                packed += self.take(self.client.get(brief["id"]))
+                packed += self.take(self.client.get(brief["id"]), gates_open)
             except (jobq.Unreachable, jobq.Refused, OSError) as e:
-                self.report.problem(brief["key"], f"its result waits in the queue: {e}")
+                self.report.problem(what, f"its result waits in the queue: {e}")
+            except (KeyError, IndexError, TypeError, ValueError, AttributeError) as e:
+                # One job that is not what it should be must not stop the others.
+                self.report.problem(what, f"its job or result is malformed ({type(e).__name__}: {e}); a person has to look")
         return packed
 
-    def take(self, job: dict) -> int:
-        result, title = job["result"], str((job.get("payload") or {}).get("title"))
+    def take(self, job: dict, gates_open: bool) -> int:
+        known = self.memo.bad.get(job["id"])
+        if known and known[0] == job["result"]["sha256"]:
+            self.bad(job, known[1], retry=known[2], gates_open=gates_open)
+            return 0
         try:
-            data, txt = fetch_and_check(self.client, job)
+            stem, entries = identify(job)
+            target = ingest_queue.TRANSCRIPTS_DIR / f"{stem}.json"
+            if not in_place(target, entries):
+                self.fetch_and_place(job, stem, entries, target)
         except (jobq.BadBytes, check.BadTranscript) as e:
-            self.reject(job, str(e), retry=True)
+            self.bad(job, str(e), retry=True, gates_open=gates_open)
             return 0
-        stem = job["payload"]["stem"]
-        target = ingest_queue.TRANSCRIPTS_DIR / f"{stem}.json"
-        if target.exists() and target.read_bytes() != data:
-            self.reject(job, "there is already another transcript of this name; it is never overwritten", retry=False)
+        except Conflict as e:
+            self.bad(job, str(e), retry=False, gates_open=gates_open)
             return 0
+        if not gates_open:
+            self.report.placed.append(job["key"])
+            return 0
+        verdict, packed = self.pack(job, str(job["payload"]["title"]), target)
+        if verdict:
+            active_writer.require()
+            self.client.accept(job["id"], job["result"]["sha256"])
+            self.memo.pack_tries.pop(job["id"], None)
+            self.report.finished.append(job["key"])
+        return packed
+
+    def fetch_and_place(self, job: dict, stem: str, entries: dict, target: Path) -> None:
+        title = str(job["payload"]["title"])
+        data, txt, said = fetch_and_check(self.client, job, stem, entries)
+        if target.exists():
+            raise Conflict("there is already another transcript of this name; it is never overwritten")
+        ingest_books._transcript_index = None
+        if ingest_books._transcript_for(title):
+            raise Conflict("another transcript answers for this title")
         active_writer.require()
         place(target, data, txt)
-        verdict, packed = self.pack(job, title, target)
-        if not verdict:
-            return packed
-        active_writer.require()
-        self.client.accept(job["id"], result["sha256"])
-        self.memo.pack_tries.pop(job["id"], None)
-        self.report.finished.append(job["key"])
-        return packed
+        ingest_books._transcript_index = None
+        if any(word in said for word in DAMAGE):
+            # The transcript is good by every rule; the file it was made from may not be.
+            lines = [line for line in said.splitlines() if any(word in line for word in DAMAGE)]
+            self.report.problem(title, f"transcribed, but ffmpeg found the m4b damaged in {len(lines)} place(s), first: {lines[0][:300]}")
 
-    def reject(self, job: dict, why: str, *, retry: bool) -> None:
+    def bad(self, job: dict, why: str, *, retry: bool, gates_open: bool) -> None:
+        """Refuse a result; while the gates are shut only remember to, for a refused job starts again."""
+        if not gates_open:
+            self.memo.bad[job["id"]] = [job["result"]["sha256"], why, retry]
+            self.memo.save()
+            self.report.problem(str(job["key"]), f"its result will be refused when the gates open: {why}")
+            return
         active_writer.require()
         after = self.client.reject(job["id"], job["result"]["sha256"], why, retry=retry)
+        self.memo.bad.pop(job["id"], None)
         self.report.rejected.append({"key": job["key"], "id": job["id"], "why": why, "now": after["state"]})
 
     def pack(self, job: dict, title: str, target: Path) -> tuple[bool, int]:
@@ -486,7 +590,8 @@ class Tick:
                 self.report.problem(title, "no longer needs a transcript (another source answers for it); the transcript is kept, not packed")
                 return True, 0
             if ingest_books._transcript_for(item.title) != target:
-                self.report.problem(title, "another transcript answers for this title; nothing was packed")
+                # It came between the placing and now. An end all the same, or it would come round for ever.
+                self.bad(job, "another transcript answers for this title; nothing was packed", retry=False, gates_open=True)
                 return False, 0
             return self._pack(job, item, state)
 
@@ -508,42 +613,66 @@ class Tick:
         return True, 1 if stats else 0
 
 
-def fetch_and_check(client: jobq.Client, job: dict) -> tuple[bytes, bytes]:
-    """The json and txt bytes of a finished job. Raises BadBytes or BadTranscript."""
+class Conflict(RuntimeError):
+    """A good result that may not be used: something else already stands where it would go."""
+
+
+def identify(job: dict) -> tuple[str, dict]:
+    """The transcript's name and the result's files. Raises when book, file, key, name and
+    files do not belong together."""
     payload, result = job.get("payload"), job["result"]
     if not isinstance(payload, dict) or not isinstance(payload.get("stem"), str) or not payload["stem"]:
         raise check.BadTranscript("the job does not say which book it is")
     stem = payload["stem"]
     if transcript_filename_stem(str(payload.get("title"))) != stem:
         raise check.BadTranscript("the job's title and its transcript name do not belong together")
-    sha = job["inputs"][0]["sha256"]
-    if job["key"] != job_key(str(payload.get("book_id")), sha):
+    if job["key"] != job_key(str(payload.get("book_id")), job["inputs"][0]["sha256"]):
         raise check.BadTranscript("the job's key is not the one of its book and file")
     entries = {f["path"]: f for f in result["files"]}
-    names = (f"{stem}.json", f"{stem}.txt", settings.REPORT_NAME)
-    if set(entries) != set(names) or len(result["files"]) != 3:
+    names = {f"{stem}.json", f"{stem}.txt", settings.REPORT_NAME}
+    if set(entries) != names or len(result["files"]) != 3:
         raise check.BadTranscript(f"the result holds {sorted(entries)}, not {sorted(names)}")
     if jobq.result_sha256(result["files"], result["data"]) != result["sha256"]:
         raise jobq.BadBytes("the result's checksum is not the checksum of its files")
-    data, txt, said = (client.fetch(job["id"], entries[n], MAX_RESULT_BYTES) for n in names)
+    return stem, entries
+
+
+def in_place(target: Path, entries: dict) -> bool:
+    """Is this very result in the transcripts folder already? Only a checked one ever gets
+    there, so it is neither fetched nor checked again."""
+    for path in (target, target.with_suffix(".txt")):
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != entries[path.name]["sha256"]:
+            return False
+    return True
+
+
+def fetch_and_check(client: jobq.Client, job: dict, stem: str, entries: dict) -> tuple[bytes, bytes, str]:
+    """The json and txt bytes of a finished job, and what ffmpeg said. Raises BadBytes or
+    BadTranscript."""
+    payload = job["payload"]
+    length = payload["duration_s"]
+    if isinstance(length, bool) or not isinstance(length, (int, float)):
+        raise TypeError("payload.duration_s is not a number")
+    data, txt, said = (client.fetch(job["id"], entries[n], MAX_RESULT_BYTES) for n in (f"{stem}.json", f"{stem}.txt", settings.REPORT_NAME))
     try:
         doc, report = json.loads(data), json.loads(said)
     except ValueError:
         raise check.BadTranscript("the result is not JSON")
-    check.check(doc, float(payload["duration_s"]))
+    check.check(doc, float(length))
     check.check_coverage(report, doc["meta"])
-    if doc["meta"]["source_m4b"] != payload.get("source") or report.get("input_sha256") != sha:
+    if doc["meta"]["source_m4b"] != payload.get("source") or report.get("input_sha256") != job["inputs"][0]["sha256"]:
         raise check.BadTranscript("the transcript was made from another file than the job's")
+    want = os.getenv("TRANSCRIPTION_MODEL_SHA256")
+    if report.get("model_sha256") != want:
+        raise check.BadTranscript(f"the transcript was made with the weights {report.get('model_sha256')}, not {want}")
     if txt != check.render_txt(doc["segments"]).encode("utf-8"):
         raise check.BadTranscript("the text file is not the rendering of the transcript")
-    return data, txt
+    return data, txt, str(report.get("ffmpeg_stderr") or "")
 
 
 def place(target: Path, data: bytes, txt: bytes) -> None:
     """Into the transcripts folder, the json last: its presence is what "transcribed" means.
     The temp names end in .tmp, so that nothing that looks for *.json meets half of one."""
-    if target.exists():
-        return
     write_atomic(target.with_suffix(".txt"), txt)
     write_atomic(target, data)
 
@@ -567,17 +696,16 @@ def tick(client: jobq.Client, *, dry_run: bool = False, now: datetime | None = N
     now = now or ingest_control.phoenix_now()
     report, memo = Report(), Memo.load()
     t = Tick(client, memo, report, now)
+    control = read_control()        # before anything: shut, a tick may only fetch and place
+    report.blocked = gate(control, now) or ""
     if not dry_run:
-        packed = t.take_back()
+        packed = t.take_back(not report.blocked)
         if packed:
             _publish(packed, report)
-    control = read_control()
-    report.blocked = gate(control, now) or ""
-    ingest_books._transcript_index = None
-    if report.blocked:
-        if not dry_run:
+        if report.blocked:
             t.withdraw()
-    queue = [] if report.blocked else book_queue(control)
+    ingest_books._transcript_index = None
+    wanted = [] if report.blocked else needing_a_transcript(book_queue(control))
     for state in ("queued", "running"):
         for job in client.list(kind=KIND, state=state):
             report.open.append(job["key"])
@@ -586,9 +714,11 @@ def tick(client: jobq.Client, *, dry_run: bool = False, now: datetime | None = N
     report.failed = [{"id": j["id"], "key": j["key"], "error": (j.get("error") or {}).get("message") or (j.get("error") or {}).get("code")}
                      for j in client.list(kind=KIND, state="failed")]
     if not report.blocked:
-        if not dry_run:
-            t.restore(queue)
-        t.hand_out(queue, control, dry_run)
+        report.blocked = t.may_hand_out(wanted) or ""
+        if not report.blocked:
+            if not dry_run:
+                t.restore(wanted)
+            t.hand_out(wanted, control, dry_run)
     if not dry_run:
         memo.save()
         report.save()
