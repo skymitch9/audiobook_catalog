@@ -16,6 +16,7 @@ import sys
 import pytest
 
 from app.core import pipeline_lock as pl
+from app.core.run_mode import DriveAuthError, DriveReauthRequired
 from scripts import sync_to_drive as sync
 
 
@@ -367,10 +368,14 @@ def test_step_detect_reports_count(monkeypatch, isolated_env):
     assert summary[2] == {"toUpload": 2}
 
 
+def _needs_sign_in():
+    raise DriveReauthRequired("a person must sign in")
+
+
 def test_step_folders_raises_when_drive_auth_fails(monkeypatch):
     from scripts import drive_auth
-    monkeypatch.setattr(drive_auth, "build_drive_service", lambda: None)
-    with pytest.raises(RuntimeError, match="Google Drive auth failed"):
+    monkeypatch.setattr(drive_auth, "build_drive_service", _needs_sign_in)
+    with pytest.raises(DriveAuthError, match="sign in"):
         sync._step_folders()
 
 
@@ -401,8 +406,8 @@ def test_step_upload_raises_when_drive_auth_fails(monkeypatch):
     monkeypatch.setattr(sync, "load_manifest", lambda: {})
     monkeypatch.setattr(sync, "detect_new_books", lambda manifest: ["a.m4b"])
     from scripts import drive_auth
-    monkeypatch.setattr(drive_auth, "build_drive_service", lambda: None)
-    with pytest.raises(RuntimeError, match="Google Drive auth failed"):
+    monkeypatch.setattr(drive_auth, "build_drive_service", _needs_sign_in)
+    with pytest.raises(DriveAuthError, match="sign in"):
         sync._step_upload()
 
 

@@ -205,8 +205,9 @@ def test_lock_held_consumes_request_without_running_anything(monkeypatch):
 def test_run_pipeline_step_invokes_sync_to_drive_with_step_flag(monkeypatch, tmp_path):
     captured = {}
 
-    def fake_call(cmd, cwd, env, stdout, stderr):
+    def fake_call(cmd, cwd, env, stdout, stderr, stdin):
         captured["cmd"] = cmd
+        assert env["SYNC_NON_INTERACTIVE"] == "1" and stdin == watcher.subprocess.DEVNULL
         captured["held_during_call"] = watcher.LOCK_PATH.exists()
         return 0
 
@@ -224,8 +225,9 @@ def test_run_pipeline_step_invokes_sync_to_drive_with_step_flag(monkeypatch, tmp
 def test_run_force_upload_invokes_sync_to_server(monkeypatch):
     captured = {}
 
-    def fake_call(cmd, cwd, env, stdout, stderr):
+    def fake_call(cmd, cwd, env, stdout, stderr, stdin):
         captured["cmd"] = cmd
+        assert env["SYNC_NON_INTERACTIVE"] == "1" and stdin == watcher.subprocess.DEVNULL
         return 3
 
     monkeypatch.setattr(watcher.subprocess, "call", fake_call)

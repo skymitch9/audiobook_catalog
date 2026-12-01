@@ -114,9 +114,17 @@ def _cooldown_remaining() -> float:
     return max(0.0, COOLDOWN_MIN - elapsed)
 
 
+def _child_env(**extra: str) -> dict:
+    """The environment of every run this watcher starts. ⚠️ Non-interactive
+    ALWAYS: a remote "run now" has nobody at a keyboard, and this was the one
+    launch path that neither said so nor closed stdin, so its child inherited a
+    hidden console that isatty() calls a terminal (the 2026-11-23 shape)."""
+    return dict(os.environ, PYTHONIOENCODING="utf-8", SYNC_NON_INTERACTIVE="1", **extra)
+
+
 def _run_pipeline() -> int:
     """Run the same two commands as the scheduled task, logging to the same file."""
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PIPELINE_TRIGGER="manual")
+    env = _child_env(PIPELINE_TRIGGER="manual")
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     LOCK_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
     try:
@@ -128,7 +136,8 @@ def _run_pipeline() -> int:
                 [sys.executable, str(PROJECT_ROOT / "scripts" / "sync_to_drive.py")],
             ):
                 _log(f"running: {' '.join(cmd[1:])}")
-                rc = subprocess.call(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=log, stderr=log)
+                rc = subprocess.call(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=log, stderr=log,
+                                 stdin=subprocess.DEVNULL)
                 _log(f"  exit={rc}")
         LAST_RUN_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
         return 0
@@ -147,7 +156,7 @@ def _run_pipeline_step(step: str) -> int:
     single-flight lock internally — this function's LOCK_PATH only stops two
     watcher TICKS overlapping, same role it already plays for _run_pipeline().
     """
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", PIPELINE_TRIGGER="manual")
+    env = _child_env(PIPELINE_TRIGGER="manual")
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     LOCK_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
     try:
@@ -156,7 +165,8 @@ def _run_pipeline_step(step: str) -> int:
             log.flush()
             cmd = [sys.executable, str(PROJECT_ROOT / "scripts" / "sync_to_drive.py"), "--step", step]
             _log(f"running: {' '.join(cmd[1:])}")
-            rc = subprocess.call(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=log, stderr=log)
+            rc = subprocess.call(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=log, stderr=log,
+                                 stdin=subprocess.DEVNULL)
             _log(f"  exit={rc}")
         LAST_RUN_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
         return rc
@@ -170,7 +180,7 @@ def _run_force_upload() -> int:
     lock/log as every other subprocess this watcher runs; sync_to_server.py
     takes its own copy of app/core/pipeline_lock.py's single-flight lock
     internally (defense in depth — see that script's run_locked())."""
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    env = _child_env()
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     LOCK_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
     try:
@@ -179,7 +189,8 @@ def _run_force_upload() -> int:
             log.flush()
             cmd = [sys.executable, str(PROJECT_ROOT / "scripts" / "sync_to_server.py")]
             _log(f"running: {' '.join(cmd[1:])}")
-            rc = subprocess.call(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=log, stderr=log)
+            rc = subprocess.call(cmd, cwd=str(PROJECT_ROOT), env=env, stdout=log, stderr=log,
+                                 stdin=subprocess.DEVNULL)
             _log(f"  exit={rc}")
         LAST_RUN_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
         return rc

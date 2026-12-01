@@ -79,6 +79,8 @@ from app.core import pipeline_schedule
 # the only correct copy in the repo; it now lives in app/core so the ingest
 # queue's two writers use the same code instead of a drifted near-duplicate.
 from app.core.atomic_json import write_json_atomic
+# Interactive or not, the refusals and their exit codes (2026-11-30 wedge).
+from app.core import run_mode
 # The one rule for a persisted library path (written POSIX, read either way).
 from app.core import path_keys
 # Every subprocess a run starts: its timeout ends the whole tree, and it can
@@ -154,9 +156,7 @@ DRIVE_PARENT_FOLDER_ID: str = "1yZHU_UryCZkuhg9zFzu5uOadx3NI0FJv"
 # is deliberately no --interactive that forces a prompt back on when stdin is
 # not a tty, because that is the exact hang this exists to prevent.
 # ---------------------------------------------------------------------------
-NON_INTERACTIVE: bool = os.getenv("SYNC_NON_INTERACTIVE", "").strip().lower() in (
-    "1", "true", "yes", "on",
-)
+NON_INTERACTIVE: bool = run_mode.non_interactive()
 
 
 def is_interactive() -> bool:
@@ -2020,18 +2020,10 @@ def _run_pipeline_body(
 
     if not dry_run:
         from drive_auth import build_drive_service
+        # Raises DriveAuthError when Drive cannot be used. It leaves this run
+        # through the lock's `finally`, and main() reports it and exits 3. It
+        # used to open a browser (and hang), or return and exit 0.
         service = build_drive_service()
-        if not service:
-            print("  [ERROR] Failed to authenticate with Google Drive.")
-            print("  Run this script interactively first to complete OAuth setup.")
-            # Surfacing this matters: OAuth needs an interactive browser step,
-            # so a scheduled run can silently stall here for days otherwise.
-            pstatus.finish_run(
-                "failed",
-                "Google Drive auth failed - run scripts/sync_to_drive.py "
-                "interactively to refresh the OAuth token",
-            )
-            return
 
         # Try cache first, refresh if stale
         drive_folders = load_drive_folders_cache()
@@ -2677,12 +2669,7 @@ def _step_folders() -> None:
     touched, but it is real network I/O against a live Drive folder and a
     real local write, hence 'mutating' rather than 'read-only'."""
     from scripts import drive_auth
-    service = drive_auth.build_drive_service()
-    if not service:
-        raise RuntimeError(
-            "Google Drive auth failed — run scripts/sync_to_drive.py interactively "
-            "first to complete OAuth setup."
-        )
+    service = drive_auth.build_drive_service()  # raises DriveAuthError, never asks
     folders = fetch_all_drive_folders(service)
     save_drive_folders_cache(folders)
     pstatus.step_detail("folders", f"{len(folders)} folders")
@@ -2707,12 +2694,7 @@ def _step_upload() -> None:
         pstatus.step_detail("upload", "nothing to upload (0 new files)")
         return
 
-    service = drive_auth.build_drive_service()
-    if not service:
-        raise RuntimeError(
-            "Google Drive auth failed — run scripts/sync_to_drive.py interactively "
-            "first to complete OAuth setup."
-        )
+    service = drive_auth.build_drive_service()  # raises DriveAuthError, never asks
 
     drive_folders = load_drive_folders_cache()
     if drive_folders is None:
@@ -3008,7 +2990,7 @@ def _push_estate_index(
 
 DRIVE_PARITY_TIMEOUT_S = 300
 DRIVE_PARITY_SCRIPT = SCRIPTS_DIR / "drive_role_parity.py"
-DRIVE_PARITY_TOKEN = SCRIPTS_DIR / "token.json"
+DRIVE_PARITY_TOKEN = Path(os.getenv("DRIVE_TOKEN_PATH") or (SCRIPTS_DIR / "token.json"))
 
 
 def _parity_report(state: str, detail: str) -> None:
@@ -4099,6 +4081,8 @@ def main():
     if args.non_interactive:
         global NON_INTERACTIVE
         NON_INTERACTIVE = True
+        # And for everything this process starts.
+        os.environ["SYNC_NON_INTERACTIVE"] = "1"
 
     if args.sort_only and args.upload_only:
         print("ERROR: Cannot use --sort-only and --upload-only together.")
@@ -4168,6 +4152,12 @@ def main():
         # run_rebuild_only() — calling pstatus.fail_run() here would overwrite
         # that clear "blocked by X since Y" message with a generic traceback.
         sys.exit(1)
+    except run_mode.RunRefused as e:
+        # A refusal with its own exit code (Drive sign-in, library, writer). The
+        # lock was released on the way out; no traceback, the message is the point.
+        print(f"\n[REFUSED] {e}")
+        pstatus.fail_run(e)
+        sys.exit(e.exit_code)
     except BaseException as e:
         pstatus.fail_run(e)
         raise

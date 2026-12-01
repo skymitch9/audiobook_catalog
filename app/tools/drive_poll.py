@@ -80,6 +80,7 @@ from pathlib import Path
 from app.config import OUTPUT_DIR, PROJECT_ROOT
 from app.core import bounded_call, pipeline_lock, pipeline_requests, proc_tree
 from app.core.drive_pull import ALL_EXTS, is_copy_name
+from app.core.run_mode import DriveReauthRequired
 
 # ---------------------------------------------------------------------------
 # Tunables — env-overridable so an operator can retune without a code change.
@@ -236,7 +237,11 @@ def drive_service():
     this repo. ``audit_drive_vs_local`` and ``drive_pull`` reach the same
     function object; there is deliberately no second auth path here."""
     from scripts import drive_auth
-    return drive_auth.build_drive_service()
+    try:
+        return drive_auth.build_drive_service()
+    except DriveReauthRequired as e:  # a person is needed; an outage raises through
+        _log(str(e))
+        return None
 
 
 def library_folder_ids(service) -> set[str]:
@@ -450,8 +455,8 @@ def _tick(dry_run: bool = False) -> int:
     probe = got.value or {}
 
     if probe.get("auth") is False:
-        _notice("idle — Drive auth unavailable (run scripts/sync_to_drive.py "
-                "interactively once to complete OAuth)")
+        _notice("idle — Drive auth unavailable (run scripts/drive_auth.py "
+                "at a terminal once to complete OAuth)")
         return 0
 
     # First ever tick: take a token and fire nothing. The pre-existing state of

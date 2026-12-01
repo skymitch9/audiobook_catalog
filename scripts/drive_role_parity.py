@@ -427,13 +427,10 @@ def fetch_drive_permissions(folder_id: str):
     from googleapiclient.discovery import build
     from googleapiclient.errors import HttpError
 
-    creds = drive_auth.get_credentials()
-    if not creds:
-        sys.exit(
-            "FATAL: could not obtain Google Drive credentials via "
-            "scripts/drive_auth.py. Run `python scripts/drive_auth.py` "
-            "once to authorize, then retry."
-        )
+    try:
+        creds = drive_auth.get_credentials()
+    except drive_auth.DriveAuthError as e:
+        sys.exit(f"FATAL: could not obtain Google Drive credentials via scripts/drive_auth.py: {e}")
 
     service = build("drive", "v3", credentials=creds)
     try:
@@ -1483,9 +1480,10 @@ def apply_to_drive(folder_id, drive_owner_email, buckets, dry_run: bool, excepti
     import drive_auth  # noqa: E402
     from googleapiclient.discovery import build
 
-    creds = drive_auth.get_credentials()
-    if not creds:
-        sys.exit("FATAL: could not obtain Drive credentials for --apply-to-drive.")
+    try:
+        creds = drive_auth.get_credentials()
+    except drive_auth.DriveAuthError as e:
+        sys.exit(f"FATAL: could not obtain Drive credentials for --apply-to-drive: {e}")
     service = build("drive", "v3", credentials=creds)
 
     for p in planned:

@@ -297,10 +297,10 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     from drive_auth import build_drive_service
 
-    service = build_drive_service()
-    if not service:
-        print("  [ERROR] Google Drive auth failed. Run `python scripts/drive_auth.py` "
-              "on this machine to refresh the OAuth token.")
+    try:
+        service = build_drive_service()
+    except Exception as e:  # DriveAuthError: never a browser, never a hang
+        print(f"  [ERROR] Google Drive auth failed: {e}")
         return 3
 
     root_id = find_or_create_folder(service, DRIVE_FOLDER_NAME, None, args.dry_run)
