@@ -1,0 +1,117 @@
+# The audiobook pipeline as ONE container on a Linux Docker host.
+#
+# ⚠️ NOT docker-compose.sync.yml, whose "automation" profile is stale and unsafe
+# (it uploads at start and runs a --fix download against the wrong folder). This
+# file shares nothing with it.
+#
+# Every host path and name comes from the environment; nothing about a machine is
+# written here (this repository is public). Copy docker/homelab/env.example
+# somewhere OUTSIDE the repository, fill it in, and:
+#
+#   docker compose -f compose.homelab.yml --env-file /path/to/pipeline.env config
+#   docker compose -f compose.homelab.yml --env-file /path/to/pipeline.env build
+#   docker compose -f compose.homelab.yml --env-file /path/to/pipeline.env up -d
+#
+# Started like this it does NOTHING: the schedules are off, and this host is not
+# the active writer until the role is handed to it.
+name: audiobook-pipeline
+
+services:
+  pipeline:
+    build:
+      context: .
+      dockerfile: docker/homelab/Dockerfile
+      args:
+        PIPELINE_UID: ${PIPELINE_UID:-1000}
+        PIPELINE_GID: ${PIPELINE_GID:-1000}
+        WRANGLER_VERSION: ${WRANGLER_VERSION:?pin the wrangler version the old machine uses}
+    image: audiobook-pipeline:local
+    container_name: audiobook-pipeline   # fixed, so a second one cannot be started by name
+    init: true                           # reaps what ffmpeg, npx and git leave behind
+    user: "${PIPELINE_UID:-1000}:${PIPELINE_GID:-1000}"
+    restart: unless-stopped
+    stop_grace_period: 2m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:mode=1777
+    mem_limit: ${PIPELINE_MEM_LIMIT:-8g}
+
+    environment:
+      TZ: ${TZ:?the time zone the schedules run in, for example Etc/UTC}
+      # Who this host is. A container's own host name changes every time it is
+      # recreated, so locks and the active-writer record use this instead.
+      PIPELINE_HOST_ID: ${PIPELINE_HOST_ID:?a fixed name for this host, also used in the active-writer record}
+      # --- the switches, all safe by default -------------------------------
+      PIPELINE_SCHEDULE_ENABLED: ${PIPELINE_SCHEDULE_ENABLED:-off}
+      ACTIVE_WRITER_MODE: enforce
+      ACTIVE_WRITER_FILE: /state/active_writer.json
+      LIBRARY_SENTINEL: required
+      LIBRARY_MAX_SHRINK_PCT: ${LIBRARY_MAX_SHRINK_PCT:-2}
+      CATALOG_MAX_SHRINK_PCT: ${CATALOG_MAX_SHRINK_PCT:-2}
+      EBOOK_MAX_SHRINK_PCT: ${EBOOK_MAX_SHRINK_PCT:-15}
+      MAX_UPLOADS_PER_RUN: ${MAX_UPLOADS_PER_RUN:-150}
+      ESTATE_STEPS: "off"                 # STEPS 9-11 stay on the machine they belong to
+      SYNC_NON_INTERACTIVE: "1"
+      DRIVE_PULL_ENABLED: ${DRIVE_PULL_ENABLED:-0}   # off until the first clean week
+      # --- where things are, inside the container --------------------------
+      ROOT_DIR: /library
+      SYNC_DATA_DIR: /state
+      EBOOK_DUPLICATES_DIR: /state/ebook_duplicates
+      AUDIBLE_CONFIG_DIR: /credentials/audible
+      DRIVE_TOKEN_PATH: /credentials/google/token.json
+      DRIVE_CREDENTIALS_PATH: /credentials/google/credentials.json
+      FIREBASE_SERVICE_ACCOUNT: /credentials/firebase/service_account.json
+      GIT_SSH_COMMAND: ssh -i /credentials/git/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=/credentials/git/known_hosts
+      GIT_AUTHOR_NAME: ${GIT_AUTHOR_NAME:-Audiobook Pipeline}
+      GIT_COMMITTER_NAME: ${GIT_AUTHOR_NAME:-Audiobook Pipeline}
+      GIT_AUTHOR_EMAIL: ${GIT_AUTHOR_EMAIL:?the address the catalogue commits carry}
+      GIT_COMMITTER_EMAIL: ${GIT_AUTHOR_EMAIL:?the address the catalogue commits carry}
+
+    volumes:
+      # create_host_path: false everywhere. Docker would otherwise CREATE a
+      # missing folder, and an unmounted library would become an empty one.
+      - type: bind
+        source: ${PIPELINE_LIBRARY_DIR:?the folder that holds the author folders, on the mounted disk}
+        target: /library
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PIPELINE_REPO_DIR:?a clone of this repository, owned by PIPELINE_UID}
+        target: /repo
+        bind: {create_host_path: false}
+      # Folders, not single files: a file that is replaced atomically cannot be
+      # replaced through a single-file mount.
+      - type: bind
+        source: ${PIPELINE_CREDENTIALS_DIR:?the folder with audible/, google/, firebase/, git/ and app.env}
+        target: /credentials
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${PIPELINE_CREDENTIALS_DIR:?the folder with audible/, google/, firebase/, git/ and app.env}/app.env
+        target: /repo/.env
+        read_only: true
+        bind: {create_host_path: false}
+      # State, downloads and logs: not in the repository, not on the library disk.
+      - state:/state
+      - output:/repo/output_files
+      - runtime:/repo/runtime
+      - home:/home/pipeline
+
+    # No ports: nothing connects to the pipeline.
+
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.tools.homelab_scheduler", "--healthcheck"]
+      interval: 2m
+      timeout: 30s
+      retries: 3
+      start_period: 2m
+
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+volumes:
+  state:
+  output:
+  runtime:
+  home:
