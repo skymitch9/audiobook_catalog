@@ -283,6 +283,40 @@ def test_a_run_that_lost_its_lock_does_not_delete_the_next_runs_lock(writer, cap
     assert "taken over by" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("content", [b"", b"{half", b"[]", b"null"])
+def test_release_leaves_a_lock_it_cannot_read_and_a_later_run_recovers_it(writer, capsys, content):
+    """The next run creates its lock file empty and then writes it. A release that
+    cannot read the file cannot know it is its own, so it must not delete it."""
+    run = pl.acquire("scheduled")
+    pl.LOCK_PATH.write_bytes(content)
+    run.release()
+    assert pl.LOCK_PATH.read_bytes() == content
+    assert "cannot be read" in capsys.readouterr().err
+    assert pl.lock_status()[0] == pl.LOCK_HELD, "fresh: somebody may be writing it"
+    old = datetime.now().timestamp() - (pl.UNREADABLE_LOCK_HOURS + 0.1) * 3600
+    os.utime(pl.LOCK_PATH, (old, old))
+    assert pl.lock_status()[0] == pl.LOCK_LEFTOVER
+    pl.acquire("manual").release()
+    assert not pl.LOCK_PATH.exists()
+
+
+@pytest.mark.parametrize("change", [{"host": "other-pc"}, {"pidns": "pid:[9]"}, {"pid": 4242},
+                                    {"started_at": "2026-01-01T00:00:00+00:00"}])
+def test_release_deletes_only_a_lock_that_is_its_own_in_every_field(writer, change):
+    run = pl.acquire("scheduled")
+    theirs = dict(json.loads(pl.LOCK_PATH.read_text(encoding="utf-8")), **change)
+    pl.LOCK_PATH.write_text(json.dumps(theirs), encoding="utf-8")
+    run.release()
+    assert pl.LOCK_PATH.exists()
+
+
+def test_release_of_a_lock_somebody_already_removed_is_quiet(writer, capsys):
+    run = pl.acquire("scheduled")
+    pl.LOCK_PATH.unlink()
+    run.release()
+    assert capsys.readouterr().err == ""
+
+
 def test_another_machines_deferral_is_believed_until_its_window_is_up(writer):
     def marker(minutes):
         since = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()

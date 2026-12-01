@@ -430,7 +430,7 @@ class PipelineLock:
     def __init__(self, trigger: str):
         self.trigger = trigger
         self._acquired = False
-        self._started_at = ""
+        self._holder: LockHolder | None = None  # what we wrote into the file
 
     def __enter__(self) -> "PipelineLock":
         if not self._acquired:
@@ -446,8 +446,16 @@ class PipelineLock:
         self._acquired = False
         # ⚠️ Only our OWN lock. A run that was wedged past the 24h safety net and
         # then woke up used to delete the lock of the run that had replaced it.
+        # And only on a POSITIVE match: an unreadable file may be the next run's,
+        # created and not written yet. Left alone, the ordinary rules recover it
+        # (UNREADABLE_LOCK_HOURS, or a dead pid once it can be read).
         now = _read_holder()
-        if now is not None and (now.pid, now.started_at) != (os.getpid(), self._started_at):
+        if now is None:
+            if LOCK_PATH.exists():
+                print("[pipeline_lock] ⚠️ the lock file cannot be read, so it is not known to be this run's — "
+                      "leaving it alone.", file=sys.stderr, flush=True)
+            return
+        if now != self._holder:
             print(f"[pipeline_lock] ⚠️ this run's lock was taken over by {now.describe()} — "
                   "leaving it alone.", file=sys.stderr, flush=True)
             return
@@ -501,7 +509,7 @@ def _do_acquire(lock: PipelineLock) -> None:
             with os.fdopen(fd, "wb") as f:
                 f.write(data)
             lock._acquired = True
-            lock._started_at = payload["started_at"]
+            lock._holder = LockHolder(**payload)
             return
 
     raise RuntimeError(
