@@ -23,6 +23,9 @@ OVERLAP_S = 5
 # are on, so adding a chunk's offset never produces a third decimal.
 GRID = SAMPLE_RATE // 100
 
+# What a job says it wants to be made with. A worker that would make something else says so.
+MADE_WITH = {"model": MODEL, "compute_type": COMPUTE_TYPE, "language": OPTIONS["language"], "max_chunk_s": MAX_CHUNK_S}
+
 MIN_SPAN_RATIO = 0.95       # the truncation rule, as today
 INPUT_NAME = "book.m4b"
 REPORT_NAME = "worker-report.json"

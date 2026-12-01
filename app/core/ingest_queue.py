@@ -65,6 +65,7 @@ from app.core.review_join import book_id_from_title, normalise_title
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SITE = PROJECT_ROOT / "site"
+_WINDOWS = os.name == "nt"
 
 # ⚠️ OUTSIDE EVERY GIT REPO, AND THAT IS THE MECHANICAL GUARD.
 # Transcripts and state are derived full text of books the household owns; the
@@ -466,7 +467,14 @@ def ebooks_root() -> Path:
     if not path.exists():
         return Path(".")
     with open(path, "r", encoding="utf-8") as fh:
-        return Path(json.load(fh).get("root", "."))
+        root = Path(json.load(fh).get("root", "."))
+    # The manifest stores the root as a path of the machine that wrote it. Read on
+    # another system it names nothing, and every ebook would look missing.
+    if not _WINDOWS and not root.is_dir():
+        from app.config import ROOT_DIR
+
+        return ROOT_DIR
+    return root
 
 
 def load_catalog() -> List[dict]:

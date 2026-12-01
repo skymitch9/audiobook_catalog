@@ -175,9 +175,9 @@ def test_cuts_lie_in_silence_on_whole_hundredths_and_leave_no_hole():
 
 
 def test_the_longest_silence_of_the_window_is_taken():
-    words = [(1, 0, 50.5), (2, 51, 53), (3, 55.0, 100)]     # half a second, then two seconds
-    chunks, _ = plan_of(fakes.samples(words, 100))
-    assert chunks[0].end == int(54.0 * RATE)
+    for words, want in (([(1, 0, 51), (2, 52.5, 54), (3, 57.0, 100)], 55.5), ([(1, 0, 51), (2, 54, 55), (3, 56.5, 100)], 52.5)):
+        chunks, _ = plan_of(fakes.samples(words, 100))
+        assert chunks[0].end == int(want * RATE)
 
 
 def test_without_a_silence_the_cut_is_fixed_and_both_sides_hear_it():
@@ -602,6 +602,18 @@ def test_a_stop_keeps_what_is_finished(book, monkeypatch):
     assert not (book.out / cli.FAILURE_LOG).exists()
 
 
+def test_a_stop_goes_through_a_library_that_catches_everything(book, monkeypatch):
+    class Swallows(fakes.FakeModel):
+        def transcribe(self, sound, batch_size):
+            try:
+                raise errors.Stopped("SIGTERM")
+            except Exception:
+                return super().transcribe(sound, batch_size)
+
+    monkeypatch.setattr(cli, "make_job", lambda argv: book)
+    assert cli.main([], Swallows) == errors.EXIT_RETRY and not book.out.exists()
+
+
 @pytest.fixture(autouse=True)
 def _signals_put_back():
     before = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT)}
@@ -625,9 +637,11 @@ def test_a_wrong_file_is_not_tried_again(tmp_path):
 
 
 @pytest.mark.parametrize("change", [
-    {"payload": {"stem": "../x", "source": "A/B.m4b"}}, {"payload": {"stem": "a", "source": "C:\\books\\B.m4b"}},
-    {"payload": {"stem": "a", "source": "/library/B.m4b"}}, {"payload": {"stem": "a", "source": "A/../B.m4b"}},
-    {"payload": {"stem": "a"}}, {"payload": None}, {"inputs": []}, {"payload": {"stem": "A Book", "source": "A/B.m4b"}},
+    {"payload": {**settings.MADE_WITH, "stem": "../x", "source": "A/B.m4b"}}, {"payload": {**settings.MADE_WITH, "stem": "a", "source": "C:\\books\\B.m4b"}},
+    {"payload": {**settings.MADE_WITH, "stem": "a", "source": "/library/B.m4b"}}, {"payload": {**settings.MADE_WITH, "stem": "a", "source": "A/../B.m4b"}},
+    {"payload": {"stem": "a"}},
+    {"payload": {"stem": "a", "source": "A/B.m4b"}},
+    {"payload": None}, {"inputs": []}, {"payload": {**settings.MADE_WITH, "stem": "A Book", "source": "A/B.m4b"}},
 ])
 def test_a_job_file_that_is_not_right_is_refused_before_the_book_is_touched(tmp_path, change, monkeypatch, capsys):
     doc = json.loads(fakes.job_file(tmp_path, sha256="0" * 64, size=1).read_text(encoding="utf-8"))
@@ -636,6 +650,18 @@ def test_a_job_file_that_is_not_right_is_refused_before_the_book_is_touched(tmp_
         monkeypatch.setenv(name, str(value))
     assert cli.main([], lambda d: pytest.fail("the model was loaded")) == errors.EXIT_USAGE
     assert not (tmp_path / "c").exists()
+
+
+@pytest.mark.parametrize("change", [{"model": "large-v2"}, {"compute_type": "int8"}, {"language": "de"}, {"max_chunk_s": 60}])
+def test_a_job_that_wants_another_transcript_than_this_worker_makes_is_refused(tmp_path, change, monkeypatch, capsys):
+    path = fakes.job_file(tmp_path, sha256="0" * 64, size=1)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["payload"].update(change)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    monkeypatch.setenv("JOBQ_JOB", str(path))
+    for name in ("JOBQ_INPUTS", "JOBQ_OUT", "JOBQ_CKPT"):
+        monkeypatch.setenv(name, str(tmp_path))
+    assert cli.main([]) == errors.EXIT_USAGE and str(next(iter(change.values()))) in capsys.readouterr().err
 
 
 def test_the_batch_size_is_an_argument_and_defaults_to_eight(tmp_path, monkeypatch):

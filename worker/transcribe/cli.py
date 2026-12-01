@@ -43,10 +43,14 @@ def _from_job(env) -> dict:
         doc = json.loads(Path(env["JOBQ_JOB"]).read_text(encoding="utf-8"))
         mine = [i for i in doc["inputs"] if i["name"] == S.INPUT_NAME]
         payload = doc["payload"]
-        return {"input": Path(env["JOBQ_INPUTS"]) / S.INPUT_NAME, "sha256": mine[0]["sha256"], "stem": payload["stem"],
-                "source": payload["source"], "out": Path(env["JOBQ_OUT"]), "ckpt": Path(env["JOBQ_CKPT"])}
+        other = {k: payload[k] for k, v in S.MADE_WITH.items() if payload[k] != v}
+        got = {"input": Path(env["JOBQ_INPUTS"]) / S.INPUT_NAME, "sha256": mine[0]["sha256"], "stem": payload["stem"],
+               "source": payload["source"], "out": Path(env["JOBQ_OUT"]), "ckpt": Path(env["JOBQ_CKPT"])}
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise JobError("job_file", f"the job file or its environment is not usable: {type(e).__name__}: {e}", usage=True)
+    if other:
+        raise JobError("job_file", f"the job wants to be made with {other}, and this worker does not do that", usage=True)
+    return got
 
 
 def make_job(argv: list[str], env=os.environ) -> Job:

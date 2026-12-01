@@ -126,11 +126,13 @@ def job_main(argv: list[str]) -> int:
 
 
 def job_file(folder: Path, *, sha256: str, size: int, stem: str = "a_book", source: str = "Some Author/A Book.m4b") -> Path:
+    from worker.transcribe import settings
+
     path = folder / "job.txt"
     path.write_text(json.dumps({
         "id": "j" + "0" * 24, "kind": "audiobook.transcribe", "args": ["--batch-size", "8"],
         "inputs": [{"name": "book.m4b", "sha256": sha256, "bytes": size, "source": {"root": "audiobooks", "path": source}}],
-        "payload": {"stem": stem, "source": source}}), encoding="utf-8")
+        "payload": {"stem": stem, "source": source, **settings.MADE_WITH}}), encoding="utf-8")
     return path
 
 

@@ -26,14 +26,18 @@ ENV LD_LIBRARY_PATH=${CUDA_WHEELS}/cublas/lib:${CUDA_WHEELS}/cudnn/lib:${CUDA_WH
 RUN for d in cublas cudnn cuda_nvrtc; do test -d "${CUDA_WHEELS}/$d/lib" || exit 1; done
 
 COPY *.py /opt/worker/transcribe/
+# A .pth file and not PYTHONPATH: the ready worker passes none of its own environment to a
+# job command, so nothing this image needs may depend on a variable. (The library path is
+# not lost either: without it the command starts itself again with it, see libs.py.)
+RUN echo /opt/worker > /usr/local/lib/python3.12/site-packages/transcription_worker.pth \
+    && cd / && env -i PATH=/usr/local/bin:/usr/bin:/bin python -c "import transcribe.cli"
 
 # Whoever runs the job writes into mounted folders; the ids are the ready worker's to choose.
 RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin worker \
     && mkdir -p /work /models && chown worker:worker /work
 USER worker
 
-ENV PYTHONPATH=/opt/worker \
-    PYTHONUNBUFFERED=1 \
+ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONIOENCODING=utf-8 \
     HF_HUB_OFFLINE=1 \
