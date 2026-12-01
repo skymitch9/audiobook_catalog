@@ -16,6 +16,7 @@ import sys
 import pytest
 
 from app.core import pipeline_lock as pl
+from app.core.run_mode import DriveAuthError, DriveReauthRequired
 from scripts import sync_to_drive as sync
 
 
@@ -195,6 +196,7 @@ def test_run_step_body_success_calls_finish_run_success(monkeypatch, isolated_en
 
 
 def test_run_step_body_failure_never_calls_finish_run_success(monkeypatch, isolated_env):
+    monkeypatch.setattr(sync.library_guard, "enter_run", lambda dry_run=False: None)
     fake_status = isolated_env
 
     def boom():
@@ -367,10 +369,14 @@ def test_step_detect_reports_count(monkeypatch, isolated_env):
     assert summary[2] == {"toUpload": 2}
 
 
+def _needs_sign_in():
+    raise DriveReauthRequired("a person must sign in")
+
+
 def test_step_folders_raises_when_drive_auth_fails(monkeypatch):
     from scripts import drive_auth
-    monkeypatch.setattr(drive_auth, "build_drive_service", lambda: None)
-    with pytest.raises(RuntimeError, match="Google Drive auth failed"):
+    monkeypatch.setattr(drive_auth, "build_drive_service", _needs_sign_in)
+    with pytest.raises(DriveAuthError, match="sign in"):
         sync._step_folders()
 
 
@@ -401,8 +407,8 @@ def test_step_upload_raises_when_drive_auth_fails(monkeypatch):
     monkeypatch.setattr(sync, "load_manifest", lambda: {})
     monkeypatch.setattr(sync, "detect_new_books", lambda manifest: ["a.m4b"])
     from scripts import drive_auth
-    monkeypatch.setattr(drive_auth, "build_drive_service", lambda: None)
-    with pytest.raises(RuntimeError, match="Google Drive auth failed"):
+    monkeypatch.setattr(drive_auth, "build_drive_service", _needs_sign_in)
+    with pytest.raises(DriveAuthError, match="sign in"):
         sync._step_upload()
 
 
@@ -543,7 +549,7 @@ def _fake_link_run(monkeypatch, tmp_path, proc_or_exc, friend_proc_or_exc=None):
             raise outcome
         return outcome
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     return seen
 
 
@@ -796,6 +802,7 @@ def test_sibling_link_friend_env_var_turns_it_off(monkeypatch):
 
 
 def test_step_link_runs_the_same_body(monkeypatch):
+    monkeypatch.setenv("ESTATE_STEPS", "on")  # off by default on Linux, where CI runs
     calls = []
     monkeypatch.setattr(
         sync, "_run_sibling_link",
@@ -872,7 +879,7 @@ def _fake_pull_run(monkeypatch, proc_or_exc):
             raise proc_or_exc
         return proc_or_exc
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     return seen
 
 

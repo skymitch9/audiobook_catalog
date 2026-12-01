@@ -157,6 +157,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import date, datetime
@@ -171,6 +172,10 @@ for _stream in (sys.stdout, sys.stderr):
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
+# A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
+if str(REPO_ROOT) not in sys.path:  # run as a plain script
+    sys.path.insert(0, str(REPO_ROOT))
+from app.core import active_writer, proc_tree  # noqa: E402
 # Sibling repo — the estate auth Worker owns the D1 database this script reads.
 # Layout: .../vs-code-repos/bookbuddy/audiobook_catalog (REPO_ROOT) and
 #         .../vs-code-repos/catalog-platform/apps/auth-worker — two levels
@@ -422,13 +427,10 @@ def fetch_drive_permissions(folder_id: str):
     from googleapiclient.discovery import build
     from googleapiclient.errors import HttpError
 
-    creds = drive_auth.get_credentials()
-    if not creds:
-        sys.exit(
-            "FATAL: could not obtain Google Drive credentials via "
-            "scripts/drive_auth.py. Run `python scripts/drive_auth.py` "
-            "once to authorize, then retry."
-        )
+    try:
+        creds = drive_auth.get_credentials()
+    except drive_auth.DriveAuthError as e:
+        sys.exit(f"FATAL: could not obtain Google Drive credentials via scripts/drive_auth.py: {e}")
 
     service = build("drive", "v3", credentials=creds)
     try:
@@ -494,12 +496,16 @@ def fetch_estate_directory():
         "--json",
     ]
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd,
             cwd=str(AUTH_WORKER_DIR),
             capture_output=True,
             text=True,
-            shell=True,
+            encoding="utf-8",
+            errors="replace",
+            # Windows only: npx is npx.cmd there and needs the shell. On POSIX a
+            # LIST with shell=True runs bare `npx` and drops every argument.
+            shell=os.name == "nt",
             timeout=60,
         )
     except FileNotFoundError:
@@ -1476,9 +1482,10 @@ def apply_to_drive(folder_id, drive_owner_email, buckets, dry_run: bool, excepti
     import drive_auth  # noqa: E402
     from googleapiclient.discovery import build
 
-    creds = drive_auth.get_credentials()
-    if not creds:
-        sys.exit("FATAL: could not obtain Drive credentials for --apply-to-drive.")
+    try:
+        creds = drive_auth.get_credentials()
+    except drive_auth.DriveAuthError as e:
+        sys.exit(f"FATAL: could not obtain Drive credentials for --apply-to-drive: {e}")
     service = build("drive", "v3", credentials=creds)
 
     for p in planned:
@@ -1697,4 +1704,5 @@ def _emit_json_summary(args, state: str, counts: dict, apply_result, estate_erro
 
 
 if __name__ == "__main__":
+    active_writer.require_cli("--commit")
     sys.exit(main())

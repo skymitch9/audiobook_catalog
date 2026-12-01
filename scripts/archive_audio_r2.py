@@ -179,6 +179,10 @@ from app.config import OUTPUT_DIR, ROOT_DIR
 # Windows can TERMINATE an unrelated process that reused the pid). The LOCK
 # FILE is separate on purpose; only the decision is shared.
 from app.core.pipeline_lock import pid_alive
+from app.core.library_guard import SENTINEL_NAME
+from app.core.library_layout import EXCLUDED_DIR_NAMES
+from app.core import active_writer
+from app.core.host_identity import host_id, pid_namespace, same_host
 
 # ---------------------------------------------------------------------------
 # constants
@@ -195,8 +199,8 @@ LOCK_PATH: Path = OUTPUT_DIR / "audio_archive.lock"
 # ⚠️ Standing rule (MEMORY: "Ignore zzzz_Books_to_be_Converted"): a staging pile
 # of part-files awaiting m4b assembly. Excluded from every library sweep, never
 # tidied, and NOT archived — the assembled m4b is what matters and it lands in
-# an author folder. Compared case-folded against every path segment.
-EXCLUDED_DIR_NAMES = {"zzzz_books_to_be_converted"}
+# an author folder. Compared case-folded against every path segment. The definition
+# is app/core/library_layout.py (EXCLUDED_DIR_NAMES, imported above).
 
 # 100 MiB parts. R2 caps a multipart upload at 10,000 parts -> ~976 GB ceiling
 # per object, against a 4.11 GB largest file. Big enough that a 600 MB mean book
@@ -409,6 +413,8 @@ def iter_library(root: Path) -> Iterator[Tuple[str, os.stat_result]]:
         # a huge staging pile costs nothing to skip.
         dirnames[:] = [d for d in dirnames if d.casefold() not in EXCLUDED_DIR_NAMES]
         for name in filenames:
+            if name == SENTINEL_NAME:
+                continue  # marks the mounted disk (app/core/library_guard.py); not a book
             full = Path(dirpath) / name
             try:
                 rel = normalise_rel(str(full.relative_to(root)))
@@ -531,6 +537,13 @@ def lock_is_stale(holder: Optional[dict]) -> bool:
     """
     if holder is None:
         return _lock_age_hours(None) >= STALE_LOCK_HOURS
+    # Another machine's pid (or another container's) means nothing here: HELD,
+    # however old. Same rule as app/core/pipeline_lock.py.
+    host, ns, here = str(holder.get("host") or ""), str(holder.get("pidns") or ""), pid_namespace()
+    if host not in ("", "unknown") and not same_host(host, host_id()):
+        return False
+    if ns and here and ns != here:
+        return False
     pid = holder.get("pid")
     try:
         pid = int(pid)
@@ -567,7 +580,8 @@ class ArchiveLock:
             else:
                 self._payload = {
                     "pid": os.getpid(),
-                    "host": os.getenv("COMPUTERNAME") or "unknown",
+                    "host": host_id(),
+                    "pidns": pid_namespace(),
                     "started_at": now_iso(),
                     "current_file": None,
                     "done_this_run": 0,
@@ -879,6 +893,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"    ... and {len(pending) - 20} more")
         return 0
 
+    why = active_writer.refusal()
+    if why:
+        print(f"[REFUSED] {why}")
+        return active_writer.EXIT_NOT_WRITER
+
     try:
         lock = ArchiveLock().acquire()
     except ArchiveLockHeld as held:
@@ -887,6 +906,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         # LastTaskResult here would train everyone to ignore this task's status.
         print(f"Another archive run is in flight — {held}. Nothing to do.")
         return 0
+    # Again, now that the lock is ours: `active_writer release` writes the record
+    # while holding it, and reading the manifest above can take a while.
+    why = active_writer.refusal()
+    if why:
+        lock.release()
+        print(f"[REFUSED] {why}")
+        return active_writer.EXIT_NOT_WRITER
 
     started = time.time()
     uploaded: List[str] = []

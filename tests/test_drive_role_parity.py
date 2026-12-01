@@ -626,7 +626,7 @@ class Step8WiringTestCase(unittest.TestCase):
         forever on an unattended machine. A subprocess with a hard timeout
         turns both into a named line instead of a dead 8-hourly run."""
         body = self.sync.split("def _run_drive_parity")[1].split("\ndef ")[0]
-        self.assertIn("subprocess.run", body)
+        self.assertIn("proc_tree.run", body)
         self.assertIn("timeout=DRIVE_PARITY_TIMEOUT_S", body)
         self.assertIn("except subprocess.TimeoutExpired", body)
 

@@ -154,6 +154,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.config import ROOT_DIR  # noqa: E402
+from app.core import library_guard  # noqa: E402
 from app.index_push import canonical_cover_url  # noqa: E402  (the ONE URL canonicaliser — never a second copy)
 from scripts.rename_epubs import get_epub_metadata, sanitize_filename  # noqa: E402,F401
 
@@ -862,7 +863,7 @@ def ai_cover_verdict(jpeg_bytes: bytes) -> bool | None:
         return None
 
     try:
-        client = anthropic.Anthropic(api_key=key)
+        client = anthropic.Anthropic(api_key=key, timeout=60, max_retries=1)
         response = client.messages.create(
             model=AI_COVER_MODEL,
             max_tokens=16,
@@ -1223,6 +1224,14 @@ def build_needs_human_cover(ebooks: list[dict], cover_notes: dict[str, str] | No
     return out
 
 
+def _published_count() -> int:
+    """How many ebooks the manifest on disk lists; 0 when there is none to lose."""
+    try:
+        return len(json.loads(OUT_PATH.read_text(encoding="utf-8")).get("ebooks") or [])
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
 def build_manifest(dry: bool = False) -> int:
     """Scan the library and write `site/ebooks.json`. Returns an exit code.
 
@@ -1249,6 +1258,9 @@ def build_manifest(dry: bool = False) -> int:
         cover_notes=cover_notes,
     )
     needs_human_cover = build_needs_human_cover(ebooks, cover_notes)
+    # The shelf is a snapshot that REPLACES the published one, so an unmounted
+    # library would publish an empty shelf. Raises LibraryRefused.
+    library_guard.check_rows("ebook shelf", len(ebooks), _published_count(), "EBOOK_MAX_SHRINK_PCT", 15.0)
 
     by_format: dict[str, int] = {}
     by_source: dict[str, int] = {}

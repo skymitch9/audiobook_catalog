@@ -1,0 +1,4 @@
+# The image needs one file from the repository. Nothing else may even reach the
+# Docker daemon: the checkout beside it holds credentials and private notes.
+*
+!requirements.txt

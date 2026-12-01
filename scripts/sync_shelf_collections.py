@@ -278,4 +278,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(SCRIPT_DIR.parent))
+    from app.core import active_writer
+
+    active_writer.require_cli("--commit")
     sys.exit(main())

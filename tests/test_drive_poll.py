@@ -29,6 +29,7 @@ import json
 
 import pytest
 
+from app.core.host_identity import host_id
 from app.core import pipeline_lock as pl
 from app.tools import drive_poll as dp
 
@@ -286,7 +287,7 @@ def test_a_dead_runs_leftover_lock_does_not_defer_the_pull(poll, monkeypatch, ca
     _seed_token("tok-start")
     pl.LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     pl.LOCK_PATH.write_text(json.dumps({
-        "pid": 999999, "host": "h", "trigger": "scheduled",
+        "pid": 999999, "host": host_id(), "trigger": "scheduled",
         "started_at": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
     monkeypatch.setattr(pl, "pid_alive", lambda pid: False)
     service = _FakeService(pages=[
@@ -493,7 +494,7 @@ def test_run_drive_pull_reads_the_pull_json_line(monkeypatch):
         stdout = 'noise\nPULL_JSON {"enforced": true, "pulled": 3, "toPull": 3}\nmore noise\n'
         stderr = ""
 
-    monkeypatch.setattr(dp.subprocess, "run", lambda *a, **k: _Proc())
+    monkeypatch.setattr("app.core.proc_tree.run", lambda *a, **k: _Proc())
     assert dp.run_drive_pull() == (0, 3)
 
 
@@ -510,9 +511,9 @@ def test_run_drive_pull_treats_a_missing_or_bad_summary_as_zero(monkeypatch):
         stdout = "PULL_JSON {oops\n"
         stderr = ""
 
-    monkeypatch.setattr(dp.subprocess, "run", lambda *a, **k: _NoJson())
+    monkeypatch.setattr("app.core.proc_tree.run", lambda *a, **k: _NoJson())
     assert dp.run_drive_pull() == (0, 0)
-    monkeypatch.setattr(dp.subprocess, "run", lambda *a, **k: _BadJson())
+    monkeypatch.setattr("app.core.proc_tree.run", lambda *a, **k: _BadJson())
     assert dp.run_drive_pull() == (0, 0)
 
 
@@ -520,7 +521,7 @@ def test_run_drive_pull_timeout_is_a_failure_not_a_hang(monkeypatch):
     def _boom(*a, **k):
         raise dp.subprocess.TimeoutExpired(cmd="drive_pull.py", timeout=1)
 
-    monkeypatch.setattr(dp.subprocess, "run", _boom)
+    monkeypatch.setattr("app.core.proc_tree.run", _boom)
     rc, pulled = dp.run_drive_pull()
     assert rc != 0 and pulled == 0, "a timeout must hold the token, not advance it"
 

@@ -102,7 +102,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import OUTPUT_DIR, PROJECT_ROOT
-from app.core import bounded_call, pipeline_lock, pipeline_requests
+from app.core import active_writer, bounded_call, pipeline_lock, pipeline_requests, proc_tree
 
 # ---------------------------------------------------------------------------
 # Tunables — env-overridable so an operator can retune without a code change.
@@ -336,9 +336,9 @@ def sync_task_running() -> bool | None:
     window, and an unknown is reported rather than silently assumed either way.
     """
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             ["schtasks", "/query", "/tn", SYNC_TASK_NAME, "/fo", "LIST"],
-            capture_output=True, text=True, timeout=60,
+            capture_output=True, text=True, encoding=None, errors="replace", timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -478,7 +478,7 @@ def run_purchase_audit(download: bool = True) -> TickOutcome:
         cmd.append("--no-download")
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True,
             text=True, encoding="utf-8", errors="replace", timeout=AUDIT_TIMEOUT_S,
         )
@@ -513,6 +513,10 @@ def poll_once(dry_run: bool = False) -> int:
 
 
 def _tick(dry_run: bool = False) -> int:
+    why = active_writer.refusal()
+    if why:
+        _notice(f"idle — {why}")
+        return 0
     if not _flag("PURCHASE_AUDIT_ENABLED"):
         _notice("idle — PURCHASE_AUDIT_ENABLED=0 (kill switch)")
         return 0
@@ -764,9 +768,9 @@ def audible_cli_available() -> bool | None:
     itself could not run.
     """
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             [AUDIT_PYTHON, "-c", "import audible_cli"],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
         )
     except (OSError, subprocess.SubprocessError):
         return None

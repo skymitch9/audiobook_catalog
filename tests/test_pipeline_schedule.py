@@ -25,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.core.host_identity import host_id
 from app.core import pipeline_lock as pl
 from app.core import pipeline_schedule as sched
 
@@ -179,7 +180,7 @@ def test_defer_window_elapsed_abandons_and_reports_loudly(monkeypatch, isolated_
 def test_second_invocation_collapses_into_existing_live_deferral(monkeypatch, isolated_env):
     fake_status, sleep_calls = isolated_env
     since = _iso_now()
-    sched._write_marker(sched.DeferralMarker(deferring_since=since, pid=os.getpid(), host="h", attempts=3))
+    sched._write_marker(sched.DeferralMarker(deferring_since=since, pid=os.getpid(), host=host_id(), attempts=3))
 
     monkeypatch.setattr(sched, "acquire", lambda trigger: (_ for _ in ()).throw(pl.PipelineLockHeld(_holder())))
 
@@ -199,7 +200,7 @@ def test_two_scheduled_invocations_never_both_run(monkeypatch, isolated_env):
     ever run — slot B must come back "collapsed", not "ran"."""
     fake_status, sleep_calls = isolated_env
     since = _iso_now()
-    sched._write_marker(sched.DeferralMarker(deferring_since=since, pid=os.getpid(), host="h", attempts=1))
+    sched._write_marker(sched.DeferralMarker(deferring_since=since, pid=os.getpid(), host=host_id(), attempts=1))
     monkeypatch.setattr(sched, "acquire", lambda trigger: (_ for _ in ()).throw(pl.PipelineLockHeld(_holder())))
 
     run_count = {"n": 0}
@@ -218,7 +219,7 @@ def test_two_scheduled_invocations_never_both_run(monkeypatch, isolated_env):
 def test_orphaned_marker_with_elapsed_window_is_recovered_and_logged(monkeypatch, isolated_env):
     fake_status, sleep_calls = isolated_env
     long_ago = (datetime.now(timezone.utc) - timedelta(minutes=sched.DEFER_WINDOW_MIN + 5)).isoformat()
-    sched._write_marker(sched.DeferralMarker(deferring_since=long_ago, pid=999_999_999, host="dead", attempts=4))
+    sched._write_marker(sched.DeferralMarker(deferring_since=long_ago, pid=999_999_999, host=host_id(), attempts=4))
 
     attempts = {"n": 0}
 
@@ -240,7 +241,7 @@ def test_orphaned_marker_with_elapsed_window_is_recovered_and_logged(monkeypatch
 
 def test_orphaned_marker_within_window_resumes_original_clock(monkeypatch, isolated_env):
     original_since = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
-    sched._write_marker(sched.DeferralMarker(deferring_since=original_since, pid=999_999_999, host="dead", attempts=2))
+    sched._write_marker(sched.DeferralMarker(deferring_since=original_since, pid=999_999_999, host=host_id(), attempts=2))
 
     fake_status, sleep_calls = isolated_env
     attempts = {"n": 0}

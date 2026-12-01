@@ -251,7 +251,8 @@ def warnings_from_web(title, author):
     except ImportError:
         print("  [LLM] 'anthropic' package not installed — skipping")
         return None
-    client = anthropic.Anthropic(api_key=CLAUDE_API_KEY)
+    # The SDK's own defaults are 10 minutes and two more tries, per book.
+    client = anthropic.Anthropic(api_key=CLAUDE_API_KEY, timeout=300, max_retries=1)
     try:
         # Note: no structured-output format here — web search results carry
         # citations, which are incompatible with output_config.format.

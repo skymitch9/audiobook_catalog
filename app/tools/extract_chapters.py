@@ -56,6 +56,7 @@ from pathlib import Path
 from mutagen.mp4 import MP4
 
 from app.config import EXTS, OUTPUT_DIR, ROOT_DIR, SITE_DIR
+from app.core.path_keys import relative_key
 from app.metadata import walk_library
 
 CHAPTERS_PATH = SITE_DIR / "chapters.json"
@@ -227,7 +228,8 @@ def chapters_from_llm(title: str, author: str):
         print("  [LLM] 'anthropic' package not installed (pip install anthropic) — skipping")
         return None
 
-    client = anthropic.Anthropic(api_key=CLAUDE_API_KEY)
+    # The SDK's own defaults are 10 minutes and two more tries, per book.
+    client = anthropic.Anthropic(api_key=CLAUDE_API_KEY, timeout=300, max_retries=1)
     try:
         response = client.messages.create(
             model="claude-opus-4-8",
@@ -315,15 +317,28 @@ def save_json_with_retry(obj, path: Path, retries: int = 5) -> bool:
     return False
 
 
+def tag_cache_keys(path: Path) -> tuple[str, str]:
+    """(key to write, older key still read) for the tag cache.
+
+    Until 2026-11-30 the key was the ABSOLUTE path, so moving the library to
+    another machine missed every entry. New entries are library-relative and
+    POSIX-style (app/core/path_keys.py). A file outside ROOT_DIR keeps its
+    absolute path as the key, as before."""
+    try:
+        return relative_key(path, ROOT_DIR), str(path)
+    except ValueError:
+        return str(path), str(path)
+
+
 def read_tags_cached(path: Path, cache: dict):
     """read_tags with an mtime/size cache so unchanged, already-seen files
     are never opened again (fast resume; no OneDrive re-hydration)."""
-    key = str(path)
+    key, old_key = tag_cache_keys(path)
     try:
         st = path.stat()
     except OSError:
         return None, ""
-    entry = cache.get(key)
+    entry = cache.get(key) or cache.get(old_key)
     if entry and entry.get("mtime") == st.st_mtime and entry.get("size") == st.st_size:
         return entry.get("title"), entry.get("author") or ""
     title, author = read_tags(path)

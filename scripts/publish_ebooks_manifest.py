@@ -83,6 +83,12 @@ from pathlib import Path
 from typing import List, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
+if str(PROJECT_ROOT) not in sys.path:  # run as a plain script
+    sys.path.insert(0, str(PROJECT_ROOT))
+from app.core import active_writer, proc_tree  # noqa: E402
+
 MANIFEST_PATH = PROJECT_ROOT / "site" / "ebooks.json"
 STATE_PATH = PROJECT_ROOT / "scripts" / ".ebooks_published.json"
 # The one ebook file that stays PUBLIC — freshness only, never book data.
@@ -113,7 +119,7 @@ def _wrangler_cmd() -> List[str]:
 
 
 def _run(cmd: List[str], timeout: int = 180) -> Tuple[int, str]:
-    proc = subprocess.run(
+    proc = proc_tree.run(
         cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
         cwd=str(PROJECT_ROOT), timeout=timeout,
     )
@@ -305,4 +311,5 @@ def main(argv: List[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    active_writer.require_cli(unless="--dry-run")
     sys.exit(main())

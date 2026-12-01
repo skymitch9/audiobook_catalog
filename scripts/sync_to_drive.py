@@ -21,6 +21,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -58,12 +59,16 @@ except ImportError:
 # Live status for the admin panel. Import is guarded so this script still runs
 # on a machine where app/ or firebase-admin is unavailable; the fallback shim
 # makes every pstatus.* call a no-op instead of an AttributeError.
+class _NoStatus:
+    """Every pipeline_status call as a no-op."""
+
+    def __getattr__(self, _name):
+        return lambda *a, **k: ""
+
+
 try:
     from app import pipeline_status as pstatus
 except Exception:  # pragma: no cover - defensive
-    class _NoStatus:
-        def __getattr__(self, _name):
-            return lambda *a, **k: ""
     pstatus = _NoStatus()
 
 # Single-flight lock + scheduled-trigger defer/retry (2026-08-16,
@@ -73,12 +78,23 @@ except Exception:  # pragma: no cover - defensive
 # lock, so every entry point (normal run, --sort-only, --upload-only,
 # --rebuild-only, and the remote-trigger watcher, which runs this same
 # script as a subprocess) is covered no matter how it's invoked.
-from app.core import pipeline_lock
+from app.core import active_writer, pipeline_lock
 from app.core import pipeline_schedule
 # F3: the ONE atomic JSON writer. This module's own `_atomic_write_json` was
 # the only correct copy in the repo; it now lives in app/core so the ingest
 # queue's two writers use the same code instead of a drifted near-duplicate.
 from app.core.atomic_json import write_json_atomic
+# Interactive or not, the refusals and their exit codes (2026-11-30 wedge).
+from app.core import run_mode
+# Is the library really here? Asked before anything is uploaded or published.
+from app.core import library_guard
+# A book is never in the library half-written (the two-disk layout).
+from app.core import atomic_move
+# The one rule for a persisted library path (written POSIX, read either way).
+from app.core import path_keys
+# Every subprocess a run starts: its timeout ends the whole tree, and it can
+# neither prompt nor hold this process on an inherited pipe.
+from app.core import proc_tree
 
 # OpenAudible export location.
 #
@@ -149,9 +165,7 @@ DRIVE_PARENT_FOLDER_ID: str = "1yZHU_UryCZkuhg9zFzu5uOadx3NI0FJv"
 # is deliberately no --interactive that forces a prompt back on when stdin is
 # not a tty, because that is the exact hang this exists to prevent.
 # ---------------------------------------------------------------------------
-NON_INTERACTIVE: bool = os.getenv("SYNC_NON_INTERACTIVE", "").strip().lower() in (
-    "1", "true", "yes", "on",
-)
+NON_INTERACTIVE: bool = run_mode.non_interactive()
 
 
 def is_interactive() -> bool:
@@ -230,6 +244,10 @@ def _atomic_write_json(path: Path, data) -> None:
 
 def load_manifest() -> dict:
     """Load upload manifest. Structure: {relative_path: {uploaded_at, drive_file_id}}.
+
+    Keys may be in EITHER separator style (see app/core/path_keys.py): new ones
+    are written with "/", older ones are kept exactly as stored. Compare through
+    path_keys, never with a bare ``in``.
 
     A corrupt, truncated or otherwise unreadable manifest degrades to EMPTY
     with a loud WARN rather than crashing every future run (F3, 2026-08-24).
@@ -545,9 +563,8 @@ def sort_books(
         print(f"  [MOVE] {f.name} -> {author}/{f.name}")
         if not dry_run:
             author_folder.mkdir(parents=True, exist_ok=True)
-            import shutil
             try:
-                shutil.move(str(f), str(dest))
+                atomic_move.move(f, dest)
                 moved.append(dest)
             except Exception as e:
                 print(f"  [ERROR] Failed to move {f.name}: {e}")
@@ -589,8 +606,6 @@ def sort_companion_files(dry_run: bool = False) -> list[Path]:
     are left alone (standalone ebooks with no audiobook live there on purpose).
     Idempotent. Returns the destination Paths that were moved.
     """
-    import shutil
-
     from app.config import ROOT_DIR
     from app.metadata import COMPANION_EXTS
 
@@ -623,7 +638,7 @@ def sort_companion_files(dry_run: bool = False) -> list[Path]:
             if not dry_run:
                 book.parent.mkdir(parents=True, exist_ok=True)
                 try:
-                    shutil.move(str(f), str(dest))
+                    atomic_move.move(f, dest)
                     moved.append(dest)
                 except Exception as e:
                     print(f"  [ERROR] Failed to move {f.name}: {e}")
@@ -657,8 +672,6 @@ def _set_aside_duplicates(
     """Move each colliding loose ebook out of the library. Never deletes and
     never overwrites — a second duplicate of the same name gets the timestamp
     in its filename. Returns one named line per file set aside."""
-    import shutil
-
     lines: list[str] = []
     dup_root = ebook_duplicates_dir(root)
     for c in collisions:
@@ -677,7 +690,7 @@ def _set_aside_duplicates(
                 log.write(json.dumps(
                     {"at": stamp, "kind": "duplicate", "from": c["from"], "to": str(dest)},
                     ensure_ascii=False) + "\n")
-            shutil.move(str(src), str(dest))
+            atomic_move.move(src, dest)
             lines.append(line)
         except Exception as e:
             print(f"  [ERROR] Could not set aside {src.name}: {e}")
@@ -802,13 +815,9 @@ def detect_new_books(
         if p.is_file() and p.suffix.lower() in uploadable and _settled(p)
     ]
 
-    new_files = []
-    for f in all_files:
-        rel_path = str(f.relative_to(library_root))
-        if rel_path not in manifest:
-            new_files.append(f)
-
-    return new_files
+    # Separator-blind: a manifest written on Windows must match on Linux, or
+    # every uploaded book looks new (app/core/path_keys.py).
+    return path_keys.not_in(all_files, library_root, manifest)
 
 
 # ---------------------------------------------------------------------------
@@ -1081,7 +1090,8 @@ def resolve_author_to_drive_folder(
     # prompt carries only the first CLAUDE_MAX_FOLDERS_SHOWN, and a NONE only
     # speaks for the folders the model actually saw (2026-11-23 — before this
     # it got the first 50 in Drive order, which need not include the match).
-    if CLAUDE_API_KEY and not multi_hit:
+    # ⚠️ Never in a dry run: it used to send one paid API call per new author.
+    if CLAUDE_API_KEY and not multi_hit and not dry_run:
         verdict = ask_claude_for_match(author_name, [name for name, _s in all_scored])
         if verdict.kind == CLAUDE_MATCH and verdict.folder in drive_folders:
             print(f"  [CLAUDE] '{author_name}' -> '{verdict.folder}'")
@@ -1605,7 +1615,7 @@ def _upload_new_files(
         )
 
         if drive_file_id:
-            manifest_updates[str(rel)] = {
+            manifest_updates[path_keys.posix_key(rel)] = {
                 "uploaded_at": datetime.now().isoformat(),
                 "drive_file_id": drive_file_id,
                 "drive_folder": folder_name,
@@ -1624,6 +1634,17 @@ def _upload_new_files(
 # ---------------------------------------------------------------------------
 # Main pipeline
 # ---------------------------------------------------------------------------
+
+
+@contextlib.contextmanager
+def _status_muted():
+    """Nothing in this block reaches pipeline_status."""
+    global pstatus
+    real, pstatus = pstatus, _NoStatus()
+    try:
+        yield
+    finally:
+        pstatus = real
 
 
 def run_pipeline(
@@ -1651,8 +1672,11 @@ def run_pipeline(
     instant the lock is held — see pipeline_lock.PipelineLockHeld below.
     """
     if dry_run:
-        _run_pipeline_body(sort_only=sort_only, upload_only=upload_only, dry_run=dry_run,
-                           trigger=trigger, resort_all=resort_all)
+        # ⚠️ "Makes no changes" was not true of the status page: a preview pushed
+        # its own state over pipeline_status/current, which belongs to real runs.
+        with _status_muted():
+            _run_pipeline_body(sort_only=sort_only, upload_only=upload_only, dry_run=dry_run,
+                               trigger=trigger, resort_all=resort_all)
         return
 
     if trigger == "scheduled":
@@ -1707,6 +1731,10 @@ def _run_pipeline_body(
     pstatus.start_run(trigger=trigger)
     print(f"  {pstatus.status_note()}")
 
+    # BEFORE STEP 0b, which would download the whole library back from Drive
+    # into an unmounted disk's empty folder. Raises LibraryRefused (exit 4).
+    library_guard.enter_run(dry_run=dry_run)
+
     # -----------------------------------------------------------------------
     # Step 0: Purchase audit — are recent Audible purchases missing locally?
     # (Book sort breaks OpenAudible's own tracking; this diff is the real
@@ -1716,7 +1744,11 @@ def _run_pipeline_body(
     pstatus.step("audit")
     try:
         from app.tools.audit_new_purchases import run_audit
-        run_audit()
+        if dry_run:
+            # It asks Audible (and refreshes its sign-in), which a preview must not.
+            print("  Skipped (--dry-run).")
+        else:
+            run_audit()
     except Exception as e:
         print(f"  [WARN] Purchase audit failed: {e}")
 
@@ -1825,6 +1857,7 @@ def _run_pipeline_body(
     # — same stance as steps 0, 5.5–5.7.
     # -----------------------------------------------------------------------
     print("\n[STEP 1b] Refreshing ebook manifest (site/ebooks.json)...")
+    library_guard.check()  # still there? a disk can go away between two steps
     try:
         from scripts.build_ebook_manifest import build_manifest
         rc = build_manifest(dry=dry_run)
@@ -1896,6 +1929,8 @@ def _run_pipeline_body(
                     pstatus.EBOOK_MANIFEST_BUILT,
                     detail=f"built, but site/ebooks.json could not be read back: {e}",
                 )
+    except run_mode.RunRefused:
+        raise  # an empty or far smaller shelf must never be published
     except Exception as e:
         print(f"  [WARN] Ebook manifest refresh failed: {e}")
         if not dry_run:
@@ -1907,10 +1942,13 @@ def _run_pipeline_body(
     print("\n[STEP 2] Detecting new books to upload...")
     pstatus.step("detect")
     manifest = load_manifest()
+    library_guard.check()
     new_files = detect_new_books(manifest, just_moved=just_moved)
     print(f"  Found {len(new_files)} new file(s) to upload.")
     pstatus.step_detail("detect", f"{len(new_files)} to upload")
     pstatus.set_summary(toUpload=len(new_files))
+    if not dry_run:  # a dry run reports the number, however large
+        library_guard.check_uploads(len(new_files))
 
     if not new_files:
         print("\n  Nothing to upload. All books are synced!")
@@ -1955,13 +1993,14 @@ def _run_pipeline_body(
             # days the docs move most. Wiring this only to the busy path is
             # exactly how the corpus would go stale while every dashboard read
             # green — see _publish_docs_snapshot()'s own header.
-            _publish_docs_snapshot()
+            #
+            # (STEPS 9-11 are the three calls in _run_estate_steps, below;
+            # ESTATE_STEPS decides whether this machine runs them at all.)
             # STEP 10 — the off-Cloudflare backup mirror, on the IDLE path for
             # the plainest reason of all four: the backup workflow runs DAILY
             # whether or not this library gained a book, so a mirror that only
             # refreshed on busy cycles would track the estate's backups exactly
             # as often as the owner buys audiobooks. See its own header.
-            _mirror_estate_backups()
             # STEP 11 — link the sibling catalogues. 🔴 THE IDLE PATH IS THE
             # MORE IMPORTANT OF THE TWO for this step, and its reason is
             # stronger than STEP 8/9/10's: those merely have nothing to do with
@@ -1977,7 +2016,7 @@ def _run_pipeline_body(
             # .step() would mark sort/upload/catalog/publish 'done', and on
             # this path none of them ran. The detail line is still written —
             # the sweep really did run, and that is a real result.
-            _run_sibling_link(mark_step=False)
+            _run_estate_steps(mark_link_step=False)
             # F1: the idle path never commits, but it IS the self-healing pass
             # for a push that failed on an earlier busy run. Without this, a
             # commit stranded local-only stays unpushed until the next NEW book
@@ -2015,18 +2054,10 @@ def _run_pipeline_body(
 
     if not dry_run:
         from drive_auth import build_drive_service
+        # Raises DriveAuthError when Drive cannot be used. It leaves this run
+        # through the lock's `finally`, and main() reports it and exits 3. It
+        # used to open a browser (and hang), or return and exit 0.
         service = build_drive_service()
-        if not service:
-            print("  [ERROR] Failed to authenticate with Google Drive.")
-            print("  Run this script interactively first to complete OAuth setup.")
-            # Surfacing this matters: OAuth needs an interactive browser step,
-            # so a scheduled run can silently stall here for days otherwise.
-            pstatus.finish_run(
-                "failed",
-                "Google Drive auth failed - run scripts/sync_to_drive.py "
-                "interactively to refresh the OAuth token",
-            )
-            return
 
         # Try cache first, refresh if stale
         drive_folders = load_drive_folders_cache()
@@ -2055,7 +2086,8 @@ def _run_pipeline_body(
     manifest_updates, outcome, new_folders_created, resolved_links = _upload_new_files(
         new_files, ROOT_DIR, aliases, drive_folders, service, dry_run=dry_run,
     )
-    manifest.update(manifest_updates)
+    for _key, _entry in manifest_updates.items():
+        path_keys.put(manifest, _key, _entry)
 
     uploaded_count = outcome.uploaded_count
     skipped_count = outcome.already_count
@@ -2163,6 +2195,8 @@ def _run_pipeline_body(
                 pstatus.set_summary(books=_total)
             except Exception:
                 pass
+        except run_mode.RunRefused:
+            raise  # the library went away: stop the run, publish nothing
         except Exception as e:
             print(f"  [WARN] Catalog rebuild failed: {e}")
             pstatus.step_detail("catalog", f"FAILED: {e}")
@@ -2269,7 +2303,8 @@ def _run_pipeline_body(
         # Genuinely last: nothing in this cycle is a precondition for it and
         # nothing depends on it. Idempotent by content, so on a cycle where no
         # doc changed it walks ~119 files and skips the upload.
-        _publish_docs_snapshot()
+        # (STEPS 9-11 are the three calls in _run_estate_steps, below;
+        # ESTATE_STEPS decides whether this machine runs them at all.)
 
         # STEP 10 — the off-Cloudflare backup mirror. Last of all, and the
         # longest-running step: nothing in this cycle is a precondition for it
@@ -2277,7 +2312,6 @@ def _run_pipeline_body(
         # Idempotent by size+checksum — a cycle where the backup workflow has
         # not run since the last mirror skips all 12 objects and costs one
         # workflow-log read.
-        _mirror_estate_backups()
 
         # STEP 11 — link the sibling catalogues (audiobook ⇄ library). Last,
         # and outside every book-shaped gate for the same reason STEP 8 is: it
@@ -2286,7 +2320,7 @@ def _run_pipeline_body(
         # rewritten site/catalog.csv — which is exactly why it sits after the
         # commit rather than before it. ⚠️ The idle-path copy of this call is
         # the one that matters more; see its comment there and the header.
-        _run_sibling_link()
+        _run_estate_steps()
 
     # Fulfill any flagged books (site's "Request AI check" button or
     # cw_requests.txt) — full chain including Claude. Runs on EVERY non-dry
@@ -2464,6 +2498,7 @@ def _run_rebuild_only_body(trigger: str = "manual") -> None:
         detail="--rebuild-only: STEP 1b is excluded by design",
     )
 
+    library_guard.enter_run()
     print("\n[REBUILD-ONLY] Rebuilding catalog (STEP 5)...")
     pstatus.step("catalog")
     try:
@@ -2479,6 +2514,8 @@ def _run_rebuild_only_body(trigger: str = "manual") -> None:
             pstatus.set_summary(books=_total)
         except Exception:
             pass
+    except run_mode.RunRefused:
+        raise
     except Exception as e:
         print(f"  [WARN] Catalog rebuild failed: {e}")
         pstatus.step_detail("catalog", f"FAILED: {e}")
@@ -2613,6 +2650,8 @@ STEP_INFO: dict[str, dict[str, str]] = {
     "link": {"label": "Link sibling catalogues", "kind": "publishing"},
 }
 STEP_CHOICES: tuple[str, ...] = tuple(STEP_INFO.keys())
+# The steps that read the library folder, or publish what was read from it.
+LIBRARY_STEPS: frozenset[str] = frozenset({"sort", "detect", "upload", "catalog", "publish"})
 
 
 def _step_audit() -> None:
@@ -2671,12 +2710,7 @@ def _step_folders() -> None:
     touched, but it is real network I/O against a live Drive folder and a
     real local write, hence 'mutating' rather than 'read-only'."""
     from scripts import drive_auth
-    service = drive_auth.build_drive_service()
-    if not service:
-        raise RuntimeError(
-            "Google Drive auth failed — run scripts/sync_to_drive.py interactively "
-            "first to complete OAuth setup."
-        )
+    service = drive_auth.build_drive_service()  # raises DriveAuthError, never asks
     folders = fetch_all_drive_folders(service)
     save_drive_folders_cache(folders)
     pstatus.step_detail("folders", f"{len(folders)} folders")
@@ -2696,17 +2730,13 @@ def _step_upload() -> None:
     manifest = load_manifest()
     new_files = detect_new_books(manifest)
     pstatus.step_detail("upload", f"0/{len(new_files)}")
+    library_guard.check_uploads(len(new_files))
     if not new_files:
         pstatus.set_summary(idle=True, uploaded=0, toUpload=0)
         pstatus.step_detail("upload", "nothing to upload (0 new files)")
         return
 
-    service = drive_auth.build_drive_service()
-    if not service:
-        raise RuntimeError(
-            "Google Drive auth failed — run scripts/sync_to_drive.py interactively "
-            "first to complete OAuth setup."
-        )
+    service = drive_auth.build_drive_service()  # raises DriveAuthError, never asks
 
     drive_folders = load_drive_folders_cache()
     if drive_folders is None:
@@ -2717,7 +2747,8 @@ def _step_upload() -> None:
     manifest_updates, outcome, _new_folders, resolved_links = _upload_new_files(
         new_files, ROOT_DIR, aliases, drive_folders, service, dry_run=False,
     )
-    manifest.update(manifest_updates)
+    for _key, _entry in manifest_updates.items():
+        path_keys.put(manifest, _key, _entry)
     save_manifest(manifest)
     save_drive_folders_cache(drive_folders)
     persist_author_links(resolved_links)
@@ -2816,6 +2847,10 @@ def _step_link() -> None:
     worse than redundant — step() marks everything before the key's index in
     the FULL STEPS list done, and against a one-entry scaffold that means
     marking this very step 'done' the moment it starts."""
+    if not run_mode.estate_steps_enabled():
+        print("  Skipped: the estate steps are off on this machine (ESTATE_STEPS).")
+        pstatus.step_detail("link", "skipped: estate steps are off on this machine")
+        return
     _run_sibling_link("[STEP] Linking sibling catalogues (audiobook ⇄ library)", mark_step=False)
 
 
@@ -2872,6 +2907,8 @@ def _run_step_body(step: str, trigger: str) -> None:
         pstatus.EBOOK_MANIFEST_SKIPPED,
         detail=f"single step '{step}': STEP 1b is not part of it",
     )
+    if step in LIBRARY_STEPS:
+        library_guard.enter_run()
     # A handler may return a run-state string (e.g. 'partial' from a failed
     # push in the publish step, F1); handlers that return None mean 'success'.
     handler_state = _STEP_HANDLERS[step]()
@@ -3001,7 +3038,7 @@ def _push_estate_index(
 
 DRIVE_PARITY_TIMEOUT_S = 300
 DRIVE_PARITY_SCRIPT = SCRIPTS_DIR / "drive_role_parity.py"
-DRIVE_PARITY_TOKEN = SCRIPTS_DIR / "token.json"
+DRIVE_PARITY_TOKEN = Path(os.getenv("DRIVE_TOKEN_PATH") or (SCRIPTS_DIR / "token.json"))
 
 
 def _parity_report(state: str, detail: str) -> None:
@@ -3141,7 +3178,7 @@ def _mirror_estate_backups(label: str = "[STEP 10] Mirroring the estate backups 
               "(catalog-platform must be checked out beside audiobook_catalog).")
     else:
         try:
-            proc = subprocess.run(
+            proc = proc_tree.run(
                 ["node", str(MIRROR_SCRIPT)],
                 cwd=str(MIRROR_SCRIPT.parent.parent),
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -3173,6 +3210,17 @@ def _mirror_estate_backups(label: str = "[STEP 10] Mirroring the estate backups 
         print(f"  [WARN] Drive mirror failed: {e}")
 
 
+def _run_estate_steps(mark_link_step: bool = True) -> None:
+    """STEPS 9, 10 and 11, in that order, on the machine they belong to. The
+    ONE place both cycle paths (and scripts/run_estate_steps.py) call them."""
+    if not run_mode.estate_steps_enabled():
+        print("\n[STEPS 9-11] Skipped: the estate steps are off on this machine (ESTATE_STEPS).")
+        return
+    _publish_docs_snapshot()
+    _mirror_estate_backups()
+    _run_sibling_link(mark_step=mark_link_step)
+
+
 SHELF_COLLECTIONS_SCRIPT = PROJECT_ROOT / "scripts" / "sync_shelf_collections.py"
 SHELF_COLLECTIONS_TIMEOUT_S = 600
 
@@ -3188,7 +3236,7 @@ def _run_shelf_collections() -> None:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             [sys.executable, str(SHELF_COLLECTIONS_SCRIPT), "--commit", "--json-summary"],
             cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=SHELF_COLLECTIONS_TIMEOUT_S,
@@ -3222,7 +3270,7 @@ def _run_author_images() -> None:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             [sys.executable, str(AUTHOR_IMAGES_SCRIPT), "--prune-empty", "--json-summary"],
             cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=AUTHOR_IMAGES_TIMEOUT_S,
@@ -3270,7 +3318,7 @@ def _run_drive_parity(label: str = "[STEP 8] Drive ⇄ role parity (report + aut
     ]
 
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=DRIVE_PARITY_TIMEOUT_S,
@@ -3426,7 +3474,7 @@ def _run_drive_pull(label: str = "[STEP 0b] Drive → local pull (enforcing)") -
     ]
 
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=DRIVE_PULL_TIMEOUT_S,
@@ -3732,7 +3780,7 @@ def _link_one_instance(
     print(f"\n  -- {who}: {' '.join(cmd[len(prefix):])}")
 
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(repo), env=env, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=LINK_TIMEOUT_S,
@@ -3798,6 +3846,14 @@ def _parse_link_summary(stdout: str) -> tuple[int, str] | None:
 # ---------------------------------------------------------------------------
 
 
+# git had NO timeout before 2026-12-01: a push into a dead network held the lock
+# for as long as the socket did. Local commands get the same generous ceiling a
+# slow disk needs; killing one mid-write can leave .git/index.lock behind, so
+# this is a wedge-breaker and not a work budget.
+GIT_LOCAL_TIMEOUT_S = 600
+GIT_REMOTE_TIMEOUT_S = 900
+
+
 def _count_unpushed_commits() -> int | None:
     """How many local commits are ahead of the upstream branch, or None when
     that can't be determined (no upstream configured, detached HEAD, git
@@ -3805,10 +3861,14 @@ def _count_unpushed_commits() -> int | None:
     read failure never manufactures a false run failure (F1, 2026-08-24)."""
     import subprocess
 
-    res = subprocess.run(
-        ["git", "rev-list", "--count", "@{u}..HEAD"],
-        capture_output=True, text=True, cwd=str(PROJECT_ROOT),
-    )
+    try:
+        res = proc_tree.run(
+            ["git", "rev-list", "--count", "@{u}..HEAD"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        return None
     if res.returncode != 0:
         return None
     try:
@@ -3833,16 +3893,21 @@ def _push_pending_commits() -> bool:
     if not count:  # None (unknown) or 0 (level with upstream)
         return True
     print(f"  [WARN] {count} local commit(s) not on origin — retrying push...")
-    subprocess.run(
-        ["git", "pull", "--rebase", "--autostash"],
-        capture_output=True, text=True, cwd=str(PROJECT_ROOT),
-    )
-    push = subprocess.run(
-        ["git", "push"],
-        capture_output=True, text=True, cwd=str(PROJECT_ROOT),
-    )
-    if push.returncode != 0:
-        print(f"  [WARN] Retry push failed: {push.stderr.strip()}")
+    try:
+        proc_tree.run(
+            ["git", "pull", "--rebase", "--autostash"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+        )
+        push = proc_tree.run(
+            ["git", "push"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+        )
+        if push.returncode != 0:
+            print(f"  [WARN] Retry push failed: {push.stderr.strip()}")
+    except subprocess.TimeoutExpired as e:
+        print(f"  [WARN] Retry push gave up after {e.timeout:g}s (network down?)")
     remaining = _count_unpushed_commits()
     return not remaining
 
@@ -3860,11 +3925,14 @@ def _auto_commit_and_push() -> bool:
     panel went green, deploy.yml never fired, and prod silently fell behind."""
     import subprocess
 
+    library_guard.check_publish()  # raises: never commit a shrunken catalogue
+
     try:
         # Check if there are changes to commit
-        status = subprocess.run(
+        status = proc_tree.run(
             ["git", "status", "--porcelain", "site/", "author_drive_map.json"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
         )
         if not status.stdout.strip():
             print("  No catalog changes to commit.")
@@ -3922,9 +3990,9 @@ def _auto_commit_and_push() -> bool:
             "site/stats.html", "site/chapters.json", "site/content_warnings.json",
             "site/additions_log.json", "site/ebooks_status.json", "author_drive_map.json",
         ]
-        subprocess.run(
+        proc_tree.run(
             ["git", "add", *_ALLOWLIST],
-            cwd=str(PROJECT_ROOT), capture_output=True,
+            cwd=str(PROJECT_ROOT), capture_output=True, timeout=GIT_LOCAL_TIMEOUT_S,
         )
 
         # Count new books for commit message
@@ -3934,9 +4002,10 @@ def _auto_commit_and_push() -> bool:
         # Commit — scoped to the allowlist pathspec (`--`), so other writers'
         # staged files stay in the index, untouched and uncommitted.
         commit_msg = f"feat(catalog): Auto-update catalog ({num_changes} file changes)"
-        result = subprocess.run(
+        result = proc_tree.run(
             ["git", "commit", "-m", commit_msg, "--", *_ALLOWLIST],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
         )
         if result.returncode != 0:
             print(f"  [WARN] Commit failed: {result.stderr.strip()}")
@@ -3958,18 +4027,20 @@ def _auto_commit_and_push() -> bool:
         # does not change what gets staged/committed above (still the
         # explicit allowlist a few lines up) — it only makes the pull step
         # tolerant of unrelated uncommitted files sitting in the tree.
-        pull_result = subprocess.run(
+        pull_result = proc_tree.run(
             ["git", "pull", "--rebase", "--autostash"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         if pull_result.returncode != 0:
             print(f"  [WARN] Pull --rebase --autostash failed: {pull_result.stderr.strip()}")
             print("  Attempting push anyway...")
 
         # Push
-        result = subprocess.run(
+        result = proc_tree.run(
             ["git", "push"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         if result.returncode != 0:
             print(f"  [WARN] Push failed: {result.stderr.strip()}")
@@ -4078,6 +4149,8 @@ def main():
     if args.non_interactive:
         global NON_INTERACTIVE
         NON_INTERACTIVE = True
+        # And for everything this process starts.
+        os.environ["SYNC_NON_INTERACTIVE"] = "1"
 
     if args.sort_only and args.upload_only:
         print("ERROR: Cannot use --sort-only and --upload-only together.")
@@ -4147,8 +4220,23 @@ def main():
         # run_rebuild_only() — calling pstatus.fail_run() here would overwrite
         # that clear "blocked by X since Y" message with a generic traceback.
         sys.exit(1)
+    except run_mode.RunRefused as e:
+        # A refusal with its own exit code (Drive sign-in, library, writer). The
+        # lock was released on the way out; no traceback, the message is the point.
+        print(f"\n[REFUSED] {e}")
+        # pipeline_status/current is the WRITER's card; a machine that knows it is
+        # not the writer must not write over it. When nobody is named, there is no
+        # such machine to disturb and the refusal has to be seen.
+        if args.dry_run:
+            pass
+        elif not isinstance(e, active_writer.NotActiveWriter):
+            pstatus.fail_run(e)
+        elif e.kind in (active_writer.NO_RECORD, active_writer.UNREADABLE):
+            pstatus.blocked_not_writer(os.getenv("PIPELINE_TRIGGER", "manual"), str(e))
+        sys.exit(e.exit_code)
     except BaseException as e:
-        pstatus.fail_run(e)
+        if not args.dry_run:
+            pstatus.fail_run(e)
         raise
 
 

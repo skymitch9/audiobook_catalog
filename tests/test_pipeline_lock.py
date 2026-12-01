@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from app.core import pipeline_lock as pl
+from app.core.host_identity import host_id
 
 HOLDER_SCRIPT = Path(__file__).resolve().parent / "_pipeline_lock_holder.py"
 
@@ -178,6 +179,24 @@ def test_proc_stat_parser_handles_a_comm_with_spaces_and_parens():
     assert pl._parse_proc_start(pid_stat, proc_stat, 100) == 1700000000 + 2500.0
 
 
+def test_a_zombie_is_not_a_live_holder():
+    assert pl._stat_says_ended("14 (python (odd) name) Z 1 2 3")
+    assert pl._stat_says_ended("14 (python) X 1 2 3")
+    for state in "RSDTtI":
+        assert not pl._stat_says_ended(f"14 (a) Z b) {state} 1 2 3")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX: an ended child stays a zombie until its parent collects it")
+def test_an_ended_child_nobody_collected_is_dead():
+    child = subprocess.Popen([sys.executable, "-c", "pass"])
+    end = time.time() + 20
+    while time.time() < end and pl.pid_alive(child.pid):
+        time.sleep(0.05)
+    os.kill(child.pid, 0)  # still there for a signal, so this test means something
+    assert not pl.pid_alive(child.pid)
+    child.wait()
+
+
 def test_safety_net_is_much_larger_than_any_observed_run():
     # longest single step seen: ~1h45 (2026-11-23); 24h = 3 schedule slots
     assert pl.WEDGED_LOCK_HOURS >= 3 * 8
@@ -197,10 +216,10 @@ def test_corrupt_lock_file_falls_back_to_mtime_age():
     lock.release()
 
 
-def _write_raw_lock(pid: int, started_at: str, trigger: str = "manual", host: str = "ghost") -> None:
+def _write_raw_lock(pid: int, started_at: str, trigger: str = "manual", host: str = "") -> None:
     pl.LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
     pl.LOCK_PATH.write_text(
-        json.dumps({"pid": pid, "host": host, "trigger": trigger, "started_at": started_at}),
+        json.dumps({"pid": pid, "host": host or host_id(), "trigger": trigger, "started_at": started_at}),
         encoding="utf-8",
     )
 

@@ -66,7 +66,8 @@ try:
 except ImportError:
     pass
 
-from app.core import pipeline_lock  # noqa: E402
+from app.core import library_guard, pipeline_lock  # noqa: E402
+from app.core.run_mode import RunRefused  # noqa: E402
 
 try:
     from app import pipeline_status as pstatus  # noqa: E402
@@ -311,6 +312,10 @@ def run_locked(
         raise
 
     try:
+        if not dry_run:
+            # ⚠️ --mirror DELETES on the shelf server what is not here. An
+            # unmounted library would delete all of it.
+            library_guard.check()
         result = run(dry_run=dry_run, mirror=mirror)
         _publish(result)
         return result
@@ -364,6 +369,9 @@ def main() -> int:
         result = run_locked(dry_run=args.dry_run, mirror=args.mirror)
     except pipeline_lock.PipelineLockHeld:
         return 1
+    except RunRefused as e:  # not the active writer, or the library is gone
+        print(f"[REFUSED] {e}")
+        return e.exit_code
 
     print(f"  {'[OK]' if result.ok else '[NOT OK]'} {result.message}")
     return 0 if result.ok else 1

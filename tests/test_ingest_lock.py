@@ -181,7 +181,7 @@ def test_corrupt_lock_falls_back_to_mtime(lock_path):
 _HOLDER_SRC = """
 import json, os, sys
 p = sys.argv[1]
-host = os.getenv("COMPUTERNAME") or os.getenv("HOSTNAME") or "unknown"
+host = sys.argv[2]
 with open(p, "w", encoding="utf-8") as f:
     f.write(json.dumps({"pid": os.getpid(), "host": host, "at": "2026-08-24T00:00:00-07:00"}))
 print("HELD", os.getpid(), flush=True)
@@ -196,7 +196,7 @@ def test_real_crashed_holder_pid_is_reclaimed_instantly(lock_path):
     can clear it — proving the fix end to end against a real dead pid, not a
     fabricated one."""
     proc = subprocess.Popen(
-        [sys.executable, "-c", _HOLDER_SRC, str(lock_path)],
+        [sys.executable, "-c", _HOLDER_SRC, str(lock_path), ib._this_host()],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
     out = proc.stdout.readline()

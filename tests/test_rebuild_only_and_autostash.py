@@ -115,7 +115,7 @@ def test_auto_commit_pull_uses_autostash(monkeypatch):
             return _FakeCompleted()
         raise AssertionError(f"unexpected subprocess call: {cmd}")
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     sync._auto_commit_and_push()
 
     pull_calls = [c for c in calls if c[:2] == ["git", "pull"]]
@@ -134,7 +134,7 @@ def test_auto_commit_git_add_allowlist_unchanged(monkeypatch):
             return _FakeCompleted(stdout=" M site/catalog.csv\n")
         return _FakeCompleted()
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     sync._auto_commit_and_push()
 
     add_calls = [c for c in calls if c[:2] == ["git", "add"]]
@@ -183,7 +183,7 @@ def test_auto_commit_still_warns_and_attempts_push_on_genuine_rebase_conflict(mo
             return _FakeCompleted(returncode=1, stderr="CONFLICT (content): Merge conflict")
         return _FakeCompleted()
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     sync._auto_commit_and_push()
 
     out = capsys.readouterr().out

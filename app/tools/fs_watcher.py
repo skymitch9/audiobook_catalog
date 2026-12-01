@@ -86,7 +86,8 @@ from pathlib import Path
 from typing import Optional
 
 from app.config import EXTS, OUTPUT_DIR, PROJECT_ROOT, ROOT_DIR
-from app.core import pipeline_lock
+from app.core import active_writer, library_guard, pipeline_lock
+from app.core.library_layout import EXCLUDED_DIR_NAMES
 
 # Tunables — env-overridable so an operator can tighten/loosen without a
 # code change. Defaults are the agreed design numbers.
@@ -108,7 +109,6 @@ NOTICE_HOURS = 6
 # (json sidecars, jpgs, temp files) is noise — but FOLDER structure changes
 # are always tracked regardless of contents.
 WATCH_EXTS = frozenset(e.lower() for e in EXTS) | {".epub"}
-EXCLUDED_DIR_NAMES = frozenset({"zzzz_books_to_be_converted"})
 
 
 def _now() -> float:
@@ -478,6 +478,16 @@ def poll_once() -> int:
 
 
 def _tick() -> int:
+    why = active_writer.refusal()
+    if why:
+        _notice(f"idle — {why}")
+        return 0
+    # An unmounted library reads as "every book was removed": that would fire a
+    # run (refused), and after three refusals re-baseline onto the EMPTY folder.
+    missing = library_guard.problem(WATCH_ROOT)
+    if missing:
+        _notice(f"idle — {missing}")
+        return 0
     current = _scan()
     if current is None:
         _notice(f"idle — watch root {WATCH_ROOT} does not exist (drive unmounted? ROOT_DIR wrong?)")

@@ -34,11 +34,12 @@ Usage:
 import argparse
 import json
 import os
-import subprocess
+import shutil
 import sys
 import time
 
 from app.config import SITE_DIR
+from app.core import active_writer, audible_stage, proc_tree
 from app.tools.audit_new_purchases import run_audit
 
 PROJECT_ROOT = SITE_DIR.parent
@@ -47,7 +48,8 @@ COMPOSE = ["docker", "compose", "-f", str(PROJECT_ROOT / "docker-compose.sync.ym
 
 
 def compose(*args, timeout=180):
-    return subprocess.run(COMPOSE + list(args), capture_output=True, text=True, timeout=timeout)
+    return proc_tree.run(COMPOSE + list(args), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         timeout=timeout)
 
 
 def read_status():
@@ -58,8 +60,12 @@ def read_status():
 
 
 def container_running():
-    r = subprocess.run(["docker", "ps", "--filter", "name=openaudible", "--format", "{{.Names}}"],
-                       capture_output=True, text=True, timeout=30)
+    """Is the OpenAudible container up? None when this machine has no docker at
+    all (the pipeline's own container): there is no fallback list to ask then."""
+    if not shutil.which("docker"):
+        return None
+    r = proc_tree.run(["docker", "ps", "--filter", "name=openaudible", "--format", "{{.Names}}"],
+                      capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
     return "openaudible" in (r.stdout or "")
 
 
@@ -185,6 +191,15 @@ def main():
     parser.add_argument("--no-sync", action="store_true", help="skip the library refresh (audit only)")
     parser.add_argument("--no-download", action="store_true", help="report only; don't auto-download")
     args = parser.parse_args()
+    with audible_stage.running():
+        return _acquire(args)
+
+
+def _acquire(args):
+    why = active_writer.refusal()
+    if why:  # even a report refreshes the Audible sign-in, which has one owner
+        print(f"[REFUSED] {why}")
+        return active_writer.EXIT_NOT_WRITER
 
     # Preferred source: fresh audible-cli exports — no container involved.
     from app.tools.audit_new_purchases import audible_cli_books
@@ -196,7 +211,12 @@ def main():
     else:
         # Fallback: the container's books.json (may lag until OpenAudible flushes)
         used_container = True
-        if not container_running():
+        running = container_running()
+        if running is None:
+            print("[1/3] audible-cli returned nothing and this machine has no docker — "
+                  "no purchase list to audit")
+            return 2
+        if not running:
             print("[1/3] audible-cli unavailable — starting openaudible container...")
             r = compose("up", "-d", "openaudible")
             if r.returncode != 0:
