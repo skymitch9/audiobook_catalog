@@ -32,6 +32,7 @@ class Job:
     batch_size: int = S.DEFAULT_BATCH
     handshake: bool = False
     max_chunk_s: float = S.MAX_CHUNK_S
+    model_sha256: str = ""          # which weights the job wants; "" by hand
 
 
 def default_work() -> Path:
@@ -50,15 +51,15 @@ def check_input(job: Job) -> None:
         raise JobError("input_hash", f"the input is not the file the job names: SHA-256 {got}, not {job.sha256}")
 
 
-def _fingerprint(job: Job, pcm: Path, total: int, version: str) -> dict:
+def _fingerprint(job: Job, pcm: Path, total: int, model) -> dict:
     """Everything the plan and the chunks depend on. Anything different, and nothing is reused."""
     return {"schema": 2, "input_sha256": job.sha256, "pcm_sha256": sha256_file(pcm), "total_samples": total,
             "model": S.MODEL, "compute_type": S.COMPUTE_TYPE, "options": S.OPTIONS, "batch_size": job.batch_size,
-            "engine": version, "max_chunk_s": job.max_chunk_s}
+            "engine": model.version, "model_sha256": model.weights, "max_chunk_s": job.max_chunk_s}
 
 
 def _planned(job: Job, ckpt: Checkpoint, model, pcm: Path, total: int, read: Callable) -> tuple[Plan, list[Chunk]]:
-    mark = _fingerprint(job, pcm, total, model.version)
+    mark = _fingerprint(job, pcm, total, model)
     got = ckpt.resume(mark)
     if got is None:
         plan = model.plan(read, total, lambda n: progress(0, f"finding speech, {n / S.SAMPLE_RATE / 3600:.2f} of "
@@ -125,6 +126,8 @@ def run(job: Job, make_model: Callable[[Path], object] = E.FasterWhisper) -> dic
             raise JobError("truncated_audio", f"only {total / S.SAMPLE_RATE:.0f} s of {container_s:.0f} s could be decoded",
                            detail=said)
         model = make_model(job.model_dir)
+        if job.model_sha256 and model.weights != job.model_sha256:
+            raise JobError("model", f"the weights here are {model.weights}, the job wants {job.model_sha256}", retryable=True)
         ckpt = Checkpoint(job.ckpt, job.handshake)
 
         def read(start: int, end: int):
@@ -134,7 +137,7 @@ def run(job: Job, make_model: Callable[[Path], object] = E.FasterWhisper) -> dic
         results, reused = _transcribe(job, ckpt, model, plan, chunks, read, total)
         doc = assemble.build(plan, results, source=job.source, batch_size=job.batch_size, gpu=E.gpu_name(),
                              container_s=container_s, total_samples=total)
-        report = {"input_sha256": job.sha256, "engine": model.version, "total_samples": total, "chunks_reused": reused,
+        report = {"input_sha256": job.sha256, "engine": model.version, "model_sha256": model.weights, "total_samples": total, "chunks_reused": reused,
                   "windows": len(plan.windows), "speech_s": plan.seconds,
                   "chunks": [{**c.to_dict(), "segments": len(r["segments"]), "wall_s": r["wall_s"]}
                              for c, r in zip(chunks, results, strict=True)],

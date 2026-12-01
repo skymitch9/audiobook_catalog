@@ -19,7 +19,12 @@ META_KEYS = ("source_m4b", "model", "compute_type", "batch_size", "device", "gpu
              "realtime_factor", "n_segments", "n_words", "run_utc")
 SEGMENT_KEYS = ("id", "start", "end", "text", "words", "avg_logprob", "no_speech_prob", "compression_ratio")
 MIN_WORDS_PER_HOUR, MAX_WORDS_PER_HOUR = 500, 20000
+# Inside a segment the words rise, without exception in all 1,160 transcripts.
 TIME_SLACK_S = 0.1
+# Between segments they do not have to: a window's last word may be given an end, and the
+# next window's first word a start, that overlap. In 255 of 1,160 they do, by at most 0.83 s;
+# six even start before the segment before them starts, so that is not asked.
+SEGMENT_SLACK_S = 1.0
 
 
 class BadTranscript(ValueError):
@@ -86,7 +91,7 @@ def _check_segments(segments) -> int:
         _need(seg["id"] == number, f"segment {number} carries the id {seg['id']!r}")
         _need(isinstance(seg["text"], str) and all(_number(seg[k]) for k in SEGMENT_KEYS[1:3] + SEGMENT_KEYS[5:]),
               f"segment {number} is malformed")
-        _need(seg["start"] >= end - TIME_SLACK_S and seg["end"] >= seg["start"], f"the times do not rise at segment {number}")
+        _need(seg["start"] >= end - SEGMENT_SLACK_S and seg["end"] >= seg["start"], f"the times do not rise at segment {number}")
         _check_words(seg, number)
         words, end = words + len(seg["words"]), seg["end"]
     return words

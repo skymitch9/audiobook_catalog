@@ -23,15 +23,19 @@ NEEDED = ("config.json", "model.bin", "tokenizer.json", "preprocessor_config.jso
 LIBRARY = "1.2.1"
 
 
-def check_model(model_dir: Path) -> None:
+def check_model(model_dir: Path) -> str:
+    """The SHA-256 of the weights. What is wrong with the folder is this machine's fault and not
+    the book's, so it is "try again": a job must not be used up by a disk that is not mounted."""
     missing = [n for n in NEEDED if not (model_dir / n).is_file()]
     if missing:
         # Without tokenizer.json the library would go to the network for one, and
         # without preprocessor_config.json it would use the wrong number of mel bands.
-        raise JobError("model", f"the model folder lacks {', '.join(missing)}", usage=True)
+        raise JobError("model", f"the model folder lacks {', '.join(missing)}", retryable=True)
     want = os.environ.get("TRANSCRIBE_MODEL_SHA256", "").strip().lower()
-    if want and sha256_file(model_dir / "model.bin") != want:
-        raise JobError("model", "model.bin is not the model TRANSCRIBE_MODEL_SHA256 names", usage=True)
+    got = sha256_file(model_dir / "model.bin")
+    if want and got != want:
+        raise JobError("model", f"model.bin is {got}, not the model TRANSCRIBE_MODEL_SHA256 names", retryable=True)
+    return got
 
 
 class Pipe:
@@ -100,7 +104,7 @@ class FasterWhisper:
     """What the job needs from a model."""
 
     def __init__(self, model_dir: Path):
-        check_model(model_dir)
+        self.weights = check_model(model_dir)
         os.environ["HF_HUB_OFFLINE"] = "1"
         try:
             import ctranslate2
@@ -108,7 +112,7 @@ class FasterWhisper:
             from faster_whisper import transcribe, vad
 
             if faster_whisper.__version__ != LIBRARY:
-                raise JobError("model", f"faster-whisper is {faster_whisper.__version__}, and this was written for {LIBRARY}", usage=True)
+                raise JobError("model", f"faster-whisper is {faster_whisper.__version__}, and this was written for {LIBRARY}", retryable=True)
             self.version = f"faster-whisper {faster_whisper.__version__}, ctranslate2 {ctranslate2.__version__}"
             self._vad = vad
             whisper = transcribe.WhisperModel(str(model_dir), device=S.DEVICE, compute_type=S.COMPUTE_TYPE, local_files_only=True)

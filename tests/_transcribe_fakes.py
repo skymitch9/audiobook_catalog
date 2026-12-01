@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # as a script; 
 from worker.transcribe.engine import FasterWhisper, Pipe  # noqa: E402
 
 RATE = 16000
+WEIGHTS = "e" * 64
 
 
 def samples(words: list[tuple[int, float, float]], total_s: float):
@@ -66,7 +67,7 @@ class FakeModel(FasterWhisper):
     def __init__(self, model_dir=None):
         lib, self._vad = library()
         self._pipe = Pipe(lib, None)
-        self.version, self.heard, self.batches = "fake 1", [], []
+        self.version, self.weights, self.heard, self.batches = "fake 1", os.environ.get("FAKE_WEIGHTS", WEIGHTS), [], []
 
     def transcribe(self, plan, chunk, read, batch_size, carry):
         self.heard.append(chunk.index)
@@ -108,7 +109,7 @@ def job_file(folder: Path, *, sha256: str, size: int, stem: str = "a_book", sour
     path.write_text(json.dumps({
         "id": "j" + "0" * 24, "kind": "audiobook.transcribe", "args": ["--batch-size", "8"],
         "inputs": [{"name": "book.m4b", "sha256": sha256, "bytes": size, "source": {"root": "audiobooks", "path": source}}],
-        "payload": {"stem": stem, "source": source, **settings.MADE_WITH}}), encoding="utf-8")
+        "payload": {"stem": stem, "source": source, "model_sha256": WEIGHTS, **settings.MADE_WITH}}), encoding="utf-8")
     return path
 
 

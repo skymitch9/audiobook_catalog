@@ -442,6 +442,27 @@ def test_a_checkpoint_of_another_book_or_another_decoder_is_not_used(book, monke
     assert jobmod.run(book, fakes.FakeModel)["chunks_reused"] == 0
 
 
+def test_a_checkpoint_made_with_other_weights_is_not_used(book):
+    with pytest.raises(JobError):
+        jobmod.run(book, Dies)
+
+    class Others(fakes.FakeModel):
+        def __init__(self, model_dir=None):
+            super().__init__(model_dir)
+            self.weights = "d" * 64
+
+    report = jobmod.run(book, Others)
+    assert report["chunks_reused"] == 0 and report["model_sha256"] == "d" * 64
+
+
+def test_other_weights_than_the_job_wants_never_touch_the_book(book):
+    model = fakes.FakeModel()
+    with pytest.raises(JobError) as e:
+        jobmod.run(jobmod.Job(**{**book.__dict__, "model_sha256": "d" * 64}), lambda d: model)
+    assert e.value.exit_code == errors.EXIT_RETRY and fakes.WEIGHTS in str(e.value) and model.heard == [] and not book.out.exists()
+    assert jobmod.run(jobmod.Job(**{**book.__dict__, "model_sha256": fakes.WEIGHTS}), fakes.FakeModel)["model_sha256"] == fakes.WEIGHTS
+
+
 def test_a_checkpoint_of_another_model_version_is_not_used(book):
     with pytest.raises(JobError):
         jobmod.run(book, Dies)
@@ -703,12 +724,16 @@ def test_a_wrong_file_is_not_tried_again(tmp_path):
     assert rc == errors.EXIT_BAD and "TRANSCRIBE FAILED input_hash" in err
 
 
+NAMED = {**settings.MADE_WITH, "model_sha256": fakes.WEIGHTS}
+
+
 @pytest.mark.parametrize("change", [
-    {"payload": {**settings.MADE_WITH, "stem": "../x", "source": "A/B.m4b"}}, {"payload": {**settings.MADE_WITH, "stem": "a", "source": "C:\\books\\B.m4b"}},
-    {"payload": {**settings.MADE_WITH, "stem": "a", "source": "/library/B.m4b"}}, {"payload": {**settings.MADE_WITH, "stem": "a", "source": "A/../B.m4b"}},
-    {"payload": {"stem": "a"}},
+    {"payload": {**NAMED, "stem": "../x", "source": "A/B.m4b"}}, {"payload": {**NAMED, "stem": "a", "source": "C:\\books\\B.m4b"}},
+    {"payload": {**NAMED, "stem": "a", "source": "/library/B.m4b"}}, {"payload": {**NAMED, "stem": "a", "source": "A/../B.m4b"}},
+    {"payload": {"stem": "a"}}, {"payload": {**settings.MADE_WITH, "stem": "a", "source": "A/B.m4b"}},
+    {"payload": {**NAMED, "stem": "a", "source": "A/B.m4b", "model_sha256": "latest"}},
     {"payload": {"stem": "a", "source": "A/B.m4b"}},
-    {"payload": None}, {"inputs": []}, {"payload": {**settings.MADE_WITH, "stem": "A Book", "source": "A/B.m4b"}},
+    {"payload": None}, {"inputs": []}, {"payload": {**NAMED, "stem": "A Book", "source": "A/B.m4b"}},
 ])
 def test_a_job_file_that_is_not_right_is_refused_before_the_book_is_touched(tmp_path, change, monkeypatch, capsys):
     doc = json.loads(fakes.job_file(tmp_path, sha256="0" * 64, size=1).read_text(encoding="utf-8"))
@@ -894,12 +919,13 @@ def test_a_model_folder_that_would_need_the_network_is_refused(tmp_path, monkeyp
     for name in engine.NEEDED:
         with pytest.raises(JobError) as e:
             engine.check_model(tmp_path)
-        assert name in str(e.value) and e.value.exit_code == errors.EXIT_USAGE
+        assert name in str(e.value) and e.value.exit_code == errors.EXIT_RETRY, "this machine's fault, not the book's"
         (tmp_path / name).write_bytes(b"x")
-    engine.check_model(tmp_path)
+    assert engine.check_model(tmp_path) == files.sha256_bytes(b"x")
     monkeypatch.setenv("TRANSCRIBE_MODEL_SHA256", "0" * 64)
-    with pytest.raises(JobError):
+    with pytest.raises(JobError) as e:
         engine.check_model(tmp_path)
+    assert e.value.exit_code == errors.EXIT_RETRY
     monkeypatch.setenv("TRANSCRIBE_MODEL_SHA256", files.sha256_bytes(b"x").upper())
     engine.check_model(tmp_path)
 
@@ -922,6 +948,7 @@ def test_the_model_is_loaded_offline_from_its_folder_with_todays_settings(model_
     lib, vad = fakes.library()
     model = engine.FasterWhisper(model_folder)
     assert lib.LOADS == [((str(model_folder),), {"device": "cuda", "compute_type": "float16", "local_files_only": True})]
+    assert model.weights == files.sha256_bytes(b"x")
     assert os.environ["HF_HUB_OFFLINE"] == "1" and model.version == "faster-whisper 1.2.1, ctranslate2 4.8.1"
     calls = []
     real = lib.BatchedInferencePipeline.transcribe
@@ -938,7 +965,7 @@ def test_another_version_of_the_library_is_refused(model_folder, version, monkey
     monkeypatch.setattr(sys.modules["faster_whisper"], "__version__", version)
     with pytest.raises(JobError) as e:
         engine.FasterWhisper(model_folder)
-    assert version in str(e.value) and e.value.exit_code == errors.EXIT_USAGE
+    assert version in str(e.value) and e.value.exit_code == errors.EXIT_RETRY
 
 
 def test_the_library_is_put_back_after_each_call_into_it():
@@ -1008,6 +1035,62 @@ def test_a_good_transcript_passes(good):
     check.check(good, 700.4)
 
 
+def shift_segment(doc, n, by):
+    """Segment ``n`` and its words, ``by`` seconds earlier."""
+    s = doc["segments"][n]
+    s["start"] = round(s["start"] - by, 2)
+    for w in s["words"]:
+        w["s"], w["e"] = round(w["s"] - by, 2), round(w["e"] - by, 2)
+    s["end"] = s["words"][-1]["e"]
+
+
+def overlap(doc, n, seconds):
+    shift_segment(doc, n, doc["segments"][n]["start"] - doc["segments"][n - 1]["end"] + seconds)
+
+
+@pytest.mark.parametrize("seconds", [0.02, 0.3, 0.5, 0.83])
+def test_segments_may_overlap_as_they_do_in_real_transcripts(good, seconds):
+    """255 of the 1,160 real transcripts have it, up to 0.83 s (read 2026-12-01)."""
+    overlap(good, 3, seconds)
+    check.check(good)
+
+
+def test_a_segment_may_start_before_the_one_before_it_does(good):
+    """Six real transcripts have it: a first segment of a fraction of a second."""
+    s = good["segments"][2]
+    s["words"] = s["words"][-1:]
+    s["start"] = s["words"][0]["s"]
+    s["words"][0]["s"] = s["start"] = round(s["end"] - 0.2, 2)
+    good["meta"]["n_words"] = sum(len(x["words"]) for x in good["segments"])
+    overlap(good, 3, 0.7)
+    assert good["segments"][3]["start"] < good["segments"][2]["start"]
+    check.check(good)
+
+
+@pytest.mark.parametrize("seconds", [1.05, 5, 30])
+def test_more_than_that_is_not_a_transcript(good, seconds):
+    overlap(good, 3, seconds)
+    with pytest.raises(check.BadTranscript, match="do not rise"):
+        check.check(good)
+
+
+def test_segments_shaped_as_the_model_shapes_them(good):
+    """One a window: up to 30 s and a hundred words, punctuation in the words, a word of no
+    length, times on hundredths, a window that begins inside the one before it."""
+    segments, at = [], 0.14
+    for n in range(24):
+        words, t = [], at
+        for i in range(90):
+            words.append({"w": (" Word" if i % 7 else " \u201cWell,"), "s": round(t, 2), "e": round(t + (0 if i == 40 else 0.28), 2), "p": 0.912})
+            t += 0.31
+        segments.append({"id": n + 1, "start": words[0]["s"], "end": words[-1]["e"], "text": "".join(w["w"] for w in words), "words": words,
+                         "avg_logprob": -0.1234, "no_speech_prob": 0.0, "compression_ratio": 1.623})
+        at = round(words[-1]["e"] + (-0.3 if n % 5 == 2 else 0.9), 2)
+    doc = {"meta": {**good["meta"], "container_duration_s": segments[-1]["end"] + 2, "audio_duration_s": segments[-1]["end"] + 2,
+                    "transcribed_span_s": segments[-1]["end"], "n_segments": 24, "n_words": 24 * 90}, "segments": segments}
+    check.check(json.loads(json.dumps(doc)))
+
+
 @pytest.mark.parametrize("path, value, why", [
     (("meta", "source_m4b"), "C:\\Users\\x\\B.m4b", "library-relative"), (("meta", "source_m4b"), "/library/B.m4b", "library-relative"),
     (("meta", "model"), "large-v2", "meta.model"), (("meta", "compute_type"), "int8", "meta.compute_type"),
@@ -1071,19 +1154,62 @@ def test_a_chunk_that_is_missing_is_noticed_even_in_the_middle():
 # ---------------------------------------------------------------------------
 
 
-def test_every_package_is_pinned_to_one_exact_version():
-    pins = dict(line.split("==") for line in (WORKER / "requirements.txt").read_text(encoding="utf-8").splitlines()
-                if line and not line.startswith("#"))
-    assert all(re.fullmatch(r"[0-9][0-9.]*", v) for v in pins.values())
+def requirements():
+    """``name -> (version, [sha256])`` as pip reads them."""
+    text = (WORKER / "requirements.txt").read_text(encoding="utf-8").replace("\\\n", " ")
+    out = {}
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            pin, *hashes = line.split()
+            name, version = pin.split("==")
+            out[name] = version, [h.removeprefix("--hash=sha256:") for h in hashes]
+    return out
+
+
+def test_every_package_is_pinned_to_one_exact_version_and_one_exact_file():
+    pins = requirements()
+    for name, (version, hashes) in pins.items():
+        assert re.fullmatch(r"[0-9][0-9.]*", version) and len(hashes) == 1 and re.fullmatch("[0-9a-f]{64}", hashes[0]), name
     for name, version in {"faster-whisper": "1.2.1", "ctranslate2": "4.8.1", "av": "18.1.0", "onnxruntime": "1.29.0",
                           "tokenizers": "0.23.1", "numpy": "2.5.2", "huggingface_hub": "1.28.0", "nvidia-cublas-cu12": "12.9.2.10",
                           "nvidia-cudnn-cu12": "9.24.0.43", "nvidia-cuda-nvrtc-cu12": "12.9.86"}.items():
-        assert pins[name] == version
-    assert "torch" not in pins
+        assert pins[name][0] == version
+    assert "torch" not in pins and engine.LIBRARY == pins["faster-whisper"][0]
+
+
+def dockerfile(name="Dockerfile"):
+    """Its instructions, one a line."""
+    text = (WORKER / name).read_text(encoding="utf-8")
+    text = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    return [line.strip() for line in text.replace("\\\n", " ").splitlines() if line.strip()]
 
 
 def test_the_image_is_offline_unprivileged_and_knows_its_libraries():
-    text = (WORKER / "Dockerfile").read_text(encoding="utf-8")
+    text = "\n".join(dockerfile())
     assert "HF_HUB_OFFLINE=1" in text and "USER worker" in text and "--no-deps" in text
     assert all(f"${{CUDA_WHEELS}}/{part}/lib" in text for part in libs.PARTS)
     assert not re.search(r"(?i)password|token=|secret|\d+\.\d+\.\d+\.\d+", text)
+
+
+def test_the_image_is_made_of_exact_things():
+    text = "\n".join(dockerfile())
+    assert re.search(r"^FROM python:3\.12-slim-trixie@sha256:[0-9a-f]{64}$", text, re.M) and text.count("FROM ") == 1
+    assert "--require-hashes" in text and "--only-binary :all:" in text
+    assert 'python -c "import faster_whisper, ctranslate2, onnxruntime, av, tokenizers"' in text
+
+
+@pytest.mark.parametrize("name, folder", [("Dockerfile", "/opt/worker"), ("Dockerfile.ready-worker", "/opt/jobq")])
+def test_the_image_can_read_its_own_files_whatever_the_checkouts_modes_were(name, folder):
+    """Made from a checkout with a tight umask, it could not."""
+    lines = dockerfile(name)
+    copied = [i for i, line in enumerate(lines) if line.startswith("COPY ") and f" {folder}/" in line]
+    opened = [i for i, line in enumerate(lines) if f"chmod -R a+rX {folder}" in line]
+    users = [i for i, line in enumerate(lines) if line.startswith("USER ") and line != "USER 0"]
+    assert copied and opened and max(copied) < min(opened) < min(users)
+
+
+def test_the_ready_worker_is_not_in_this_repository():
+    lines = dockerfile("Dockerfile.ready-worker")
+    assert "COPY --from=jobq jobq_client /opt/jobq/jobq_client" in lines and "FROM ${BASE}" in lines
+    assert any("env -i PATH=/usr/local/bin:/usr/bin:/bin python -m transcribe --help" in line for line in lines), "tried as a job will start it"
+    assert not list(ROOT.glob("**/jobq_client"))

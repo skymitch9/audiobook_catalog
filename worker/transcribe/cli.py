@@ -47,7 +47,7 @@ def _from_job(env) -> dict:
         payload = doc["payload"]
         other = {k: payload[k] for k, v in S.MADE_WITH.items() if payload[k] != v}
         got = {"input": Path(env["JOBQ_INPUTS"]) / S.INPUT_NAME, "sha256": mine[0]["sha256"], "stem": payload["stem"],
-               "source": payload["source"], "out": Path(env["JOBQ_OUT"]), "ckpt": Path(env["JOBQ_CKPT"])}
+               "source": payload["source"], "model_sha256": payload["model_sha256"], "out": Path(env["JOBQ_OUT"]), "ckpt": Path(env["JOBQ_CKPT"])}
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise JobError("job_file", f"the job file or its environment is not usable: {type(e).__name__}: {e}", usage=True)
     if other:
@@ -61,11 +61,13 @@ def make_job(argv: list[str], env=os.environ) -> Job:
     if in_queue:
         got = _from_job(env)
     elif all((a.input, a.sha256, a.stem, a.source, a.out, a.ckpt)):
-        got = {"input": Path(a.input), "sha256": a.sha256, "stem": a.stem, "source": a.source, "out": Path(a.out), "ckpt": Path(a.ckpt)}
+        got = {"input": Path(a.input), "sha256": a.sha256, "stem": a.stem, "source": a.source, "model_sha256": "", "out": Path(a.out),
+               "ckpt": Path(a.ckpt)}
     else:
         raise JobError("arguments", "by hand, all of --input --sha256 --stem --source --out --ckpt are needed", usage=True)
     for ok, why in ((isinstance(got["stem"], str) and STEM.fullmatch(got["stem"]), "the stem is not a transcript name"),
                     (isinstance(got["sha256"], str) and SHA.fullmatch(got["sha256"]), "the SHA-256 is not one"),
+                    (not in_queue or (isinstance(got["model_sha256"], str) and SHA.fullmatch(got["model_sha256"])), "the job names no weights"),
                     (is_relative_source(got["source"]), "the source is not a library-relative path"),
                     (1 <= a.max_chunk_s <= 24 * 3600, "the chunk length is out of range"),
                     (1 <= a.batch_size <= S.MAX_BATCH, "the batch size is out of range")):
