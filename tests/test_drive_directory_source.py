@@ -294,6 +294,7 @@ BAD_ANSWERS = {
     "row without status": dict(body=rows_(ROW, {"email": "bob@example.com"})),
     "row without email": dict(body=rows_(ROW, {"status": "approved"})),
     "row with a third field": dict(body=rows_(ROW, {"email": "bob@example.com", "status": "approved", "is_approver": 1})),
+    "row with a third text field": dict(body=rows_(ROW, {"email": "bob@example.com", "status": "approved", "note": "x"})),
     "email null": dict(body=rows_(ROW, {"email": None, "status": "approved"})),
     "email a number": dict(body=rows_(ROW, {"email": 5, "status": "approved"})),
     "status null": dict(body=rows_(ROW, {"email": "bob@example.com", "status": None})),
