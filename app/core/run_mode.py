@@ -94,6 +94,13 @@ def drive_parity_enabled() -> bool:
     return (os.getenv("DRIVE_PARITY") or "").strip().lower() not in ("0", "false", "no", "off")
 
 
+def drive_parity_home() -> bool:
+    """DRIVE_PARITY=home: STEP 8 lives on this machine although another one is the
+    pipeline's writer. It takes away and gives Drive access, so it must run
+    somewhere, on ONE machine, and only where a person said so."""
+    return (os.getenv("DRIVE_PARITY") or "").strip().lower() == "home"
+
+
 class RunRefused(RuntimeError):
     """A run that must stop, on purpose, with its own exit code. Every one of
     these propagates through the lock's ``finally``, so the lock is released."""

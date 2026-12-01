@@ -1,5 +1,6 @@
 """STEPS 9, 10 and 11 on their own, for the machine that keeps them after the
-audiobook pipeline has moved to another one.
+audiobook pipeline has moved to another one. STEP 8 too, where DRIVE_PARITY=home
+says that this machine is its home.
 
     python scripts/run_estate_steps.py            # a daily scheduled task
 
@@ -30,7 +31,7 @@ from scripts import sync_to_drive as sync  # noqa: E402
 
 
 def main() -> int:
-    if not run_mode.estate_steps_enabled():
+    if not run_mode.estate_steps_enabled() and not run_mode.drive_parity_home():
         print("Estate steps are off on this machine (ESTATE_STEPS). Nothing done.")
         return 0
     state, holder = pipeline_lock.lock_status()
@@ -41,6 +42,8 @@ def main() -> int:
     os.environ["SYNC_NON_INTERACTIVE"] = "1"  # unattended by definition
     sync.NON_INTERACTIVE = True
     sync.pstatus = sync._NoStatus()
+    if run_mode.drive_parity_home():  # STEP 8, only where DRIVE_PARITY=home says so
+        sync._run_drive_parity()
     sync._run_estate_steps(mark_link_step=False)
     return 0
 
