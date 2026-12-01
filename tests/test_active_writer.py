@@ -503,13 +503,16 @@ def test_this_machines_own_lock_is_never_taken_over_by_hand(writer):
 
 
 def test_only_a_previous_container_of_this_host_is_reaped_at_start(writer, monkeypatch):
+    from app.core import instance_lock
+
+    alone = instance_lock.hold()
     monkeypatch.setattr(pl, "pid_namespace", lambda: "pid:[2]")
-    _lock()  # another machine's
-    assert pl.reap_previous_container() is None and pl.LOCK_PATH.exists()
-    _lock(host="this-pc", pidns="pid:[2]", pid=os.getpid())  # our own
-    assert pl.reap_previous_container() is None and pl.LOCK_PATH.exists()
-    _lock(host="this-pc", pidns="pid:[1]")
-    assert pl.reap_previous_container().name.startswith("pipeline.lock.previous-container-")
+    _lock(instance=True)  # another machine's
+    assert pl.reap_previous_container(alone) is None and pl.LOCK_PATH.exists()
+    _lock(host="this-pc", pidns="pid:[2]", pid=os.getpid(), instance=True)  # our own
+    assert pl.reap_previous_container(alone) is None and pl.LOCK_PATH.exists()
+    _lock(host="this-pc", pidns="pid:[1]", instance=True)
+    assert pl.reap_previous_container(alone).name.startswith("pipeline.lock.previous-container-")
     assert not pl.LOCK_PATH.exists()
 
 

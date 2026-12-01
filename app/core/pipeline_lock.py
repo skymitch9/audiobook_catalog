@@ -69,8 +69,9 @@ like here. It is taken over in exactly two ways, neither automatic by age:
     HOST``): a person names the machine that held it, on the machine that IS the
     active writer. The file is moved aside, never deleted.
   * ``reap_previous_container()``: the pipeline container, at start, while it
-    holds an exclusive kernel lock that only one container can hold. The previous
-    container of the same host is then known to be gone.
+    holds app/core/instance_lock.py exclusively. Every lock taken in a container is
+    taken under the same kernel lock, shared, so nobody who took one is alive then.
+    A lock that does not say it was taken that way is left for a person.
 
 And taking the lock at all requires this machine to be the named active writer
 (app/core/active_writer.py): the lock serialises runs on one machine, the record
@@ -93,7 +94,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import OUTPUT_DIR
-from app.core import active_writer
+from app.core import active_writer, file_lock, instance_lock
 from app.core.host_identity import host_id, pid_namespace, same_host
 
 LOCK_PATH: Path = OUTPUT_DIR / "pipeline.lock"
@@ -127,6 +128,7 @@ class LockHolder:
     trigger: str
     started_at: str  # ISO 8601, UTC
     pidns: str = ""  # the pid namespace it was taken in; "" = there is only one
+    instance: bool = False  # taken in a container, with the instance lock held
 
     def is_local(self) -> bool:
         """Can this process judge the holder's pid at all? A record from before
@@ -293,6 +295,7 @@ def _read_holder() -> LockHolder | None:
             trigger=str(raw.get("trigger", "?")),
             started_at=str(raw["started_at"]),
             pidns=str(raw.get("pidns") or ""),
+            instance=raw.get("instance") is True,
         )
     except FileNotFoundError:
         return None
@@ -431,6 +434,7 @@ class PipelineLock:
         self.trigger = trigger
         self._acquired = False
         self._holder: LockHolder | None = None  # what we wrote into the file
+        self._alive: instance_lock.Held | None = None  # in a container only
 
     def __enter__(self) -> "PipelineLock":
         if not self._acquired:
@@ -444,6 +448,17 @@ class PipelineLock:
         if not self._acquired:
             return
         self._acquired = False
+        try:
+            self._remove_file()
+        finally:
+            self._let_go()
+
+    def _let_go(self) -> None:
+        if self._alive is not None:
+            self._alive.close()
+            self._alive = None
+
+    def _remove_file(self) -> None:
         # ⚠️ Only our OWN lock. A run that was wedged past the 24h safety net and
         # then woke up used to delete the lock of the run that had replaced it.
         # And only on a POSITIVE match: an unreadable file may be the next run's,
@@ -468,12 +483,26 @@ class PipelineLock:
 def _do_acquire(lock: PipelineLock) -> None:
     active_writer.require()  # raises NotActiveWriter: another machine writes
     LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if instance_lock.required():
+        try:
+            lock._alive = instance_lock.share()
+        except file_lock.Busy:
+            raise PipelineLockHeld(LockHolder(-1, host_id(), "a pipeline container that is starting", _now_iso()))
+    try:
+        _create_file(lock)
+    except BaseException:
+        lock._let_go()
+        raise
+
+
+def _create_file(lock: PipelineLock) -> None:
     payload = {
         "pid": os.getpid(),
         "host": host_id(),
         "trigger": lock.trigger,
         "started_at": _now_iso(),
         "pidns": pid_namespace(),
+        "instance": lock._alive is not None,
     }
     data = json.dumps(payload).encode("utf-8")
 
@@ -546,15 +575,29 @@ def take_over(from_host: str) -> Path:
             f"that lock is from this machine ({holder.describe()}); acquire() decides about it by itself")
     if not same_host(holder.host, from_host):
         raise active_writer.NotActiveWriter(f"the lock is from {holder.host}, not {from_host}")
-    return _set_aside("taken")
+    if not (holder.instance and same_host(holder.host, host_id())):
+        return _set_aside("taken")
+    # Another container of THIS host: nobody has to be believed, the kernel knows.
+    try:
+        alone = instance_lock.hold()
+    except instance_lock.SecondInstance:
+        raise active_writer.NotActiveWriter(
+            "a pipeline container or a one-off run is alive on this host; stop it, or restart the container, which "
+            "sets a lock nobody holds aside by itself")
+    try:
+        return _set_aside("taken")
+    finally:
+        alone.close()
 
 
-def reap_previous_container() -> Path | None:
-    """At container start, WITH the container's exclusive instance lock held: the
-    lock a previous container of this host left behind. Anything else is left
+def reap_previous_container(alone: instance_lock.Held | None) -> Path | None:
+    """At container start, WITH the instance lock held exclusively: the lock a
+    previous container or one-off of this host left behind. Anything else is left
     alone, another machine's lock above all."""
+    if alone is None or not alone.exclusive:
+        raise RuntimeError("a lock may only be set aside while the instance lock is held exclusively")
     holder = _read_holder()
-    if holder is None or not same_host(holder.host, host_id()) or holder.is_local():
+    if holder is None or not holder.instance or not same_host(holder.host, host_id()) or holder.is_local():
         return None
     return _set_aside("previous-container")
 

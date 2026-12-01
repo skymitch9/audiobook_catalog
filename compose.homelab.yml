@@ -43,6 +43,8 @@ services:
       # Who this host is. A container's own host name changes every time it is
       # recreated, so locks and the active-writer record use this instead.
       PIPELINE_HOST_ID: ${PIPELINE_HOST_ID:?a fixed name for this host, also used in the active-writer record}
+      # Locks here are judged by a kernel lock, not by pid (app/core/instance_lock.py).
+      PIPELINE_CONTAINER: "1"
       # --- the switches, all safe by default -------------------------------
       PIPELINE_SCHEDULE_ENABLED: ${PIPELINE_SCHEDULE_ENABLED:-off}
       ACTIVE_WRITER_MODE: enforce

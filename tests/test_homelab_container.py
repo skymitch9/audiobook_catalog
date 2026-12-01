@@ -59,7 +59,6 @@ class World:
 def files(tmp_path, monkeypatch):
     monkeypatch.setattr(hs, "LOG_DIR", tmp_path / "logs")
     monkeypatch.setattr(hs, "HEARTBEAT_PATH", tmp_path / "beat.json")
-    monkeypatch.setattr(hs, "INSTANCE_LOCK_PATH", tmp_path / "instance.lock")
     monkeypatch.setattr(hs.proc_tree, "kill_tree", lambda p: setattr(p, "killed", True))
     monkeypatch.setattr(hs.library_guard, "problem", lambda root=None: None)
     monkeypatch.setenv("PIPELINE_SCHEDULE_ENABLED", "on")
@@ -197,12 +196,12 @@ def test_a_second_container_on_the_same_state_is_refused_while_the_first_lives()
         "import sys; sys.path.insert(0, sys.argv[1])\n"
         "from pathlib import Path\n"
         "from app.tools import homelab_scheduler as hs\n"
-        "hs.INSTANCE_LOCK_PATH = Path(sys.argv[2])\n"
-        "try:\n    keep = hs.hold_instance_lock(); print('HELD')\n"
+        "hs.instance_lock.PATH = Path(sys.argv[2])\n"
+        "try:\n    keep = hs.instance_lock.hold(); print('HELD')\n"
         "except hs.SecondInstance: print('REFUSED')\n"
     )
-    args = [sys.executable, "-c", code, str(PROJECT_ROOT), str(hs.INSTANCE_LOCK_PATH)]
-    keep = hs.hold_instance_lock()
+    args = [sys.executable, "-c", code, str(PROJECT_ROOT), str(hs.instance_lock.PATH)]
+    keep = hs.instance_lock.hold()
     try:
         assert subprocess.run(args, capture_output=True, text=True).stdout.strip() == "REFUSED"
     finally:
@@ -213,7 +212,7 @@ def test_a_second_container_on_the_same_state_is_refused_while_the_first_lives()
 def test_the_second_instance_neither_loops_nor_runs_a_command(monkeypatch):
     monkeypatch.setattr(hs, "loop", lambda: pytest.fail("looped"))
     monkeypatch.setattr(hs.subprocess, "call", lambda *a, **k: pytest.fail("ran"))
-    monkeypatch.setattr(hs, "hold_instance_lock", lambda: (_ for _ in ()).throw(hs.SecondInstance("busy")))
+    monkeypatch.setattr(hs.instance_lock, "hold", lambda: (_ for _ in ()).throw(hs.SecondInstance("busy")))
     assert hs.main([]) == hs.EXIT_SECOND_INSTANCE
     assert hs.main(["--run", "python", "x.py"]) == hs.EXIT_SECOND_INSTANCE
 
@@ -326,3 +325,172 @@ def test_the_old_compose_file_was_not_changed_or_reused():
 
 def test_lg_is_the_guard_the_scheduler_asks():
     assert hs.library_guard is lg
+
+
+# ---------------------------------------------------------------------------
+# A one-off beside the container (`compose run` without --run)
+#
+# Real processes: the protection is the kernel's. Another pid namespace is a
+# patched pid_namespace(), because that is all the lock file knows about it.
+# ---------------------------------------------------------------------------
+
+ONE_OFF = (
+    "import sys, time\n"
+    "from pathlib import Path\n"
+    "from app.core import instance_lock, pipeline_lock as pl\n"
+    "instance_lock.PATH, pl.LOCK_PATH = Path(sys.argv[1]), Path(sys.argv[2])\n"
+    "pl.pid_namespace = lambda: 'pid:[111]'\n"
+    "lock = pl.acquire('one-off')\n"
+    "print('HELD', flush=True)\n"
+    "sys.stdin.readline()\n"
+    "lock.release() if sys.argv[3] == 'release' else None\n"
+    "print('DONE', flush=True)\n"
+    "sys.stdin.readline()\n"
+)
+
+
+@pytest.fixture
+def container(tmp_path, monkeypatch):
+    from app.core import instance_lock, pipeline_lock
+
+    monkeypatch.setattr(pipeline_lock, "LOCK_PATH", tmp_path / "pipeline.lock")
+    monkeypatch.setattr(pipeline_lock, "pid_namespace", lambda: "pid:[222]")
+    monkeypatch.setenv("PIPELINE_CONTAINER", "1")
+    monkeypatch.setattr(hs, "loop", lambda: None)
+    started = []
+
+    def one_off(end="release"):
+        p = subprocess.Popen([sys.executable, "-c", ONE_OFF, str(instance_lock.PATH), str(pipeline_lock.LOCK_PATH), end],
+                             cwd=str(PROJECT_ROOT), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True)
+        started.append(p)
+        assert p.stdout.readline().strip() == "HELD"
+        return p
+
+    yield one_off
+    for p in started:
+        p.kill()
+        p.communicate(timeout=10)
+
+
+def test_the_lock_of_a_live_one_off_cannot_be_set_aside_by_a_starting_container(container):
+    from app.core import pipeline_lock as pl
+
+    one_off = container()
+    before = pl.LOCK_PATH.read_bytes()
+    assert hs.main([]) == hs.EXIT_SECOND_INSTANCE, "the container does not start while it runs"
+    assert pl.LOCK_PATH.read_bytes() == before
+    one_off.stdin.write("\n")
+    one_off.stdin.flush()
+    assert one_off.stdout.readline().strip() == "DONE"
+    assert hs.main([]) is None, "released: it starts, although that process is still alive"
+
+
+def test_the_lock_of_a_dead_one_off_is_set_aside_by_the_next_container(container):
+    from app.core import pipeline_lock as pl
+
+    one_off = container("leave it")
+    one_off.kill()
+    one_off.wait(timeout=10)
+    assert pl.LOCK_PATH.exists()
+    assert hs.main([]) is None
+    assert not pl.LOCK_PATH.exists() and list(pl.LOCK_PATH.parent.glob("pipeline.lock.previous-container-*"))
+
+
+def test_a_running_container_lets_its_own_children_take_the_lock(container, monkeypatch):
+    """The scheduler keeps the instance lock for life; the job it starts must still
+    get the pipeline lock, and a second container must still be refused."""
+    from app.core import instance_lock
+    from app.core import pipeline_lock as pl
+
+    def loop():
+        with pytest.raises(hs.SecondInstance):
+            instance_lock.hold()
+        p = container()
+        assert json.loads(pl.LOCK_PATH.read_text(encoding="utf-8"))["instance"] is True
+        p.stdin.write("\n")
+        p.stdin.flush()
+        assert p.stdout.readline().strip() == "DONE"
+        return 0
+
+    monkeypatch.setattr(hs, "loop", loop)
+    assert hs.main([]) == 0
+    monkeypatch.setattr(hs.subprocess, "call", lambda *a, **k: loop())
+    assert hs.main(["--run", "x"]) == 0
+
+
+def test_a_run_waits_for_nothing_and_takes_nothing_while_a_container_is_starting(container, monkeypatch):
+    from app.core import instance_lock
+    from app.core import pipeline_lock as pl
+
+    starting = instance_lock.hold()
+    monkeypatch.setattr(instance_lock, "SHARE_WAIT_S", 0.2)
+    with pytest.raises(pl.PipelineLockHeld, match="starting"):
+        pl.acquire("manual")
+    assert not pl.LOCK_PATH.exists()
+    starting.share()
+    pl.acquire("manual").release()
+
+
+@pytest.mark.parametrize("lost", ["shared", "closed", "none"])
+def test_nothing_is_set_aside_without_the_exclusive_lock(container, lost):
+    from app.core import instance_lock
+    from app.core import pipeline_lock as pl
+
+    held = instance_lock.hold()
+    {"shared": held.share, "closed": held.close, "none": lambda: None}[lost]()
+    pl.LOCK_PATH.write_text(json.dumps({"pid": 7, "host": pl.host_id(), "started_at": pl._now_iso(),
+                                        "pidns": "pid:[111]", "instance": True}))
+    with pytest.raises(RuntimeError, match="exclusive"):
+        pl.reap_previous_container(None if lost == "none" else held)
+    assert pl.LOCK_PATH.exists()
+
+
+def test_a_lock_that_was_taken_without_the_instance_lock_is_left_for_a_person(container):
+    """Written by code that did not know it was in a container: nothing says it is dead."""
+    from app.core import pipeline_lock as pl
+
+    pl.LOCK_PATH.write_text(json.dumps({"pid": 7, "host": pl.host_id(), "started_at": pl._now_iso(),
+                                        "pidns": "pid:[111]"}))
+    assert hs.main([]) is None
+    assert pl.lock_status()[0] == pl.LOCK_HELD
+
+
+def test_take_lock_cannot_take_a_live_one_offs_lock_either(container):
+    from app.core import active_writer
+    from app.core import pipeline_lock as pl
+
+    one_off = container()
+    with pytest.raises(active_writer.NotActiveWriter, match="alive"):
+        pl.take_over(pl.host_id())
+    one_off.kill()
+    one_off.wait(timeout=10)
+    pl.take_over(pl.host_id())
+    assert not pl.LOCK_PATH.exists()
+
+
+def test_a_run_outside_a_container_does_not_touch_the_instance_lock(container, monkeypatch):
+    """Windows, and a plain Linux checkout."""
+    from app.core import instance_lock
+    from app.core import pipeline_lock as pl
+
+    monkeypatch.delenv("PIPELINE_CONTAINER")
+    starting = instance_lock.hold()
+    with pl.acquire("manual"):
+        assert json.loads(pl.LOCK_PATH.read_text(encoding="utf-8")).get("instance") in (None, False)
+    starting.close()
+
+
+@pytest.mark.parametrize("env,dockerenv,want", [("1", False, True), ("", True, True), ("", False, False), ("0", True, True)])
+def test_a_container_is_one_that_says_so_or_that_docker_marked(monkeypatch, tmp_path, env, dockerenv, want):
+    from app.core import instance_lock
+
+    monkeypatch.setenv("PIPELINE_CONTAINER", env)
+    monkeypatch.setattr(instance_lock, "DOCKER_MARK", tmp_path / "dockerenv")
+    if dockerenv:
+        (tmp_path / "dockerenv").touch()
+    assert instance_lock.required() is want
+
+
+def test_the_compose_file_says_it_is_a_container(service):
+    assert service[0]["environment"]["PIPELINE_CONTAINER"] == "1"

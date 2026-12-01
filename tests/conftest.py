@@ -59,10 +59,12 @@ def _this_machine_is_the_writer(tmp_path_factory, monkeypatch):
 @pytest.fixture(autouse=True)
 def _kernel_locks_isolated(tmp_path_factory, monkeypatch):
     """No test may hold, or be stopped by, a lock file of the real machine."""
-    from app.core import audible_stage
+    from app.core import audible_stage, instance_lock
 
     folder = tmp_path_factory.mktemp("kernel_locks")
     monkeypatch.setattr(audible_stage, "LOCK_PATH", folder / "audible_acquire.lock")
+    monkeypatch.setattr(instance_lock, "PATH", folder / "pipeline_container.lock")
+    monkeypatch.delenv("PIPELINE_CONTAINER", raising=False)
 
 
 # ---------------------------------------------------------------------------

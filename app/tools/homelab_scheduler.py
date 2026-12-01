@@ -17,10 +17,11 @@ instance of a job that is still running".
   3. ``library_guard``: a library that is not mounted starts nothing.
 They are asked again before every job, so any of them can be shut while it runs.
 
-⚠️ ONE CONTAINER. At start it takes an exclusive kernel lock on a file in the
-state volume and holds it for life; a second container on the same volume exits
-at once. Only then may it clear a pipeline lock its own predecessor left behind
-(pipeline_lock.reap_previous_container): pids mean nothing across containers.
+⚠️ ONE CONTAINER. At start it holds app/core/instance_lock.py exclusively, which
+only works while no other container and no one-off run is alive on the volume; a
+second container exits at once. Only then may it clear a pipeline lock a predecessor
+left behind (pipeline_lock.reap_previous_container): pids mean nothing across
+containers. Then it shares the lock, so its own jobs can hold it too, for life.
 
 GROUPS. The 8-hourly run, the purchase audit and the remote "run now" all
 acquire from Audible, and that stage takes no pipeline lock. On Windows the audit
@@ -43,10 +44,10 @@ from pathlib import Path
 from typing import Callable
 
 from app.config import OUTPUT_DIR, PROJECT_ROOT
-from app.core import active_writer, library_guard, pipeline_lock, proc_tree, run_mode
+from app.core import active_writer, instance_lock, library_guard, pipeline_lock, proc_tree, run_mode
 from app.core.atomic_json import write_json_atomic
+from app.core.instance_lock import SecondInstance
 
-INSTANCE_LOCK_PATH: Path = OUTPUT_DIR / "pipeline_container.lock"
 HEARTBEAT_PATH: Path = OUTPUT_DIR / "pipeline_container.json"
 LOG_DIR: Path = OUTPUT_DIR / "logs"
 TICK_S = 15
@@ -96,37 +97,6 @@ JOBS: tuple[Job, ...] = (
 
 def _log(msg: str) -> None:
     print(f"[scheduler] {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} {msg}", flush=True)
-
-
-# ---------------------------------------------------------------------------
-# One container
-# ---------------------------------------------------------------------------
-
-
-class SecondInstance(RuntimeError):
-    pass
-
-
-def hold_instance_lock():
-    """An exclusive lock on the state volume for the life of this process. The
-    kernel drops it when the process ends, however it ends. Returns the open
-    file, which the caller must keep."""
-    INSTANCE_LOCK_PATH.parent.mkdir(parents=True, exist_ok=True)
-    fh = open(INSTANCE_LOCK_PATH, "a+b")
-    try:
-        if os.name == "nt":  # so the rule can be tested here; the container is Linux
-            import msvcrt
-
-            fh.seek(0)
-            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        fh.close()
-        raise SecondInstance("another pipeline container already uses this state volume")
-    return fh
 
 
 # ---------------------------------------------------------------------------
@@ -325,9 +295,6 @@ def loop() -> int:
     stopping = []
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stopping.append(True))
-    aside = pipeline_lock.reap_previous_container()
-    if aside:
-        _log(f"moved aside the lock a previous container left behind: {aside.name}")
     _log(f"started; {len(sched.jobs)} jobs; {blocked() or 'the schedules are on'}")
     while not stopping:
         try:
@@ -361,11 +328,19 @@ def main(argv: list[str] | None = None) -> int:
                   f"group={j.group or '-'}")
         return 0
     try:
-        keep = hold_instance_lock()
+        keep = instance_lock.hold()
     except SecondInstance as e:
         _log(f"REFUSED: {e}")
         return EXIT_SECOND_INSTANCE
     try:
+        aside = None if args.run else pipeline_lock.reap_previous_container(keep)
+        if aside:
+            _log(f"moved aside the lock a previous container left behind: {aside.name}")
+        try:
+            keep.share()
+        except SecondInstance as e:
+            _log(f"REFUSED: {e}")
+            return EXIT_SECOND_INSTANCE
         if args.run:
             return subprocess.call(args.run, cwd=str(PROJECT_ROOT), env=dict(os.environ, SYNC_NON_INTERACTIVE="1"))
         return loop()
