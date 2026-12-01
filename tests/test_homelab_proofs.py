@@ -531,3 +531,42 @@ def test_e_the_tripwire_itself_works(outside_world):
         socket.create_connection(("192.0.2.1", 443), timeout=1)
     assert len(outside_world) == 8
     outside_world.clear()
+
+
+def test_e_the_tripwire_sees_names_and_grpc_and_child_processes(outside_world):
+    import socket
+
+    with pytest.raises(AssertionError):
+        socket.getaddrinfo("host.example", 443)
+    assert outside_world == ["name lookup: host.example"]
+    grpc = pytest.importorskip("grpc")
+    for target in ("host.example:443", "dns:///host.example:443"):
+        for opener in (lambda t: grpc.insecure_channel(t),
+                       lambda t: grpc.secure_channel(t, grpc.ssl_channel_credentials())):
+            with pytest.raises(AssertionError):
+                opener(target)
+    assert outside_world[1:] == ["grpc: host.example"] * 4
+    grpc.insecure_channel("127.0.0.1:9").close()
+    outside_world.clear()
+
+    child = "import socket; socket.create_connection(('192.0.2.1', 443), timeout=1)"
+    grandchild = "import subprocess, sys; subprocess.run([sys.executable, '-c', 'import subprocess; " \
+                 "subprocess.run([chr(103)+chr(105)+chr(116), chr(112)+chr(117)+chr(115)+chr(104)])'])"
+    for code in (child, grandchild):
+        subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=60)
+    from app.core import bounded_call
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(bounded_call, "IN_CHILD", True)
+        bounded_call.call(_look_a_name_up, timeout=30, relay=False)
+    outside_world.collect()
+    assert outside_world == ["in a child process: socket: 192.0.2.1",
+                             "in a child process: git remote command: ['git', 'push']",
+                             "in a child process: name lookup: host.example"]
+    outside_world.clear()
+
+
+def _look_a_name_up():
+    import socket
+
+    socket.getaddrinfo("host.example", 443)

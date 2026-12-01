@@ -28,6 +28,7 @@ from.
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import PurePath
 from typing import Any, Iterable, Mapping
 
@@ -56,6 +57,18 @@ def not_in(paths: Iterable[PurePath], root: PurePath, mapping: Iterable[str]) ->
     ("what has not been uploaded yet?"), separator-blind."""
     known = key_set(mapping)
     return [p for p in paths if relative_key(p, root) not in known]
+
+
+def near_misses(keys: Iterable[str], mapping: Iterable[str]) -> list[str]:
+    """The keys that are not recorded, but would be if Unicode form and letter case
+    did not count. A copy made by a tool or a file system that changes either makes
+    an uploaded book look new; not_in() is exact on purpose, so this only reports."""
+    def fold(key: str) -> str:
+        return unicodedata.normalize("NFC", unicodedata.normalize("NFC", key).casefold())
+
+    known = key_set(mapping)
+    folded = {fold(k) for k in known}
+    return [k for k in map(posix_key, keys) if k not in known and fold(k) in folded]
 
 
 def put(mapping: dict, rel: str | PurePath, entry: Any) -> None:

@@ -76,6 +76,7 @@ def _kernel_locks_isolated(tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("kernel_locks")
     monkeypatch.setattr(audible_stage, "LOCK_PATH", folder / "audible_acquire.lock")
     monkeypatch.setattr(instance_lock, "PATH", folder / "pipeline_container.lock")
+    monkeypatch.setattr(instance_lock, "DOCKER_MARK", folder / "not-in-docker")
     monkeypatch.delenv("PIPELINE_CONTAINER", raising=False)
 
 
@@ -87,66 +88,49 @@ def _kernel_locks_isolated(tmp_path_factory, monkeypatch):
 # pipeline step is wrapped in `except Exception`, so the raise is swallowed, the
 # step prints one WARN and the test goes green having reached for the cloud.
 #
-# It watches the two ways out of a test process: starting a tool that talks to a
-# cloud account (several are logged in on the development machine), and opening
-# a socket to anything that is not this machine.
+# Watched, in the test process: starting a tool that talks to a cloud account
+# (several are logged in on the development machine), a connection or a name lookup
+# outside this machine, a gRPC channel to it. In every PYTHON process a test starts,
+# at any depth: the same without gRPC (tests/_tripwire/sitecustomize.py).
+#
+# NOT watched: a process that is not Python, one started with -I, -S or -E or with
+# an environment of its own, gRPC inside a child (a child has no service account to
+# use), grpc.aio, UDP without connect(), and a child still running at teardown.
 # ---------------------------------------------------------------------------
 import os  # noqa: E402
-import shlex  # noqa: E402
-import socket  # noqa: E402
-import subprocess  # noqa: E402
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
 
-CLOUD_TOOLS = frozenset({
-    "node", "npx", "npm", "tsx", "wrangler", "docker", "rclone", "audible", "gh", "schtasks",
-})
-_GIT_REMOTE_VERBS = frozenset({"push", "pull", "fetch", "clone", "ls-remote"})
-_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0", ""})
+TRIPWIRE_DIR = Path(__file__).resolve().parent / "_tripwire"
+sys.path.insert(0, str(TRIPWIRE_DIR))
+import outside_world as _outside  # noqa: E402
 
-
-def cloud_command(cmd) -> str | None:
-    """The reason `cmd` is refused, or None when it is a local-only command."""
-    if isinstance(cmd, (str, bytes, os.PathLike)):
-        text = os.fsdecode(cmd)
-        argv = [p.strip("\"'") for p in shlex.split(text, posix=False)] or [text]
-    else:
-        argv = [os.fsdecode(a) for a in cmd]
-    tool = argv[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
-    for ext in (".exe", ".cmd", ".bat", ".ps1"):
-        tool = tool.removesuffix(ext)
-    if tool in CLOUD_TOOLS or any(a == "audible_cli" for a in argv):
-        return f"cloud tool: {argv[:4]}"
-    if tool == "git" and any(a in _GIT_REMOTE_VERBS for a in argv[1:]):
-        return f"git remote command: {argv[:4]}"
-    return None
+cloud_command = _outside.cloud_command
+OutsideWorldTouched = _outside.OutsideWorldTouched
 
 
-class OutsideWorldTouched(AssertionError):
-    """A test reached for a cloud tool or a non-loopback socket."""
+class Touched(list):
+    """Everything a test tried to reach. ``collect()`` adds what its children did."""
+
+    def __init__(self, log: Path):
+        super().__init__()
+        self._log = log
+
+    def collect(self) -> None:
+        if self._log.exists():
+            self.extend(self._log.read_text(encoding="utf-8").splitlines())
+            self._log.write_text("", encoding="utf-8")
 
 
 @pytest.fixture(autouse=True)
-def outside_world(monkeypatch):
+def outside_world(monkeypatch, tmp_path_factory):
     """The list of everything this test tried to reach. Must end empty."""
-    touched: list[str] = []
-    real_popen = subprocess.Popen
-    real_connect = socket.socket.connect
-
-    class GuardedPopen(real_popen):
-        def __init__(self, args, *a, **k):
-            why = cloud_command(args)
-            if why:
-                touched.append(why)
-                raise OutsideWorldTouched(why)
-            super().__init__(args, *a, **k)
-
-    def guarded_connect(self, address):
-        host = address[0] if isinstance(address, tuple) else ""
-        if str(host) not in _LOOPBACK:
-            touched.append(f"socket: {host}")
-            raise OutsideWorldTouched(f"socket: {host}")
-        return real_connect(self, address)
-
-    monkeypatch.setattr(subprocess, "Popen", GuardedPopen)
-    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    log = tmp_path_factory.mktemp("outside") / "children.log"
+    touched = Touched(log)
+    monkeypatch.setenv("OUTSIDE_WORLD_LOG", str(log))
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(p for p in (str(TRIPWIRE_DIR), os.getenv("PYTHONPATH")) if p))
+    _outside.guard(touched.append, monkeypatch.setattr)
+    _outside.guard_grpc(touched.append, monkeypatch.setattr)
     yield touched
+    touched.collect()
     assert not touched, f"this test reached the outside world: {touched}"

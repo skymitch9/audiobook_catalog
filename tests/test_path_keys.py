@@ -199,3 +199,40 @@ def test_the_readers_outside_the_pipeline_accept_both_spellings():
 
     assert mpr.path_key("A\\B.m4b") == mpr.path_key("A/B.m4b")
     assert isinstance(mpr.manifest_path(), Path)
+
+
+# ---------------------------------------------------------------------------
+# A copy that changes Unicode form or case looks new: the read-only check
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("on_disk,listed", [
+    ("Caf" + chr(233) + ".m4b", []),
+    ("Cafe" + chr(0x301) + ".m4b", ["Author/Cafe" + chr(0x301) + ".m4b"]),
+    ("CAF" + chr(201) + ".m4b", ["Author/CAF" + chr(201) + ".m4b"]),
+    ("Something Else.m4b", []),
+])
+@pytest.mark.parametrize("key", ["Author/Caf" + chr(233) + ".m4b", "Author" + chr(92) + "Caf" + chr(233) + ".m4b"])
+def test_the_check_names_files_that_look_new_only_because_of_form_or_case(on_disk, listed, key):
+    from app.core import path_keys
+
+    assert path_keys.near_misses(["Author/" + on_disk], {key: {}}) == listed
+
+
+def test_the_check_command_reports_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    from app.tools import migrate_path_keys as mk
+
+    lib = tmp_path / "lib"
+    (lib / "Author").mkdir(parents=True)
+    (lib / "Author" / "BOOK.m4b").write_bytes(b"x")
+    manifest = tmp_path / "upload_manifest.json"
+    manifest.write_text(json.dumps({"Author/Book.m4b": {}}), encoding="utf-8")
+    before = manifest.read_bytes()
+    monkeypatch.setenv("SYNC_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(mk, "ROOT_DIR", lib)
+    assert mk.main(["--check-names"]) == 1
+    assert "Author/BOOK.m4b" in capsys.readouterr().out
+    (lib / "Author" / "BOOK.m4b").rename(lib / "Author" / "tmp.m4b")
+    (lib / "Author" / "tmp.m4b").rename(lib / "Author" / "Book.m4b")
+    assert mk.main(["--check-names"]) == 0
+    assert manifest.read_bytes() == before and sorted(p.name for p in tmp_path.iterdir()) == ["lib", "upload_manifest.json"]

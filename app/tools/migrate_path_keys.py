@@ -8,6 +8,11 @@ deliberately, with a backup, and undone.
     python -m app.tools.migrate_path_keys --commit          # convert, with a backup
     python -m app.tools.migrate_path_keys --to windows --commit
                                                             # the way back
+    python -m app.tools.migrate_path_keys --check-names     # read-only, after a copy
+
+--check-names lists library files that would look NEW only because a copy changed
+the Unicode form or the letter case of their name. Run it on the new machine before
+its first run; exit 1 when there are any.
 
 ⚠️ Run ``--to windows`` BEFORE putting code older than path_keys back on the
 Windows machine: that code only matches backslash keys and would see every
@@ -35,7 +40,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from app.config import OUTPUT_DIR, PROJECT_ROOT
+from app.config import OUTPUT_DIR, PROJECT_ROOT, ROOT_DIR
 from app.core import path_keys, pipeline_lock
 from app.core.atomic_json import write_json_atomic
 
@@ -91,6 +96,19 @@ def rebase_cache(cache: dict, old_root: str) -> tuple[dict, int]:
     return out, changed
 
 
+def check_names() -> int:
+    """Report only: which files look new because of their name's form or case."""
+    root, mpath = Path(ROOT_DIR), manifest_path()
+    if not root.is_dir() or not mpath.exists():
+        raise Refused("needs the library and the upload history, and one of them is not here")
+    keys = [path_keys.relative_key(p, root) for p in root.rglob("*") if p.is_file()]
+    found = path_keys.near_misses(keys, _load(mpath))
+    print(f"{len(keys)} files, {len(found)} that look new only because of Unicode form or letter case")
+    for key in found:
+        print(f"  {key}")
+    return 1 if found else 0
+
+
 def _write(path: Path, data: dict, indent: int) -> Path:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup = path.with_name(f"{path.name}.bak-{stamp}")
@@ -133,8 +151,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--to", choices=("posix", "windows"), default="posix")
     ap.add_argument("--commit", action="store_true", help="write (default: report only)")
     ap.add_argument("--old-root", default="", help="library folder the absolute tag-cache keys were under")
+    ap.add_argument("--check-names", action="store_true", help="report names a copy changed; writes nothing")
     args = ap.parse_args(argv)
     try:
+        if args.check_names:
+            return check_names()
         return run(args.to, args.commit, args.old_root)
     except Refused as e:
         print(f"REFUSED: {e}")
