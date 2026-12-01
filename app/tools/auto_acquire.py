@@ -37,6 +37,7 @@ import os
 import shutil
 import sys
 import time
+from pathlib import Path
 
 from app.config import SITE_DIR
 from app.core import active_writer, audible_stage, proc_tree
@@ -104,6 +105,25 @@ def wait_idle(timeout_s=900, settle_s=15):
     return False
 
 
+def staged_asins(out_dir):
+    """ASIN -> name of each FINISHED download that waits in ``out_dir`` for the next run.
+
+    The ASIN tag is the last thing the converter writes (audible_download._tag_new_file), so
+    a file that is still being converted, or whose tagging failed, is not in here and is
+    downloaded again, as always."""
+    from mutagen.mp4 import MP4
+
+    found = {}
+    for path in sorted(Path(out_dir).glob("*.m4b")):
+        try:
+            tag = (MP4(str(path)).tags or {}).get("CDEK")
+        except Exception:  # noqa: BLE001 - an unreadable file is not a finished download
+            continue
+        if tag and str(tag[0]).strip():
+            found[str(tag[0]).strip()] = path.name
+    return found
+
+
 def download_missing(missing, books=None):
     """Auto-download each missing purchase with the owning account's
     profile; converted m4bs land in runtime/openaudible/books for the
@@ -113,7 +133,7 @@ def download_missing(missing, books=None):
     customer") is recorded in app/tools/license_refused.py's store and NOT
     reported as a failure: the audit skips it from then on, so it is tried
     exactly once instead of on every tick."""
-    from app.tools.audible_download import download_and_convert, profile_for
+    from app.tools.audible_download import DEFAULT_OUT, download_and_convert, profile_for
     from app.tools.license_refused import is_license_refusal, record
     lookup = {}
     rows_by_asin = {}
@@ -133,10 +153,16 @@ def download_missing(missing, books=None):
             pass
 
     downloaded, failed, refused = [], [], []
+    # A book is missing until the run has sorted it into the library. Until then the audit,
+    # every 15 minutes, downloaded it again (seen 2026-12-01: 1 GB, twice).
+    staged = staged_asins(DEFAULT_OUT)
     for _date, title in missing:
         asin, profile, narrator = lookup.get(title, (None, None, ""))
         if not asin:
             failed.append((title, "no ASIN in library list"))
+            continue
+        if asin in staged:
+            print(f"STAGED: {title} -> {staged[asin]} (downloaded before, waiting for the run)")
             continue
         try:
             # The export row also carries genre/series/release date — the
