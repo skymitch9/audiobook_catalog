@@ -228,7 +228,8 @@ def chapters_from_llm(title: str, author: str):
         print("  [LLM] 'anthropic' package not installed (pip install anthropic) — skipping")
         return None
 
-    client = anthropic.Anthropic(api_key=CLAUDE_API_KEY)
+    # The SDK's own defaults are 10 minutes and two more tries, per book.
+    client = anthropic.Anthropic(api_key=CLAUDE_API_KEY, timeout=300, max_retries=1)
     try:
         response = client.messages.create(
             model="claude-opus-4-8",

@@ -863,7 +863,7 @@ def ai_cover_verdict(jpeg_bytes: bytes) -> bool | None:
         return None
 
     try:
-        client = anthropic.Anthropic(api_key=key)
+        client = anthropic.Anthropic(api_key=key, timeout=60, max_retries=1)
         response = client.messages.create(
             model=AI_COVER_MODEL,
             max_tokens=16,
