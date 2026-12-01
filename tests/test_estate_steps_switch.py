@@ -149,6 +149,7 @@ def test_the_runner_runs_them_without_touching_the_pipelines_status(runner, ran,
     assert runner.main() == 0
     assert ran == ["9", "10", "11 mark=False"]
     assert isinstance(sync.pstatus, sync._NoStatus)
+    assert sync.pstatus.parity == ""
 
 
 def test_the_runner_stands_aside_for_a_run_in_flight(runner, ran, monkeypatch, capsys):
@@ -156,6 +157,24 @@ def test_the_runner_stands_aside_for_a_run_in_flight(runner, ran, monkeypatch, c
     with pipeline_lock.acquire("manual"):
         assert runner.main() == 0
     assert ran == [] and "in flight" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", [None, "", "  ", "maybe", "of", "none", "nine,ten", "all", "9,12", "8"])
+@pytest.mark.parametrize("system", ["nt", "posix"])
+def test_the_runner_runs_nothing_unless_it_was_told_plainly(runner, ran, monkeypatch, capsys, value, system):
+    """Inside the pipeline an unset value means "as always". Here it must not: one typing
+    error in the launcher would run STEP 11 on a machine that was told 9 and 10."""
+    monkeypatch.setenv("DRIVE_PARITY", "home")
+    monkeypatch.setattr(sync, "_run_drive_parity", lambda *a, **k: ran.append("8"))
+    if value is None:
+        monkeypatch.delenv("ESTATE_STEPS", raising=False)
+    else:
+        monkeypatch.setenv("ESTATE_STEPS", value)
+    _on(monkeypatch, system)
+    got = runner.main()
+    monkeypatch.undo()
+    assert got == 2 and ran == []
+    assert "[REFUSED] ESTATE_STEPS" in capsys.readouterr().out
 
 
 def test_the_runner_obeys_the_switch(runner, ran, monkeypatch):

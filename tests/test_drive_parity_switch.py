@@ -56,7 +56,8 @@ def test_unset_still_runs_it(parity, monkeypatch):
 
 
 @pytest.mark.parametrize("value,expect", [
-    ("home", True), (" HOME ", True), (None, False), ("", False), ("on", False), ("1", False), ("off", False), ("homes", False),
+    ("home", True), (" HOME ", True), ('"home"', True), ("' home '", True), ("home\r", True),
+    (None, False), ("", False), ("on", False), ("1", False), ("off", False), ("homes", False), ("hom", False), ('""', False),
 ])
 def test_only_the_word_home_names_it(monkeypatch, value, expect):
     if value is None:
@@ -98,6 +99,39 @@ def test_the_daily_job_runs_step_8_only_at_home(estate, monkeypatch, parity, ste
     assert ran == expect
 
 
+def test_the_daily_job_says_when_step_8_is_not_its_business(estate, monkeypatch, capsys):
+    runner, ran = estate
+    monkeypatch.setenv("ESTATE_STEPS", "9,10")
+    monkeypatch.setenv("DRIVE_PARITY", "hom")
+    assert runner.main() == 0
+    assert "[STEP 8] not run here: DRIVE_PARITY is 'hom', not 'home'." in capsys.readouterr().out
+    assert ran == ["9-11"]
+
+
+@pytest.mark.parametrize("state,rc", [("applied", 0), ("in-sync", 0), ("failed", 1), ("skipped", 1)])
+def test_the_daily_job_fails_when_step_8_did_not_reconcile(estate, monkeypatch, capsys, state, rc):
+    runner, ran = estate
+    monkeypatch.setenv("ESTATE_STEPS", "9,10")
+    monkeypatch.setenv("DRIVE_PARITY", "home")
+    monkeypatch.setattr(sync, "_run_drive_parity", lambda *a, **k: sync.pstatus.set_summary(driveParityState=state))
+    assert runner.main() == rc
+    assert ran == ["9-11"]  # the other steps run either way
+    assert ("did not reconcile" in capsys.readouterr().out) is bool(rc)
+
+
+def test_the_daily_job_runs_no_step_8_while_a_run_holds_the_lock(estate, monkeypatch):
+    from app.core import pipeline_lock
+
+    runner, ran = estate
+    monkeypatch.setenv("ESTATE_STEPS", "9,10")
+    monkeypatch.setenv("DRIVE_PARITY", "home")
+    with pipeline_lock.acquire("manual"):
+        assert runner.main() == 0
+    assert ran == []
+
+
+# The child below is the proof of the script's gate. That the text of the call is in
+# the file (test_active_writer) would still hold if the call were behind `if False:`.
 @pytest.mark.parametrize("parity,rc", [(None, 5), ("on", 5), ("off", 5), ("home", 0)])
 def test_the_script_itself_refuses_a_commit_anywhere_but_home_or_the_writer(tmp_path, parity, rc):
     """Run for real, in a child: another machine is the writer. The main() is cut off
@@ -110,9 +144,7 @@ def test_the_script_itself_refuses_a_commit_anywhere_but_home_or_the_writer(tmp_
     record = tmp_path / "active_writer.json"
     record.write_text(json.dumps({"host": "SOMEONE-ELSE", "epoch": 1, "changed_at": "2026-12-01T00:00:00+00:00"}), encoding="utf-8")
     env = dict(os.environ, ACTIVE_WRITER_FILE=str(record), ACTIVE_WRITER_MODE="enforce")
-    env.pop("DRIVE_PARITY", None)
-    if parity:
-        env["DRIVE_PARITY"] = parity
+    env["DRIVE_PARITY"] = parity or ""  # set, so that a .env on this machine cannot supply it
     src = (sync.SCRIPTS_DIR / "drive_role_parity.py").read_text(encoding="utf-8")
     tail = src[src.index('if __name__ == "__main__":'):].replace("sys.exit(main())", "sys.exit(0)")
     code = ("import sys\nfrom app.core import active_writer, run_mode\n" + tail)
@@ -124,3 +156,23 @@ def test_the_script_itself_refuses_a_commit_anywhere_but_home_or_the_writer(tmp_
 def test_the_container_has_it_off_unless_told_otherwise():
     text = (sync.PROJECT_ROOT / "compose.homelab.yml").read_text(encoding="utf-8")
     assert "DRIVE_PARITY: ${DRIVE_PARITY:-off}" in text
+
+
+def test_the_launcher_says_both_settings_in_the_form_a_space_cannot_spoil_and_pulls_first():
+    lines = (sync.SCRIPTS_DIR / "run_estate_steps.bat").read_text(encoding="ascii").splitlines()
+    assert 'set "ESTATE_STEPS=9,10,11"' in lines and 'set "DRIVE_PARITY=home"' in lines
+    code = [ln for ln in lines if ln and not ln.startswith("rem")]
+    pull = next(i for i, ln in enumerate(code) if ln.startswith("git pull --ff-only"))
+    run = next(i for i, ln in enumerate(code) if "run_estate_steps.py" in ln)
+    assert code[pull + 1] == "if errorlevel 1 (" and "exit /b 3" in "".join(code[pull:run]) and pull < run
+    assert code[run + 1] == "exit /b %errorlevel%"
+    vbs = (sync.SCRIPTS_DIR / "run_estate_steps_hidden.vbs").read_text(encoding="ascii")
+    assert vbs.rstrip().endswith('WScript.Quit shell.Run("""" & batPath & """", 0, True)')
+
+
+def test_the_settings_are_said_nowhere_else_in_the_repository():
+    """In .env they would also open the writer gate for every hand run."""
+    example = sync.PROJECT_ROOT / ".env.example"
+    if example.exists():
+        text = example.read_text(encoding="utf-8")
+        assert "DRIVE_PARITY" not in text and "ESTATE_STEPS" not in text

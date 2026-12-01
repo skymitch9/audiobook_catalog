@@ -82,6 +82,16 @@ def estate_steps() -> frozenset[int]:
     return ESTATE_STEP_NUMBERS if os.name == "nt" else frozenset()
 
 
+def estate_steps_stated() -> bool:
+    """Was ESTATE_STEPS written so that it can be read? Unset, empty and a word that
+    is none of on, off or a list are not: the job that runs these steps on its own
+    then runs nothing, because "what has always happened" belongs to the pipeline."""
+    want = (os.getenv("ESTATE_STEPS") or "").strip().lower()
+    if want in _ON or want in ("0", "false", "no", "off"):
+        return True
+    return any(c.isdigit() for c in want) and bool(estate_steps())
+
+
 def estate_steps_enabled() -> bool:
     """Does any of STEPS 9, 10 and 11 belong to this machine?"""
     return bool(estate_steps())
@@ -98,7 +108,7 @@ def drive_parity_home() -> bool:
     """DRIVE_PARITY=home: STEP 8 lives on this machine although another one is the
     pipeline's writer. It takes away and gives Drive access, so it must run
     somewhere, on ONE machine, and only where a person said so."""
-    return (os.getenv("DRIVE_PARITY") or "").strip().lower() == "home"
+    return (os.getenv("DRIVE_PARITY") or "").strip().strip("\"'").strip().lower() == "home"
 
 
 class RunRefused(RuntimeError):
