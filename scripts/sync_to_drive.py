@@ -4224,10 +4224,15 @@ def main():
         # A refusal with its own exit code (Drive sign-in, library, writer). The
         # lock was released on the way out; no traceback, the message is the point.
         print(f"\n[REFUSED] {e}")
-        if not isinstance(e, active_writer.NotActiveWriter) and not args.dry_run:
-            # pipeline_status/current is the WRITER's card; a machine that is not
-            # the writer must not write "failed" over it.
+        # pipeline_status/current is the WRITER's card; a machine that knows it is
+        # not the writer must not write over it. When nobody is named, there is no
+        # such machine to disturb and the refusal has to be seen.
+        if args.dry_run:
+            pass
+        elif not isinstance(e, active_writer.NotActiveWriter):
             pstatus.fail_run(e)
+        elif e.kind in (active_writer.NO_RECORD, active_writer.UNREADABLE):
+            pstatus.blocked_not_writer(os.getenv("PIPELINE_TRIGGER", "manual"), str(e))
         sys.exit(e.exit_code)
     except BaseException as e:
         if not args.dry_run:

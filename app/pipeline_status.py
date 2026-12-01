@@ -534,6 +534,35 @@ def blocked_run(trigger: str, holder_desc: str) -> None:
         pass
 
 
+def blocked_not_writer(trigger: str, why: str) -> None:
+    """A run was refused because NOBODY is named as the active writer here (no
+    record, or one that cannot be read). Without this it would be quiet: exit 5 in a
+    log and the last good run still on the card. ⚠️ Never call it on a machine that
+    knows another one is the writer: the card belongs to that one."""
+    global _state
+    try:
+        now = _now()
+        _state = {
+            "runId": None,
+            "state": "blocked",
+            "trigger": trigger,
+            "startedAt": now,
+            "updatedAt": now,
+            "finishedAt": now,
+            "host": host_id(),
+            "stepIndex": -1,
+            "stepKey": None,
+            "stepLabel": None,
+            "steps": [],
+            "progress": None,
+            "error": f"Blocked: not the active writer. {why}"[:500],
+            "summary": {},
+        }
+        _push(force=True, last=True)
+    except Exception:
+        pass
+
+
 def deferring(trigger: str, holder_desc: str, deferring_since: str, attempt: int, note: str = "") -> None:
     """Heartbeat published while the SCHEDULED trigger retries against a
     held lock (app/core/pipeline_schedule.py). Overwrites

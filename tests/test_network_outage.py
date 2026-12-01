@@ -226,6 +226,65 @@ def test_a_write_nobody_waits_for_any_more_ends_by_itself(monkeypatch, tmp_path)
 
 
 # ---------------------------------------------------------------------------
+# "Nobody knows who the writer is" is visible; "it is not me" is silent
+# ---------------------------------------------------------------------------
+
+
+def _refused_run(monkeypatch, tmp_path, record, argv=(), trigger="scheduled"):
+    """sync_to_drive.py's own main() with this active-writer record; its exit code."""
+    from app.core import pipeline_lock, pipeline_schedule
+    from scripts import sync_to_drive as sync
+
+    path = tmp_path / "active_writer.json"
+    if record is not None:
+        path.write_text(record, encoding="utf-8")
+    monkeypatch.setenv("ACTIVE_WRITER_FILE", str(path))
+    monkeypatch.setenv("PIPELINE_TRIGGER", trigger)
+    monkeypatch.setattr(pipeline_lock, "LOCK_PATH", tmp_path / "pipeline.lock")
+    monkeypatch.setattr(pipeline_schedule, "DEFER_MARKER_PATH", tmp_path / "defer.json")
+    monkeypatch.setattr(sync, "_run_pipeline_body", lambda **k: pytest.fail("the run started"))
+    monkeypatch.setattr(sync, "_run_rebuild_only_body", lambda **k: pytest.fail("the run started"))
+    monkeypatch.setattr(sync, "_run_step_body", lambda *a, **k: pytest.fail("the run started"))
+    monkeypatch.setattr(sys, "argv", ["sync_to_drive.py", *argv])
+    with pytest.raises(SystemExit) as exc:
+        sync.main()
+    assert not pipeline_lock.LOCK_PATH.exists()
+    return exc.value.code
+
+
+@pytest.fixture
+def sent(monkeypatch):
+    docs: list = []
+    monkeypatch.setattr(ps, "_write_docs", lambda d: docs.extend(d) or "ok")
+    return docs
+
+
+@pytest.mark.parametrize("argv", [(), ("--upload-only",), ("--rebuild-only",), ("--step", "upload")])
+@pytest.mark.parametrize("record", [None, "{half", "[]", "{}"])
+def test_a_run_refused_because_nobody_is_named_shows_a_blocked_card(sent, monkeypatch, tmp_path, record, argv):
+    assert _refused_run(monkeypatch, tmp_path, record, argv) == run_mode.EXIT_NOT_WRITER
+    assert [(d[0], d[1], d[2]["state"]) for d in sent] == [("pipeline_status", "current", "blocked")]
+    card = sent[0][2]
+    assert card["error"].startswith("Blocked: not the active writer") and "active-writer record" in card["error"]
+    assert card["finishedAt"] and card["host"]
+
+
+@pytest.mark.parametrize("record", ['{"host": "the-server"}', '{"host": "", "released_to": "the-server"}'])
+@pytest.mark.parametrize("argv", [(), ("--rebuild-only",), ("--step", "upload")])
+def test_a_machine_that_knows_it_is_not_the_writer_leaves_the_card_alone(sent, monkeypatch, tmp_path, record, argv):
+    assert _refused_run(monkeypatch, tmp_path, record, argv) == run_mode.EXIT_NOT_WRITER
+    assert sent == []
+
+
+def test_the_blocked_card_cannot_hang_the_refusal(outage, monkeypatch, tmp_path):
+    t = time.monotonic()
+    assert _refused_run(monkeypatch, tmp_path, None) == run_mode.EXIT_NOT_WRITER
+    assert time.monotonic() - t < DEADLINE + 2 * ps.REAP_S + 2
+    if outage is not None:
+        assert outage, "it did try"
+
+
+# ---------------------------------------------------------------------------
 # Drive
 # ---------------------------------------------------------------------------
 
