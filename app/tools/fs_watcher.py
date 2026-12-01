@@ -86,7 +86,7 @@ from pathlib import Path
 from typing import Optional
 
 from app.config import EXTS, OUTPUT_DIR, PROJECT_ROOT, ROOT_DIR
-from app.core import active_writer, library_guard, pipeline_lock
+from app.core import active_writer, library_guard, log_rotate, pipeline_lock
 from app.core.library_layout import EXCLUDED_DIR_NAMES
 
 # Tunables — env-overridable so an operator can tighten/loosen without a
@@ -346,6 +346,7 @@ def _fire(state: dict, summary: str) -> None:
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PIPELINE_TRIGGER="reactive",
                SYNC_NON_INTERACTIVE="1")
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    log_rotate.rotate(LOG_PATH)
     cmd = [sys.executable, str(PROJECT_ROOT / "scripts" / "sync_to_drive.py")]
     with open(LOG_PATH, "a", encoding="utf-8", errors="replace") as log:
         log.write(f"\n================= REACTIVE RUN {datetime.now()} ({summary}) =================\n")
