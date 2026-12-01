@@ -25,7 +25,7 @@ import pytest
 
 from tests import _transcribe_fakes as fakes
 from app.core import ingest_transcripts
-from worker.transcribe import assemble, audio, check, cli, engine, errors, files, job as jobmod, libs, settings
+from worker.transcribe import assemble, audio, check, cli, engine, errors, files, job as jobmod, libs, settings, windows
 from worker.transcribe.checkpoint import COMMIT, Checkpoint, chunk_name
 from worker.transcribe.errors import JobError
 
@@ -41,33 +41,53 @@ needs_ffmpeg = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("
 # ---------------------------------------------------------------------------
 
 
-def plan_of(pcm, max_s=60, search_s=10, overlap_s=2):
-    model = fakes.FakeModel()
-    floats = pcm.astype(np.float32) / 32768.0
-    return audio.plan(len(pcm), lambda a, b: floats[a:b], model.speech, max_s, search_s, overlap_s), floats
+BATCH = 1     # of windows of 30 s of speech, so that a book of a few minutes has several chunks
 
 
-def transcript(pcm, chunks, floats):
-    results = []
-    for c in chunks:
-        segs, wall = engine.run_chunk(fakes.FakeModel(), floats[c.start:c.end], 8)
-        results.append({"segments": segs, "wall_s": 1.0})
-    return assemble.build(chunks, results, source="A/B.m4b", batch_size=8, gpu="unknown",
-                          container_s=len(pcm) / RATE, total_samples=len(pcm))
+def floats_of(pcm):
+    return pcm.astype(np.float32) / 32768.0
+
+
+def flat(segments):
+    return [engine_segment(s) for s in segments]
+
+
+def engine_segment(s):
+    return {"start": round(s.start, 3), "end": round(s.end, 3), "text": s.text,
+            "words": [{"w": w.word, "s": round(w.start, 3), "e": round(w.end, 3), "p": round(w.probability, 3)} for w in s.words],
+            "avg_logprob": round(s.avg_logprob, 4), "no_speech_prob": round(s.no_speech_prob, 4), "compression_ratio": round(s.compression_ratio, 3)}
+
+
+def one_pass(pcm, batch=BATCH):
+    """The library itself, given the whole book: what a transcript has to be."""
+    lib, _ = fakes.library()
+    segments, _ = lib.BatchedInferencePipeline(None).transcribe(floats_of(pcm), batch_size=batch, **settings.OPTIONS)
+    return assemble.build(windows.Plan([], [], 1.0), [{"segments": flat(segments), "wall_s": 1.0}], source="A/B.m4b", batch_size=batch,
+                          gpu="unknown", container_s=len(pcm) / RATE, total_samples=len(pcm))
 
 
 def words_of(doc):
     return [(w["w"], w["s"], w["e"], w["p"]) for s in doc["segments"] for w in s["words"]]
 
 
-def one_pass(pcm):
-    floats = pcm.astype(np.float32) / 32768.0
-    return transcript(pcm, [audio.Chunk(0, 0, len(pcm), 0, len(pcm))], floats)
+def in_chunks(pcm, batch, max_s):
+    floats = floats_of(pcm)
+
+    def read(a, b):
+        return floats[a:b]
+
+    model = fakes.FakeModel()
+    plan = model.plan(read, len(pcm))
+    chunks, out, carry = windows.cut(plan, batch, int(max_s * RATE)), [], 0.0
+    for chunk in chunks:
+        segments, carry, _ = engine.run_chunk(fakes.FakeModel(), plan, chunk, read, batch, carry)
+        out += segments
+    return chunks, [{"id": n, **s} for n, s in enumerate(out, 1)]
 
 
 @pytest.fixture
 def book(tmp_path, monkeypatch):
-    """A job on a 200 s "book" of raw samples: five chunks, cut in silence."""
+    """A job on a 200 s "book" of raw samples: six windows, six chunks."""
     pcm = fakes.samples(fakes.talk(200), 200)
     src = tmp_path / "in" / "book.m4b"
     src.parent.mkdir()
@@ -77,7 +97,7 @@ def book(tmp_path, monkeypatch):
     monkeypatch.setattr(engine, "gpu_name", lambda: "NVIDIA GeForce RTX 3080 (12 GB)")
     return jobmod.Job(input=src, sha256=files.sha256_file(src), stem="a_book", source="Some Author/A Book.m4b",
                       out=tmp_path / "out", ckpt=tmp_path / "ckpt", work=tmp_path / "work", model_dir=tmp_path,
-                      max_chunk_s=50, search_s=10, overlap_s=2)
+                      batch_size=BATCH, max_chunk_s=50)
 
 
 def result(job):
@@ -109,32 +129,26 @@ def test_the_options_are_exactly_the_ones_todays_worker_passes():
     assert f"MIN_SPAN_RATIO = {settings.MIN_SPAN_RATIO} " in src
 
 
-def test_one_chunk_is_byte_for_byte_what_todays_worker_writes(tmp_path, monkeypatch):
-    """Today's worker, as it is in the script, run on the same fake model."""
-    pcm = fakes.samples(fakes.talk(100), 100)
-    stub = types.ModuleType("faster_whisper")
-
-    class Pipe:
-        def __init__(self, model):
-            pass
-
-        def transcribe(self, wav, language, batch_size, word_timestamps, vad_filter):
-            return fakes.FakeModel().transcribe(pcm.astype(np.float32) / 32768.0, batch_size), types.SimpleNamespace(duration=100.0)
-
-    stub.WhisperModel, stub.BatchedInferencePipeline = (lambda *a, **k: None), Pipe
-    monkeypatch.setitem(sys.modules, "faster_whisper", stub)
-    monkeypatch.setattr(sys, "argv", ["w", "x.wav", "A/B.m4b", str(tmp_path / "t.json"), str(tmp_path / "t.txt"), "100.000", "8",
-                                      settings.MODEL, settings.COMPUTE_TYPE])
+def test_the_transcript_is_byte_for_byte_what_todays_worker_writes(tmp_path, monkeypatch, book):
+    """Today's worker, as it is in the script, run on the same fake library: in one pass."""
+    for name in ("faster_whisper", "faster_whisper.transcribe", "faster_whisper.vad", "ctranslate2"):
+        monkeypatch.setitem(sys.modules, name, None)
+    lib, _ = fakes.install()
+    monkeypatch.setattr(sys.modules["faster_whisper"], "WhisperModel", lambda *a, **k: None, raising=False)
+    monkeypatch.setattr(sys.modules["faster_whisper"], "BatchedInferencePipeline", lib.BatchedInferencePipeline, raising=False)
+    monkeypatch.setattr(sys, "argv", ["w", str(book.input), book.source, str(tmp_path / "t.json"), str(tmp_path / "t.txt"), "200.000",
+                                      str(BATCH), settings.MODEL, settings.COMPUTE_TYPE])
     with contextlib.redirect_stdout(io.StringIO()):
         exec(compile(todays_worker(), "today", "exec"), {"__name__": "today"})
     today = json.loads((tmp_path / "t.json").read_text(encoding="utf-8"))
-    mine = one_pass(pcm)
-    assert list(mine) == list(today) and list(mine["meta"]) == list(today["meta"]) == list(check.META_KEYS)
+    report = jobmod.run(book, fakes.FakeModel)
+    mine = result(book)
+    assert len(report["chunks"]) == 6 and list(today["meta"]) == list(check.META_KEYS)
     for doc in (today, mine):
         for key in ("gpu", "wall_clock_s", "realtime_factor", "run_utc"):
             doc["meta"][key] = "x"
     assert json.dumps(mine, ensure_ascii=False) == json.dumps(today, ensure_ascii=False)
-    assert check.render_txt(mine["segments"]) == (tmp_path / "t.txt").read_text(encoding="utf-8")
+    assert (book.out / "a_book.txt").read_text(encoding="utf-8") == (tmp_path / "t.txt").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("start", [0.0, 0.14, 59.9996, 3599.999, 3600.0, 35999.5, 302400.25])
@@ -153,120 +167,118 @@ def test_the_worker_folder_imports_nothing_from_the_pipeline():
 
 
 # ---------------------------------------------------------------------------
-# Cutting
+# One pass, in chunks (on the fake library; test_transcribe_library.py asks the real one)
 # ---------------------------------------------------------------------------
 
 
-def test_a_book_shorter_than_a_chunk_is_not_cut():
-    pcm = fakes.samples(fakes.talk(40), 40)
-    chunks, _ = plan_of(pcm)
-    assert [c.to_dict() for c in chunks] == [{"index": 0, "start": 0, "end": len(pcm), "own_from": 0, "own_to": len(pcm)}]
+@pytest.mark.parametrize("pause_s", [1.2, 0.6, 0.05])
+@pytest.mark.parametrize("batch, max_s", [(1, 1), (1, 80), (2, 1), (2, 150), (3, 10 ** 6)])
+def test_chunks_give_exactly_what_one_pass_gives(pause_s, batch, max_s):
+    """Talk without a pause too: nothing is cut inside speech, because nothing is cut."""
+    pcm = fakes.samples(fakes.talk(400, pause_s=pause_s), 400)
+    chunks, segments = in_chunks(pcm, batch, max_s)
+    assert segments == one_pass(pcm, batch)["segments"] and len(segments) >= 10
+    assert (len(chunks) > 3) == (max_s == 1) or max_s > 1
 
 
-def test_cuts_lie_in_silence_on_whole_hundredths_and_leave_no_hole():
+@pytest.mark.parametrize("extra", [0, 1, 448, 449, 511])
+@pytest.mark.parametrize("per_call", [7, 100, 10000])
+def test_the_speech_found_in_blocks_is_the_speech_of_the_whole_book(extra, per_call, monkeypatch):
+    lib, vad = fakes.library()
+    pcm = np.concatenate([fakes.samples(fakes.talk(64), 64)[:2000 * 512], np.full(extra, 5, np.int16)])
+    monkeypatch.setattr(windows, "ANSWERS_PER_CALL", per_call)
+    reads = []
+
+    def read(a, b):
+        reads.append((a, b))
+        return floats_of(pcm)[a:b]
+
+    options = vad.VadOptions(max_speech_duration_s=30, min_silence_duration_ms=160)
+    got = windows.find_speech(vad, options, read, len(pcm))
+    assert got == [[s["start"], s["end"]] for s in vad.get_speech_timestamps(floats_of(pcm), options)] and len(got) > 10
+    assert [a for a, _ in reads] == list(range(0, len(pcm) + (extra == 0), per_call * 512)) and reads[-1][1] == len(pcm)
+    assert max(b - a for a, b in reads) <= per_call * 512
+
+
+def test_the_windows_are_packed_by_the_library_over_the_whole_book():
+    lib, vad = fakes.library()
     pcm = fakes.samples(fakes.talk(300), 300)
-    chunks, floats = plan_of(pcm)
-    assert len(chunks) >= 5 and chunks[0].own_from == 0 and chunks[-1].own_to == len(pcm)
-    for left, right in zip(chunks, chunks[1:]):
-        assert left.end == left.own_to == right.own_from == right.start
-        assert right.start % settings.GRID == 0
-        assert not floats[right.start - 1600:right.start + 1600].any(), "a tenth of a second on both sides is silent"
-    assert all(c.end - c.start <= 60 * RATE for c in chunks)
+    plan = fakes.FakeModel().plan(lambda a, b: floats_of(pcm)[a:b], len(pcm))
+    sounds, about = vad.collect_chunks(floats_of(pcm), [{"start": a, "end": b} for a, b in plan.speech], max_duration=30)
+    assert len(plan.windows) == len(sounds) > 5
+    for w, sound, meta in zip(plan.windows, sounds, about):
+        assert np.array_equal(np.concatenate([floats_of(pcm)[a:b] for a, b in plan.speech[w.first:w.last]]), sound)
+        assert (w.offset, w.duration) == (meta["offset"], meta["duration"])
 
 
-def test_the_longest_silence_of_the_window_is_taken():
-    for words, want in (([(1, 0, 51), (2, 52.5, 54), (3, 57.0, 100)], 55.5), ([(1, 0, 51), (2, 54, 55), (3, 56.5, 100)], 52.5)):
-        chunks, _ = plan_of(fakes.samples(words, 100))
-        assert chunks[0].end == int(want * RATE)
+def test_a_library_that_packs_otherwise_is_noticed():
+    def drops_one(sound, speech, max_duration):
+        return [sound[0:5]], [{"offset": 0, "duration": 1}]
+
+    def swaps(sound, speech, max_duration):
+        return [np.concatenate([sound[5:9], sound[0:5]])], [{"offset": 0, "duration": 1}]
+
+    for collect in (drops_one, swaps):
+        with pytest.raises(ValueError, match="does not know"):
+            windows.pack(collect, [[0, 5], [5, 9]], 30)
 
 
-def test_without_a_silence_the_cut_is_fixed_and_both_sides_hear_it():
-    chunks, _ = plan_of(fakes.samples(fakes.talk(200, pause_s=0.05), 200))
-    assert len(chunks) > 3
-    for left, right in zip(chunks, chunks[1:]):
-        assert left.own_to == right.own_from == left.end - 2 * RATE == right.start + 2 * RATE
-    assert chunks[0].own_from == 0 and chunks[-1].own_to == 200 * RATE
-    assert all(c.end - c.start <= 60 * RATE for c in chunks)
+def plan_with(n, window_s=40):
+    """``n`` windows of one stretch each, every ``window_s`` seconds."""
+    return windows.Plan([[i * window_s * RATE, (i * window_s + 30) * RATE] for i in range(n)],
+                        [windows.Window(i, i + 1, i * 30.0, 30.0) for i in range(n)], 0.0)
 
 
-def test_lengths_that_do_not_fit_together_are_refused():
-    with pytest.raises(JobError) as e:
-        plan_of(fakes.samples(fakes.talk(200), 200), max_s=10, search_s=8, overlap_s=2)
-    assert e.value.exit_code == errors.EXIT_USAGE
+@pytest.mark.parametrize("n", [1, 7, 8, 9, 24, 25, 100])
+@pytest.mark.parametrize("batch", [1, 3, 8])
+@pytest.mark.parametrize("max_s", [1, 300, 700, 1800, 10 ** 6])
+def test_a_chunk_is_whole_batches_as_many_as_fit(n, batch, max_s):
+    chunks = windows.cut(plan_with(n), batch, max_s * RATE)
+    assert chunks[0].first == 0 and chunks[-1].last == n and [c.index for c in chunks] == list(range(len(chunks)))
+    for c, following in zip(chunks, chunks[1:]):
+        assert c.last == following.first and c.last % batch == 0
+        assert c.end - c.start <= max_s * RATE or c.last - c.first == batch, "longer only when one batch already is"
+        assert min(c.last + batch, n) * 40 * RATE - 10 * RATE - c.start > max_s * RATE, "and the next one did not fit"
+    assert [(c.start, c.end) for c in chunks] == [(c.first * 40 * RATE, ((c.last - 1) * 40 + 30) * RATE) for c in chunks]
 
 
-def test_the_real_lengths_fit_together_and_bound_memory():
-    assert settings.MAX_CHUNK_S <= 3600 and settings.MAX_CHUNK_S - settings.SEARCH_S > 2 * settings.OVERLAP_S
-    loads = []
-    total = 10 * 3600 * RATE
-
-    def load(a, b):
-        loads.append(b - a)
-        return np.zeros(1, dtype=np.float32)
-
-    chunks = audio.plan(total, load, lambda a, pad: [{"start": 0, "end": settings.SEARCH_S * RATE}])
-    assert max(loads) == settings.SEARCH_S * RATE and max(c.end - c.start for c in chunks) == settings.MAX_CHUNK_S * RATE
-    assert len(chunks) < 2000 / 85 * 10, "an 85 h book stays inside the queue's 2,000 checkpoint files"
+def test_a_batch_that_is_longer_than_a_chunk_may_be_is_a_chunk():
+    assert [(c.first, c.last) for c in windows.cut(plan_with(20, window_s=4000), 8, 1800 * RATE)] == [(0, 8), (8, 16), (16, 20)]
 
 
-# ---------------------------------------------------------------------------
-# Putting together
-# ---------------------------------------------------------------------------
+def test_a_chunk_of_the_longest_book_is_bounded_and_there_are_few_enough_of_them():
+    plan = plan_with(85 * 90)
+    chunks = windows.cut(plan, 8, settings.MAX_CHUNK_S * RATE)
+    assert len(chunks) < 2000 and max(c.last - c.first for c in chunks) <= 48
 
 
-@pytest.mark.parametrize("pause_s", [1.2, 0.9, 0.6])
-@pytest.mark.parametrize("lengths", [(60, 10, 2), (20, 6, 2), (33.33, 7.77, 1.11)])
-def test_chunks_put_together_equal_one_pass(pause_s, lengths):
-    pcm = fakes.samples(fakes.talk(200, pause_s=pause_s), 200)
-    chunks, floats = plan_of(pcm, *lengths)
-    assert len(chunks) > 3
-    whole, parts = one_pass(pcm), transcript(pcm, chunks, floats)
-    assert parts["segments"] == whole["segments"]
-    assert [s["id"] for s in parts["segments"]] == list(range(1, len(whole["segments"]) + 1))
-    for key in ("transcribed_span_s", "audio_duration_s", "n_segments", "n_words"):
-        assert parts["meta"][key] == whole["meta"][key]
+def test_the_books_silence_is_no_memory(monkeypatch):
+    """The library is given something as long as the book, and it must not BE the book."""
+    lib, _ = fakes.library()
+    sizes = []
+    real = lib.BatchedInferencePipeline.transcribe
+    monkeypatch.setattr(lib.BatchedInferencePipeline, "transcribe",
+                        lambda self, sound, **k: (sizes.append((sound.shape[0], sound.base.nbytes if sound.base is not None else sound.nbytes)),
+                                                  real(self, sound, **k))[1])
+    pcm = fakes.samples(fakes.talk(100), 100)
+    in_chunks(pcm, 1, 1)
+    assert max(n for n, _ in sizes) > 90 * RATE and max(size for _, size in sizes) <= 8
 
 
-def test_beside_a_fixed_cut_no_word_is_lost_and_none_is_there_twice():
-    """The segments differ there, and must: the model was stopped in mid-sentence."""
-    pcm = fakes.samples(fakes.talk(200, pause_s=0.05), 200)
-    chunks, floats = plan_of(pcm)
-    assert any(c.end != c.own_to for c in chunks)
-    whole, parts = one_pass(pcm), transcript(pcm, chunks, floats)
-    assert words_of(parts) == words_of(whole)
-    check._check_segments(parts["segments"])
-    for s in parts["segments"]:
-        assert s["text"] == "".join(w["w"] for w in s["words"]) and (s["start"], s["end"]) == (s["words"][0]["s"], s["words"][-1]["e"])
+def test_what_the_chunk_before_left_behind_reaches_the_next_one():
+    pcm = fakes.samples(fakes.talk(200), 200)
 
+    def read(a, b):
+        return floats_of(pcm)[a:b]
 
-def seg(start, end, words=(), text="x"):
-    return {"start": start, "end": end, "text": text, "words": [{"w": f" {i}", "s": a, "e": b, "p": 1.0} for i, (a, b) in enumerate(words)],
-            "avg_logprob": 0.0, "no_speech_prob": 0.0, "compression_ratio": 1.0}
-
-
-def test_a_word_timed_past_a_silent_cut_is_pulled_back_not_dropped():
-    two = [audio.Chunk(0, 0, 160000, 0, 160000), audio.Chunk(1, 160000, 320000, 160000, 320000)]
-    out = assemble.merge(two, [{"segments": [seg(9, 10.6, [(9, 9.5), (10.1, 10.6)])]}, {"segments": [seg(0.5, 1, [(0.5, 1)])]}])
-    assert [(w["s"], w["e"]) for w in out[0]["words"]] == [(9, 9.5), (10, 10)] and out[0]["end"] == 10
-    assert out[1]["start"] == 10.5
-
-
-def test_two_passes_that_place_the_seam_differently_still_give_rising_times():
-    two = [audio.Chunk(0, 0, 192000, 0, 160000), audio.Chunk(1, 128000, 320000, 160000, 320000)]
-    out = assemble.merge(two, [{"segments": [seg(9, 10.4, [(9, 9.5), (9.5, 10.4)])]}, {"segments": [seg(1.9, 3, [(1.9, 2.2), (2.2, 3)])]}])
-    assert [(s["start"], s["end"]) for s in out] == [(9, 10.4), (10.4, 11)]
-    assert [(w["s"], w["e"]) for w in out[1]["words"]] == [(10.4, 10.4), (10.4, 11)]
-
-
-def test_a_segment_without_words_belongs_to_the_side_its_middle_is_on():
-    two = [audio.Chunk(0, 0, 192000, 0, 160000), audio.Chunk(1, 128000, 320000, 160000, 320000)]
-    out = assemble.merge(two, [{"segments": [seg(8, 10), seg(10.5, 11.5)]}, {"segments": [seg(0, 2), seg(2.5, 3.5)]}])
-    assert [(s["start"], s["end"]) for s in out] == [(8, 10), (10.5, 11.5)]
-
-
-def test_the_books_own_ends_are_left_as_the_model_gave_them():
-    one = [audio.Chunk(0, 0, 160000, 0, 160000)]
-    assert assemble.merge(one, [{"segments": [seg(9, 10.4, [(9, 10.4)])]}])[0]["end"] == 10.4
+    plan = fakes.FakeModel().plan(read, len(pcm))
+    first, second = windows.cut(plan, 1, 1)[:2]
+    _, carry, _ = engine.run_chunk(fakes.FakeModel(), plan, first, read, 1, 0.0)
+    assert carry > 20
+    right, after, _ = engine.run_chunk(fakes.FakeModel(), plan, second, read, 1, carry)
+    wrong, _, _ = engine.run_chunk(fakes.FakeModel(), plan, second, read, 1, 0.0)
+    whole = [{k: v for k, v in s.items() if k != "id"} for s in one_pass(pcm)["segments"]]
+    assert right == [whole[1]] and wrong != right and after > carry
 
 
 # ---------------------------------------------------------------------------
@@ -280,10 +292,10 @@ def test_a_job_leaves_its_three_files_and_nothing_else(book):
     assert list(book.work.iterdir()) == [], "the decoded audio is gone"
     doc = result(book)
     pcm = np.frombuffer(book.input.read_bytes(), dtype=np.int16)
-    assert doc["segments"] == one_pass(pcm)["segments"] and len(report["chunks"]) == 5
+    assert doc["segments"] == one_pass(pcm)["segments"] and len(report["chunks"]) == report["windows"] == 6
     meta = doc["meta"]
     assert meta["source_m4b"] == "Some Author/A Book.m4b" and meta["gpu"] == "NVIDIA GeForce RTX 3080 (12 GB)"
-    assert meta["batch_size"] == 8 and meta["container_duration_s"] == meta["audio_duration_s"] == 200.0
+    assert meta["batch_size"] == BATCH and meta["container_duration_s"] == meta["audio_duration_s"] == 200.0
     assert (book.out / "a_book.txt").read_bytes() == ingest_transcripts.render_txt(doc["segments"]).encode("utf-8")
     assert str(book.input.parent) not in (book.out / "a_book.json").read_text(encoding="utf-8")
     check.check(doc, 200.0)
@@ -311,11 +323,11 @@ def test_audio_that_cannot_be_decoded_to_its_end_never_reaches_the_card(book, mo
 
 def test_a_bad_result_is_a_failure_and_leaves_no_result(book):
     class Half(fakes.FakeModel):
-        def transcribe(self, sound, batch_size):
-            yield from list(super().transcribe(sound, batch_size))[:2 if len(self.heard) < 5 else 1]
+        def transcribe(self, plan, chunk, read, batch_size, carry):
+            yield from () if chunk.index > 1 else super().transcribe(plan, chunk, read, batch_size, carry)
 
     class Silent(fakes.FakeModel):
-        def transcribe(self, sound, batch_size):
+        def transcribe(self, plan, chunk, read, batch_size, carry):
             return iter(())
 
     for bad in (Half, Silent):
@@ -326,11 +338,28 @@ def test_a_bad_result_is_a_failure_and_leaves_no_result(book):
         shutil.rmtree(book.ckpt)
 
 
-def test_only_one_chunk_is_in_memory_at_a_time(book, monkeypatch):
+def test_a_book_in_which_nobody_speaks_is_final_and_never_reaches_the_card(book):
+    book.input.write_bytes(bytes(RATE * 2 * 200))
+    job = jobmod.Job(**{**book.__dict__, "sha256": files.sha256_file(book.input)})
+    model = fakes.FakeModel()
+    with pytest.raises(JobError) as e:
+        jobmod.run(job, lambda d: model)
+    assert e.value.code == "no_speech" and e.value.exit_code == errors.EXIT_BAD and model.heard == []
+
+
+def test_the_book_is_read_a_stretch_at_a_time(book, monkeypatch):
     loaded, real = [], audio.read_samples
+    monkeypatch.setattr(windows, "ANSWERS_PER_CALL", 500)
     monkeypatch.setattr(audio, "read_samples", lambda pcm, a, b: (loaded.append(b - a), real(pcm, a, b))[1])
     jobmod.run(book, fakes.FakeModel)
-    assert max(loaded) <= 50 * RATE < 200 * RATE
+    assert max(loaded) == 500 * 512
+
+
+def test_the_time_the_voice_detection_took_is_part_of_the_figure(book, monkeypatch):
+    real = engine.Pipe.plan
+    monkeypatch.setattr(engine.Pipe, "plan", lambda *a: windows.Plan(*(lambda p: (p.speech, p.windows, 500.0))(real(*a))))
+    jobmod.run(book, fakes.FakeModel)
+    assert 500 <= result(book)["meta"]["wall_clock_s"] < 510
 
 
 # ---------------------------------------------------------------------------
@@ -339,25 +368,22 @@ def test_only_one_chunk_is_in_memory_at_a_time(book, monkeypatch):
 
 
 class Dies(fakes.FakeModel):
-    """Gives up in the middle of chunk ``at``."""
-    at = 2
+    """Gives up in chunk 2."""
 
-    def transcribe(self, sound, batch_size):
-        mine = len(self.heard)
-        for n, s in enumerate(super().transcribe(sound, batch_size)):
-            if mine == self.at and n == 1:
-                raise RuntimeError("CUDA failed with error out of memory")
-            yield s
+    def transcribe(self, plan, chunk, read, batch_size, carry):
+        if chunk.index == 2:
+            raise RuntimeError("CUDA failed with error out of memory")
+        yield from super().transcribe(plan, chunk, read, batch_size, carry)
 
 
 def test_a_killed_job_goes_on_at_the_chunk_it_died_in_and_ends_the_same(book):
     with pytest.raises(JobError) as e:
         jobmod.run(book, Dies)
-    assert e.value.exit_code == errors.EXIT_RETRY and "batch 8 may be too large" in str(e.value)
+    assert e.value.exit_code == errors.EXIT_RETRY and "batch 1 may be too large" in str(e.value)
     assert sorted(p.name for p in book.ckpt.iterdir()) == ["chunk-00000.json", "chunk-00001.json", "plan.json"]
     model = fakes.FakeModel()
     report = jobmod.run(book, lambda d: model)
-    assert len(model.heard) == 3 and report["chunks_reused"] == 2
+    assert model.heard == [2, 3, 4, 5] and report["chunks_reused"] == 2
     resumed = timeless(result(book))
     shutil.rmtree(book.ckpt)
     jobmod.run(book, fakes.FakeModel)
@@ -389,12 +415,12 @@ def test_a_chunk_file_that_is_damaged_missing_or_anothers_is_made_again(book, da
     damage(book.ckpt / chunk_name(0))
     model = fakes.FakeModel()
     report = jobmod.run(book, lambda d: model)
-    assert len(model.heard) == 4 and report["chunks_reused"] == 1
+    assert model.heard == [0, 2, 3, 4, 5] and report["chunks_reused"] == 1
     pcm = np.frombuffer(book.input.read_bytes(), dtype=np.int16)
     assert result(book)["segments"] == one_pass(pcm)["segments"]
 
 
-@pytest.mark.parametrize("change", [{"batch_size": 4}, {"max_chunk_s": 45}, {"overlap_s": 3}])
+@pytest.mark.parametrize("change", [{"batch_size": 2}, {"max_chunk_s": 45}])
 def test_a_checkpoint_made_with_other_settings_is_not_used(book, change):
     with pytest.raises(JobError):
         jobmod.run(book, Dies)
@@ -421,19 +447,57 @@ def test_a_checkpoint_of_another_model_version_is_not_used(book):
         jobmod.run(book, Dies)
 
     class Newer(fakes.FakeModel):
-        version = "fake 2"
+        def __init__(self, model_dir=None):
+            super().__init__(model_dir)
+            self.version = "fake 2"
 
     assert jobmod.run(book, Newer)["chunks_reused"] == 0
 
 
-def test_a_damaged_plan_starts_the_book_again(book):
+@pytest.mark.parametrize("change", [
+    lambda d: d["chunks"][1].update(end=1), lambda d: d["plan"]["speech"][3].__setitem__(1, 5), lambda d: d["plan"]["windows"][2].__setitem__(2, 1.0),
+    lambda d: d["plan"].update(seconds=9.0), lambda d: d.pop("plan"), lambda d: d["plan"].pop("windows"), lambda d: d.update(plan=None)])
+def test_a_damaged_plan_starts_the_book_again(book, change):
     with pytest.raises(JobError):
         jobmod.run(book, Dies)
     plan = book.ckpt / "plan.json"
     doc = json.loads(plan.read_text(encoding="utf-8"))
-    doc["chunks"][1]["end"] += 160
+    change(doc)
     plan.write_text(json.dumps(doc), encoding="utf-8")
     assert jobmod.run(book, fakes.FakeModel)["chunks_reused"] == 0
+
+
+def test_the_plan_is_kept_so_the_voice_is_not_looked_for_again(book, monkeypatch):
+    with pytest.raises(JobError):
+        jobmod.run(book, Dies)
+    monkeypatch.setattr(windows, "speech_probs", lambda *a: pytest.fail("looked for again"))
+    assert jobmod.run(book, fakes.FakeModel)["chunks_reused"] == 2
+
+
+def test_every_chunk_belongs_to_the_windows_it_was_made_from(book):
+    """The plan's checksum, which covers speech, windows and chunks, is in every chunk's file."""
+    jobmod.run(book, fakes.FakeModel)
+    plan = json.loads((book.ckpt / "plan.json").read_text(encoding="utf-8"))
+    assert plan["plan_id"] == files.sha256_bytes(files.canonical({k: plan[k] for k in ("fingerprint", "plan", "chunks")}))
+    assert len(plan["plan"]["windows"]) == 6 and plan["plan"]["speech"]
+    ids = {json.loads(p.read_text(encoding="utf-8"))["plan_id"] for p in book.ckpt.glob("chunk-*.json")}
+    assert ids == {plan["plan_id"]}
+
+
+def test_a_chunk_made_after_another_ending_is_made_again(book):
+    """Chunk 1 is made again and ends otherwise: what was made from its old ending goes too."""
+    jobmod.run(book, fakes.FakeModel)
+    (book.ckpt / chunk_name(1)).unlink()
+
+    class Otherwise(fakes.FakeModel):
+        def transcribe(self, plan, chunk, read, batch_size, carry):
+            yield from super().transcribe(plan, chunk, read, batch_size, carry)
+            if chunk.index == 1:
+                self._pipe.carry = 1.25
+
+    model = Otherwise()
+    jobmod.run(book, lambda d: model)
+    assert model.heard == [1, 2], "chunk 3 still begins where chunk 2 ends"
 
 
 def test_every_checkpoint_name_is_one_the_queue_accepts(book):
@@ -444,40 +508,43 @@ def test_every_checkpoint_name_is_one_the_queue_accepts(book):
         assert path.name == COMMIT or name.fullmatch(path.name)
 
 
+EMPTY = windows.Plan([], [], 0.0)
+
+
 def test_the_folder_is_left_alone_between_commit_and_its_removal(tmp_path):
     ckpt = Checkpoint(tmp_path, handshake=True)
-    chunks = [audio.Chunk(i, i, i + 1, i, i + 1) for i in range(4)]
-    ckpt.start({"a": 1}, chunks)
+    chunks = [windows.Chunk(i, i, i + 1, i, i + 1) for i in range(4)]
+    ckpt.start({"a": 1}, EMPTY, chunks)
     assert not (tmp_path / COMMIT).exists()
-    ckpt.save(chunks[0], [], 1.0)
+    ckpt.save(chunks[0], [], 1.0, 0.0, 0.0)
     assert (tmp_path / COMMIT).exists()
     before = {p.name: p.stat().st_mtime_ns for p in tmp_path.iterdir()}
-    ckpt.save(chunks[1], [], 1.0)
+    ckpt.save(chunks[1], [], 1.0, 0.0, 0.0)
     assert {p.name: p.stat().st_mtime_ns for p in tmp_path.iterdir()} == before, "the worker may be uploading it"
     (tmp_path / COMMIT).unlink()
-    ckpt.save(chunks[2], [], 1.0)
-    assert (tmp_path / COMMIT).exists() and all(ckpt.done(c) for c in chunks[:3]), "the one that waited went with it"
+    ckpt.save(chunks[2], [], 1.0, 0.0, 0.0)
+    assert (tmp_path / COMMIT).exists() and all(ckpt.done(c, 0.0) for c in chunks[:3]), "the one that waited went with it"
 
 
 def test_commit_comes_after_the_files_it_stands_for(tmp_path, monkeypatch):
     from worker.transcribe import checkpoint as cp
 
     ckpt = Checkpoint(tmp_path, handshake=True)
-    chunks = [audio.Chunk(0, 0, 1, 0, 1)]
-    ckpt.start({}, chunks)
+    chunks = [windows.Chunk(0, 0, 1, 0, 1)]
+    ckpt.start({}, EMPTY, chunks)
 
     def no_room(path, data):
         raise OSError(28, "No space left on device")
 
     monkeypatch.setattr(cp, "write_atomic", no_room)
     with pytest.raises(OSError):
-        ckpt.save(chunks[0], [], 1.0)
+        ckpt.save(chunks[0], [], 1.0, 0.0, 0.0)
     assert not (tmp_path / COMMIT).exists()
 
 
 def test_by_hand_there_is_no_commit_file_to_wait_for(book):
     jobmod.run(book, fakes.FakeModel)
-    assert not (book.ckpt / COMMIT).exists() and len(list(book.ckpt.glob("chunk-*.json"))) == 5
+    assert not (book.ckpt / COMMIT).exists() and len(list(book.ckpt.glob("chunk-*.json"))) == 6
 
 
 def test_what_a_killed_attempt_left_is_swept(tmp_path):
@@ -530,9 +597,9 @@ class Command:
 
     def start(self, *argv, **env):
         full = {**os.environ, "JOBQ_JOB": str(self.job), "JOBQ_INPUTS": str(self.inputs), "JOBQ_OUT": str(self.out),
-                "JOBQ_CKPT": str(self.ckpt), "TRANSCRIBE_WORK_DIR": str(self.dir / "work"), "FAKE_MAX_CHUNK_S": "50",
-                "FAKE_SEARCH_S": "10", "FAKE_OVERLAP_S": "2", "FAKE_MARK": str(self.dir / "mark"), "PYTHONIOENCODING": "utf-8", **env}
-        return subprocess.Popen([sys.executable, str(ROOT / "tests" / "_transcribe_fakes.py"), *argv], env=full, cwd=str(ROOT),
+                "JOBQ_CKPT": str(self.ckpt), "TRANSCRIBE_WORK_DIR": str(self.dir / "work"), "TRANSCRIBE_MAX_CHUNK_S": "50",
+                "FAKE_MARK": str(self.dir / "mark"), "PYTHONIOENCODING": "utf-8", **env}
+        return subprocess.Popen([sys.executable, str(ROOT / "tests" / "_transcribe_fakes.py"), *(argv or ("--batch-size", "1"))], env=full, cwd=str(ROOT),
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     def run(self, *argv, **env):
@@ -552,11 +619,11 @@ class Command:
 
 def test_the_command_takes_its_job_from_the_queues_environment(tmp_path):
     cmd = Command(tmp_path)
-    rc, out, err = cmd.run("--batch-size", "8")
+    rc, out, err = cmd.run()
     assert rc == 0, err
     lines = [line for line in out.splitlines() if line.startswith("JOBQ_PROGRESS ")]
     pcts = [float(line.split()[1]) for line in lines]
-    assert pcts == sorted(pcts) and pcts[0] == 0 and pcts[-1] == 100 and len(pcts) == 6
+    assert pcts == sorted(pcts) and pcts[0] == 0 and pcts[-1] == 100 and len(set(pcts)) == 7
     doc = json.loads((cmd.out / "a_book.json").read_text(encoding="utf-8"))
     assert doc["segments"] == one_pass(cmd.pcm)["segments"]
     assert not (cmd.out / cli.FAILURE_LOG).exists()
@@ -564,7 +631,7 @@ def test_the_command_takes_its_job_from_the_queues_environment(tmp_path):
 
 def test_a_kill_in_the_middle_of_a_chunk_costs_that_chunk_only(tmp_path):
     cmd = Command(tmp_path)
-    proc = cmd.start(FAKE_HANG="2,3", FAKE_SLOW="0.05")
+    proc = cmd.start(FAKE_HANG="2,0", FAKE_SLOW="0.3")
     cmd.until_marked(proc)
     proc.kill()
     proc.communicate()
@@ -572,7 +639,7 @@ def test_a_kill_in_the_middle_of_a_chunk_costs_that_chunk_only(tmp_path):
     assert list(cmd.out.iterdir()) == []
     rc, out, err = cmd.run()
     assert rc == 0, err
-    assert "DONE 5 chunks, 2 from an earlier attempt" in out
+    assert "DONE 6 chunks, 2 from an earlier attempt" in out
     doc = json.loads((cmd.out / "a_book.json").read_text(encoding="utf-8"))
     assert doc["segments"] == one_pass(cmd.pcm)["segments"]
 
@@ -580,7 +647,7 @@ def test_a_kill_in_the_middle_of_a_chunk_costs_that_chunk_only(tmp_path):
 @pytest.mark.skipif(os.name == "nt", reason="Windows has no SIGTERM to send")
 def test_sigterm_ends_it_at_once_as_try_again(tmp_path):
     cmd = Command(tmp_path)
-    proc = cmd.start(FAKE_HANG="2,3", FAKE_SLOW="0.05")
+    proc = cmd.start(FAKE_HANG="2,0", FAKE_SLOW="0.3")
     cmd.until_marked(proc)
     t = time.monotonic()
     proc.send_signal(signal.SIGTERM)
@@ -591,10 +658,10 @@ def test_sigterm_ends_it_at_once_as_try_again(tmp_path):
 
 def test_a_stop_keeps_what_is_finished(book, monkeypatch):
     class StoppedInChunk2(fakes.FakeModel):
-        def transcribe(self, sound, batch_size):
-            if len(self.heard) == 2:
+        def transcribe(self, plan, chunk, read, batch_size, carry):
+            if chunk.index == 2:
                 raise errors.Stopped("SIGTERM")
-            return super().transcribe(sound, batch_size)
+            yield from super().transcribe(plan, chunk, read, batch_size, carry)
 
     monkeypatch.setattr(cli, "make_job", lambda argv: book)
     assert cli.main([], StoppedInChunk2) == errors.EXIT_RETRY
@@ -604,11 +671,11 @@ def test_a_stop_keeps_what_is_finished(book, monkeypatch):
 
 def test_a_stop_goes_through_a_library_that_catches_everything(book, monkeypatch):
     class Swallows(fakes.FakeModel):
-        def transcribe(self, sound, batch_size):
+        def transcribe(self, plan, chunk, read, batch_size, carry):
             try:
                 raise errors.Stopped("SIGTERM")
             except Exception:
-                return super().transcribe(sound, batch_size)
+                return super().transcribe(plan, chunk, read, batch_size, carry)
 
     monkeypatch.setattr(cli, "make_job", lambda argv: book)
     assert cli.main([], Swallows) == errors.EXIT_RETRY and not book.out.exists()
@@ -652,7 +719,7 @@ def test_a_job_file_that_is_not_right_is_refused_before_the_book_is_touched(tmp_
     assert not (tmp_path / "c").exists()
 
 
-@pytest.mark.parametrize("change", [{"model": "large-v2"}, {"compute_type": "int8"}, {"language": "de"}, {"max_chunk_s": 60}])
+@pytest.mark.parametrize("change", [{"model": "large-v2"}, {"compute_type": "int8"}, {"language": "de"}])
 def test_a_job_that_wants_another_transcript_than_this_worker_makes_is_refused(tmp_path, change, monkeypatch, capsys):
     path = fakes.job_file(tmp_path, sha256="0" * 64, size=1)
     doc = json.loads(path.read_text(encoding="utf-8"))
@@ -674,6 +741,19 @@ def test_the_batch_size_is_an_argument_and_defaults_to_eight(tmp_path, monkeypat
     assert cli.make_job([]).handshake is True
 
 
+def test_the_chunk_length_can_be_set_for_a_test_and_is_half_an_hour_otherwise(tmp_path, monkeypatch):
+    monkeypatch.setenv("JOBQ_JOB", str(fakes.job_file(tmp_path, sha256="0" * 64, size=1)))
+    for name in ("JOBQ_INPUTS", "JOBQ_OUT", "JOBQ_CKPT"):
+        monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.delenv("TRANSCRIBE_MAX_CHUNK_S", raising=False)
+    assert cli.make_job([]).max_chunk_s == 1800 and cli.make_job(["--max-chunk-s", "480"]).max_chunk_s == 480
+    monkeypatch.setenv("TRANSCRIBE_MAX_CHUNK_S", "300")
+    assert cli.make_job([]).max_chunk_s == 300 and cli.make_job(["--max-chunk-s", "480"]).max_chunk_s == 480
+    for bad in ("0", "-5", "1e9", "nan"):
+        with pytest.raises(JobError):
+            cli.make_job(["--max-chunk-s", bad])
+
+
 def test_everything_that_was_said_is_kept_but_never_more_than_64_kib(capsys, tmp_path):
     cause = "the real cause, said first\n"
     e = JobError("ffmpeg", "ffmpeg ended with rc 1", detail=cause + "noise\n" * 50000 + "the symptom, said last")
@@ -687,13 +767,13 @@ def test_everything_that_was_said_is_kept_but_never_more_than_64_kib(capsys, tmp
 
 def test_an_unforeseen_error_is_tried_again_with_its_traceback(book, monkeypatch, capsys):
     class Broken(fakes.FakeModel):
-        def speech(self, *a):
+        def plan(self, *a):
             raise ZeroDivisionError("oops")
 
     monkeypatch.setattr(cli, "make_job", lambda argv: book)
     assert cli.main([], Broken) == 75
     err = capsys.readouterr().err
-    assert "in speech" in err and "TRANSCRIBE FAILED unexpected: ZeroDivisionError: oops" in err
+    assert "in plan" in err and "TRANSCRIBE FAILED unexpected: ZeroDivisionError: oops" in err
 
 
 def test_an_old_failure_log_does_not_travel_with_a_good_result(book, monkeypatch):
@@ -728,9 +808,9 @@ def test_a_real_m4b_goes_through_the_whole_job(tmp_path, monkeypatch):
     src = m4b(tmp_path, pcm)
     monkeypatch.setattr(engine, "gpu_name", lambda: "unknown")
     job = jobmod.Job(input=src, sha256=files.sha256_file(src), stem="a_book", source="A/B.m4b", out=tmp_path / "out",
-                     ckpt=tmp_path / "ckpt", work=tmp_path / "work", model_dir=tmp_path, max_chunk_s=30, search_s=8, overlap_s=2)
+                     ckpt=tmp_path / "ckpt", work=tmp_path / "work", model_dir=tmp_path, batch_size=1, max_chunk_s=30)
     report = jobmod.run(job, fakes.FakeModel)
-    assert len(report["chunks"]) >= 4 and abs(report["total_samples"] - len(pcm)) < 4096
+    assert len(report["chunks"]) >= 3 and abs(report["total_samples"] - len(pcm)) < 4096
     assert words_of(result(job)) == words_of(one_pass(pcm))
     assert result(job)["meta"]["container_duration_s"] == pytest.approx(100.0, abs=0.1)
 
@@ -824,46 +904,65 @@ def test_a_model_folder_that_would_need_the_network_is_refused(tmp_path, monkeyp
     engine.check_model(tmp_path)
 
 
-def fake_library(monkeypatch, model):
-    lib, ct, vad = types.ModuleType("faster_whisper"), types.ModuleType("ctranslate2"), types.ModuleType("faster_whisper.vad")
-    lib.__version__, ct.__version__ = "1.2.1", "4.8.1"
-    lib.WhisperModel, lib.vad = model, vad
-    lib.BatchedInferencePipeline = lambda model: types.SimpleNamespace(
-        transcribe=lambda sound, **kw: (seen.append(kw), ([], None))[1])
-    vad.VadOptions = lambda **kw: kw
-    vad.get_speech_timestamps = lambda sound, options: [options]
-    seen = []
-    monkeypatch.setitem(sys.modules, "faster_whisper", lib)
-    monkeypatch.setitem(sys.modules, "ctranslate2", ct)
-    return seen
-
-
-def test_the_model_is_loaded_offline_from_its_folder_with_todays_settings(tmp_path, monkeypatch):
+@pytest.fixture
+def model_folder(tmp_path, monkeypatch):
+    """A folder that holds a model, and the fake library in place of the real one."""
     monkeypatch.delenv("TRANSCRIBE_MODEL_SHA256", raising=False)
+    for name in engine.NEEDED:
+        (tmp_path / name).write_bytes(b"x")
+    for name in ("faster_whisper", "faster_whisper.transcribe", "faster_whisper.vad", "ctranslate2"):
+        monkeypatch.setitem(sys.modules, name, None)
+    fakes.install()
+    fakes.library()[0].LOADS.clear()
+    return tmp_path
+
+
+def test_the_model_is_loaded_offline_from_its_folder_with_todays_settings(model_folder, monkeypatch):
     monkeypatch.setenv("HF_HUB_OFFLINE", "0")
-    for name in engine.NEEDED:
-        (tmp_path / name).write_bytes(b"x")
-    loads = []
-    seen = fake_library(monkeypatch, lambda *a, **k: loads.append((a, k)))
-    model = engine.FasterWhisper(tmp_path)
-    assert loads == [((str(tmp_path),), {"device": "cuda", "compute_type": "float16", "local_files_only": True})]
+    lib, vad = fakes.library()
+    model = engine.FasterWhisper(model_folder)
+    assert lib.LOADS == [((str(model_folder),), {"device": "cuda", "compute_type": "float16", "local_files_only": True})]
     assert os.environ["HF_HUB_OFFLINE"] == "1" and model.version == "faster-whisper 1.2.1, ctranslate2 4.8.1"
-    model.transcribe("sound", 8)
-    assert seen == [{"batch_size": 8, "language": "en", "word_timestamps": True, "vad_filter": True}]
-    assert model.speech("sound", 400) == [{"max_speech_duration_s": 30, "min_silence_duration_ms": 160, "speech_pad_ms": 400}]
+    calls = []
+    real = lib.BatchedInferencePipeline.transcribe
+    monkeypatch.setattr(lib.BatchedInferencePipeline, "transcribe", lambda self, sound, **k: (calls.append(k), real(self, sound, **k))[1])
+    pcm = fakes.samples(fakes.talk(60), 60)
+    plan = model.plan(lambda a, b: floats_of(pcm)[a:b], len(pcm))
+    list(model.transcribe(plan, windows.cut(plan, 8, 10 ** 9)[0], lambda a, b: floats_of(pcm)[a:b], 8, 0.0))
+    assert [{k: v for k, v in c.items() if k != "batch_size"} for c in calls] == [settings.OPTIONS] * 2 and calls[1]["batch_size"] == 8
 
 
-def test_a_card_that_is_not_there_is_try_again(tmp_path, monkeypatch):
-    monkeypatch.delenv("TRANSCRIBE_MODEL_SHA256", raising=False)
-    for name in engine.NEEDED:
-        (tmp_path / name).write_bytes(b"x")
+@pytest.mark.parametrize("version", ["1.2.0", "1.3.0"])
+def test_another_version_of_the_library_is_refused(model_folder, version, monkeypatch):
+    """The engine reaches into it; see its header."""
+    monkeypatch.setattr(sys.modules["faster_whisper"], "__version__", version)
+    with pytest.raises(JobError) as e:
+        engine.FasterWhisper(model_folder)
+    assert version in str(e.value) and e.value.exit_code == errors.EXIT_USAGE
 
+
+def test_the_library_is_put_back_after_each_call_into_it():
+    lib, vad = fakes.library()
+    before = (lib.get_speech_timestamps, lib.collect_chunks, vad.get_vad_model)
+    pcm = fakes.samples(fakes.talk(60), 60)
+    in_chunks(pcm, 1, 1)
+    assert (lib.get_speech_timestamps, lib.collect_chunks, vad.get_vad_model) == before
+
+    def broken(a, b):
+        raise OSError("disk")
+
+    with pytest.raises(OSError):
+        fakes.FakeModel().plan(broken, len(pcm))
+    assert (lib.get_speech_timestamps, lib.collect_chunks, vad.get_vad_model) == before
+
+
+def test_a_card_that_is_not_there_is_try_again(model_folder, monkeypatch):
     def no_card(*a, **k):
         raise RuntimeError("CUDA driver version is insufficient")
 
-    fake_library(monkeypatch, no_card)
+    monkeypatch.setattr(fakes.library()[0], "WhisperModel", no_card)
     with pytest.raises(JobError) as e:
-        engine.FasterWhisper(tmp_path)
+        engine.FasterWhisper(model_folder)
     assert e.value.exit_code == errors.EXIT_RETRY
 
 
@@ -948,19 +1047,23 @@ def test_an_implausible_number_of_words(good, keep):
         check.check(good)
 
 
-def coverage(*parts, total=300):
-    return {"total_samples": total, "chunks": [{"own_from": a, "own_to": b, "segments": 1} for a, b in parts]}
+def coverage(*parts, n=300, total=300):
+    return {"total_samples": total, "windows": n, "chunks": [{"first": a, "last": b, "segments": 1} for a, b in parts]}
 
 
 def test_a_chunk_that_is_missing_is_noticed_even_in_the_middle():
-    meta = {"audio_duration_s": 300 / RATE}
+    meta = {"audio_duration_s": 300 / RATE, "n_segments": 3}
     check.check_coverage(coverage((0, 100), (100, 200), (200, 300)), meta)
     for bad in (coverage((0, 100), (200, 300)), coverage((0, 100), (100, 200)), coverage((100, 300)), coverage((0, 200), (100, 300)),
-                coverage(), {}, None, {"chunks": [1]}):
+                coverage((0, 100), (100, 100), (100, 300)), coverage(), {}, None, {"chunks": [1]}):
         with pytest.raises(check.BadTranscript):
-            check.check_coverage(bad, meta)
+            check.check_coverage(bad, {**meta, "n_segments": len((bad or {}).get("chunks", []))})
+    whole = coverage((0, 300))
+    for other in ({"audio_duration_s": 1.0, "n_segments": 1}, {**meta, "n_segments": 2}):
+        with pytest.raises(check.BadTranscript):
+            check.check_coverage(whole, other)
     with pytest.raises(check.BadTranscript):
-        check.check_coverage(coverage((0, 300)), {"audio_duration_s": 1.0})
+        check.check_coverage({**whole, "total_samples": None}, {**meta, "n_segments": 1})
 
 
 # ---------------------------------------------------------------------------

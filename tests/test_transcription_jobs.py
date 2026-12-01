@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NIGHT = datetime(2026, 12, 2, 2, 0, tzinfo=PHOENIX)
 DAY = datetime(2026, 12, 2, 13, 0, tzinfo=PHOENIX)
 SECONDS = 120
-FAKE_ENV = {"FAKE_MAX_CHUNK_S": "40", "FAKE_SEARCH_S": "10", "FAKE_OVERLAP_S": "2"}
+FAKE_ENV = {"TRANSCRIBE_MAX_CHUNK_S": "40"}
 
 
 class World:
@@ -67,12 +67,14 @@ class World:
                 (ingest_books, "upload_transcript", self._backup)):
             monkeypatch.setattr(module, name, value)
         for name in ("TRANSCRIPTION_OUTSIDE_WINDOW", "TRANSCRIPTION_MAX_OPEN", "TRANSCRIPTION_MAX_BACKLOG", "TRANSCRIPTION_SOURCE_ROOT",
-                     "TRANSCRIPTION_BATCH_SIZE", "TRANSCRIPTION_RAM_MB", "TRANSCRIPTION_VRAM_MB", "TRANSCRIPTION_CPUS"):
+                     "TRANSCRIPTION_RAM_MB", "TRANSCRIPTION_VRAM_MB", "TRANSCRIPTION_CPUS"):
             monkeypatch.delenv(name, raising=False)
         monkeypatch.setenv("TRANSCRIPTION_WORKER_COMMIT", "a" * 40)
         monkeypatch.setenv("TRANSCRIPTION_WORKER_DIGEST", "sha256:" + "b" * 64)
         monkeypatch.setenv("TRANSCRIPTION_JOBS_ENABLED", "on")
         monkeypatch.setenv("ESTATE_TRAINING_ROOT", str(self.tr))
+        # One window a batch, so that a book of two minutes is several chunks.
+        monkeypatch.setenv("TRANSCRIPTION_BATCH_SIZE", "1")
         (tmp_path / "token").write_text(fq.SUBMITTER + "\n", encoding="ascii")
         monkeypatch.setenv("TRANSCRIPTION_QUEUE_URL", self.queue.url)
         monkeypatch.setenv("TRANSCRIPTION_QUEUE_TOKEN_FILE", str(tmp_path / "token"))
@@ -147,8 +149,8 @@ def good_result(path, job):
     pcm = np.frombuffer(path.read_bytes(), dtype=np.int16)
     doc = one_pass(pcm)
     doc["meta"]["source_m4b"] = job["payload"]["source"]
-    report = {"input_sha256": job["inputs"][0]["sha256"], "total_samples": len(pcm),
-              "chunks": [{"own_from": 0, "own_to": len(pcm), "segments": len(doc["segments"])}]}
+    report = {"input_sha256": job["inputs"][0]["sha256"], "total_samples": len(pcm), "windows": 4,
+              "chunks": [{"first": 0, "last": 4, "segments": len(doc["segments"])}]}
     stem = job["payload"]["stem"]
     return {f"{stem}.json": json.dumps(doc, ensure_ascii=False).encode("utf-8"),
             f"{stem}.txt": check.render_txt(doc["segments"]).encode("utf-8"),
@@ -208,8 +210,8 @@ def test_what_the_job_says(world, monkeypatch):
                               "source": {"root": "audiobooks", "path": "An Author/A New Book.m4b"}}]
     assert job["payload"] == {"schema": 1, "book_id": "a-new-book", "title": "A New Book", "stem": "new_book",
                               "source": "An Author/A New Book.m4b", "duration_s": float(SECONDS), "model": "large-v3",
-                              "compute_type": "float16", "language": "en", "max_chunk_s": 1800}
-    assert job["args"] == ["--batch-size", "8"] and job["code"] == {"commit": "a" * 40, "image_digest": "sha256:" + "b" * 64}
+                              "compute_type": "float16", "language": "en"}
+    assert job["args"] == ["--batch-size", "1"] and job["code"] == {"commit": "a" * 40, "image_digest": "sha256:" + "b" * 64}
     assert job["resumable"] and not job["deterministic"] and job["max_attempts"] == 3 and job["resources"]["gpu"]
     assert str(world.lib) not in json.dumps(job) and "\\" not in json.dumps(job["payload"])
 
@@ -427,10 +429,10 @@ def bad_results():
         "another file": ("json", lambda b: bent(b, lambda d: d["meta"].update(source_m4b="B/C.m4b")), "another file"),
         "a machine's path": ("json", lambda b: bent(b, lambda d: d["meta"].update(source_m4b="/library/x.m4b")), "library-relative"),
         "another length": ("json", lambda b: bent(b, lambda d: d["meta"].update(container_duration_s=SECONDS + 5.0)), "long"),
-        "times that fall": ("json", lambda b: bent(b, lambda d: d["segments"][4].update(start=0.0)), "do not rise"),
+        "times that fall": ("json", lambda b: bent(b, lambda d: d["segments"][2].update(start=0.0)), "do not rise"),
         "another text": ("txt", lambda b: b + b"x", "rendering"),
         "a report of another file": ("report", lambda b: bent(b, lambda d: d.update(input_sha256="0" * 64)), "another file"),
-        "a hole": ("report", lambda b: bent(b, lambda d: d["chunks"][0].update(own_from=10)), "hole"),
+        "a hole": ("report", lambda b: bent(b, lambda d: d["chunks"][0].update(first=1)), "hole"),
         "no report": ("report", lambda b: None, "holds"),
         "no text": ("txt", lambda b: None, "holds"),
     }
@@ -642,7 +644,7 @@ def test_an_index_that_cannot_be_published_is_reported_and_costs_nothing(waiting
 
 
 def test_a_worker_that_lost_its_lease_stops_and_the_next_one_goes_on_from_the_checkpoint(waiting):
-    worker = waiting.worker(FAKE_SLOW="0.03")
+    worker = waiting.worker(FAKE_SLOW="0.3")
     worker.on_commit = lambda: waiting.queue.lose_lease(waiting.job) if waiting.job["checkpoint"]["no"] == 2 else None
     assert worker.one_job() == "stale_lease"
     assert waiting.job["state"] == "queued" and waiting.job["lost"] == 1 and waiting.job["result"] is None
@@ -666,7 +668,7 @@ def test_a_failing_card_is_tried_three_times_and_then_reported(waiting):
         assert waiting.worker(FAKE_RAISE="CUDA failed with error out of memory").one_job() == "failed 75"
     assert waiting.job["state"] == "failed" and waiting.worker().one_job() is None
     report = waiting.tick()
-    assert "TRANSCRIBE FAILED inference: " in report.failed[0]["error"] and "batch 8 may be too large" in report.failed[0]["error"]
+    assert "TRANSCRIBE FAILED inference: " in report.failed[0]["error"] and "batch 1 may be too large" in report.failed[0]["error"]
 
 
 def test_a_file_that_changed_since_it_was_sent_fails_and_is_not_tried_again(waiting):

@@ -26,6 +26,8 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="transcribe", description="Transcribe one audiobook (one m4b) in resumable chunks.")
     p.add_argument("--batch-size", type=int, default=S.DEFAULT_BATCH)
     p.add_argument("--model-dir", default=os.environ.get("TRANSCRIBE_MODEL_DIR") or "/models/large-v3")
+    # Changes what a kill costs, never the transcript; made small to test exactly that.
+    p.add_argument("--max-chunk-s", type=float, default=os.environ.get("TRANSCRIBE_MAX_CHUNK_S") or S.MAX_CHUNK_S)
     hand = p.add_argument_group("by hand (a job has these in its job file)")
     hand.add_argument("--input")
     hand.add_argument("--sha256")
@@ -65,11 +67,12 @@ def make_job(argv: list[str], env=os.environ) -> Job:
     for ok, why in ((isinstance(got["stem"], str) and STEM.fullmatch(got["stem"]), "the stem is not a transcript name"),
                     (isinstance(got["sha256"], str) and SHA.fullmatch(got["sha256"]), "the SHA-256 is not one"),
                     (is_relative_source(got["source"]), "the source is not a library-relative path"),
+                    (1 <= a.max_chunk_s <= 24 * 3600, "the chunk length is out of range"),
                     (1 <= a.batch_size <= S.MAX_BATCH, "the batch size is out of range")):
         if not ok:
             raise JobError("arguments", why, usage=True)
     return Job(**got, work=Path(a.work) if a.work else default_work(), model_dir=Path(a.model_dir),
-               batch_size=a.batch_size, handshake=in_queue)
+               batch_size=a.batch_size, handshake=in_queue, max_chunk_s=a.max_chunk_s)
 
 
 def _stop(signum, frame):

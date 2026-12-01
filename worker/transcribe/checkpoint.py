@@ -1,7 +1,9 @@
 """One file per finished chunk, in the folder the queue keeps between attempts.
 
-``plan.json`` is written first and says what the chunks are and what they were made from.
-A folder whose plan is not this job's, for any reason, is emptied: a transcript half made
+``plan.json`` is written first. It says what the chunks are made from, and holds the plan of
+the one pass they are pieces of (the speech, the windows, see windows.py), so that the voice
+detection is not run again. Its checksum, over all of that, is in every chunk's file. A
+folder whose plan is not this job's, for any reason, is emptied: a transcript half made
 with other settings or from another file is worse than one started again.
 
 The ready worker uploads the folder when it sees ``.commit`` and then removes that file.
@@ -14,9 +16,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .audio import Chunk
 from .errors import Stopped
 from .files import TMP, canonical, sha256_bytes, write_atomic
+from .windows import Chunk, Plan
 
 PLAN = "plan.json"
 COMMIT = ".commit"
@@ -47,28 +49,29 @@ class Checkpoint:
             tmp.unlink(missing_ok=True)
 
     # -- resume
-    def resume(self, fingerprint: dict) -> list[Chunk] | None:
-        """The chunks of an earlier attempt at exactly this job, or None."""
+    def resume(self, fingerprint: dict) -> tuple[Plan, list[Chunk]] | None:
+        """What an earlier attempt at exactly this job planned, or None."""
         doc = _load(self.folder / PLAN)
         try:
-            body = {"fingerprint": doc["fingerprint"], "chunks": doc["chunks"]}
+            body = {k: doc[k] for k in ("fingerprint", "plan", "chunks")}
             if doc["fingerprint"] != fingerprint or doc["plan_id"] != sha256_bytes(canonical(body)):
                 return None
-            chunks = [Chunk(**c) for c in doc["chunks"]]
+            got = Plan.from_dict(doc["plan"]), [Chunk(**c) for c in doc["chunks"]]
         except (TypeError, KeyError, ValueError):
             return None
         self.plan_id = doc["plan_id"]
-        return chunks
+        return got
 
-    def start(self, fingerprint: dict, chunks: list[Chunk]) -> None:
+    def start(self, fingerprint: dict, plan: Plan, chunks: list[Chunk]) -> None:
         for old in (*self.folder.glob("chunk-*.json"), self.folder / PLAN):
             old.unlink(missing_ok=True)
-        body = {"fingerprint": fingerprint, "chunks": [c.to_dict() for c in chunks]}
+        body = {"fingerprint": fingerprint, "plan": plan.to_dict(), "chunks": [c.to_dict() for c in chunks]}
         self.plan_id = sha256_bytes(canonical(body))
         write_atomic(self.folder / PLAN, canonical({**body, "plan_id": self.plan_id}))
 
-    def done(self, chunk: Chunk) -> dict | None:
-        """The finished chunk, or None when it is missing, damaged or of another plan."""
+    def done(self, chunk: Chunk, carry: float) -> dict | None:
+        """The finished chunk, or None when it is missing, damaged, of another plan, or was
+        made after a chunk that ended otherwise (``carry``) than the one before it now does."""
         doc = _load(self.folder / chunk_name(chunk.index))
         if not isinstance(doc, dict):
             return None
@@ -77,13 +80,14 @@ class Checkpoint:
             whole = doc.get("sha256") == sha256_bytes(canonical(body))
         except ValueError:
             return None
-        if not whole or doc.get("plan_id") != self.plan_id or doc.get("chunk") != chunk.to_dict():
+        if not whole or doc.get("plan_id") != self.plan_id or doc.get("chunk") != chunk.to_dict() or doc.get("carry_in") != carry:
             return None
         return body
 
     # -- writing
-    def save(self, chunk: Chunk, segments: list[dict], wall_s: float) -> dict:
-        body = {"plan_id": self.plan_id, "chunk": chunk.to_dict(), "wall_s": wall_s, "segments": segments}
+    def save(self, chunk: Chunk, segments: list[dict], wall_s: float, carry_in: float, carry: float) -> dict:
+        body = {"plan_id": self.plan_id, "chunk": chunk.to_dict(), "carry_in": carry_in, "carry": carry, "wall_s": wall_s,
+                "segments": segments}
         # Not canonical(): the fields of a segment keep their order, in here and so in the result.
         doc = {**body, "sha256": sha256_bytes(canonical(body))}
         self.pending[chunk_name(chunk.index)] = json.dumps(doc, ensure_ascii=False).encode("utf-8")

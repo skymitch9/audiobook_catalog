@@ -111,15 +111,17 @@ def check(doc, container_s: float | None = None) -> None:
 
 
 def check_coverage(report, meta: dict) -> None:
-    """Were all chunks transcribed, from the first sample to the last? A missing hour in the
+    """Were all windows transcribed, from the first to the last? A missing hour in the
     middle leaves the span and the rising times intact."""
     chunks = report.get("chunks") if isinstance(report, dict) else None
     _need(isinstance(chunks, list) and bool(chunks), "the worker report lists no chunks")
     at = 0
     for c in chunks:
-        _need(isinstance(c, dict) and all(isinstance(c.get(k), int) for k in ("own_from", "own_to", "segments")),
+        _need(isinstance(c, dict) and all(isinstance(c.get(k), int) for k in ("first", "last", "segments")),
               "the worker report has a malformed chunk")
-        _need(c["own_from"] == at and c["own_to"] >= at, f"the chunks leave a hole or overlap at sample {at}")
-        at = c["own_to"]
-    _need(at == report.get("total_samples") and abs(at / S.SAMPLE_RATE - meta["audio_duration_s"]) < 0.01,
-          "the chunks do not end where the audio ends")
+        _need(c["first"] == at and c["last"] > at, f"the chunks leave a hole or overlap at window {at}")
+        at = c["last"]
+    _need(at == report.get("windows"), "the chunks do not end where the book's windows end")
+    _need(sum(c["segments"] for c in chunks) == meta["n_segments"], "the chunks hold other segments than the transcript")
+    total = report.get("total_samples")
+    _need(_number(total) and abs(total / S.SAMPLE_RATE - meta["audio_duration_s"]) < 0.01, "the report is of other audio")

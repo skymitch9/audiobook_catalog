@@ -14,17 +14,12 @@ OPTIONS = {"language": "en", "word_timestamps": True, "vad_filter": True}
 DEFAULT_BATCH = 8           # for a 12 GB card; 16 is expected not to fit
 MAX_BATCH = 64
 
-# A chunk is at most MAX_CHUNK_S long and is cut in a silence found in its last
-# SEARCH_S seconds. No silence there: a fixed cut with OVERLAP_S on both sides of it.
+# A chunk is whole batches of windows, as many as fit into this much of the book. It decides
+# what a kill costs and how much is in memory, and nothing about the transcript.
 MAX_CHUNK_S = 30 * 60
-SEARCH_S = 5 * 60
-OVERLAP_S = 5
-# A cut lands on a whole hundredth of a second, the grid the model's own word times
-# are on, so adding a chunk's offset never produces a third decimal.
-GRID = SAMPLE_RATE // 100
 
 # What a job says it wants to be made with. A worker that would make something else says so.
-MADE_WITH = {"model": MODEL, "compute_type": COMPUTE_TYPE, "language": OPTIONS["language"], "max_chunk_s": MAX_CHUNK_S}
+MADE_WITH = {"model": MODEL, "compute_type": COMPUTE_TYPE, "language": OPTIONS["language"]}
 
 MIN_SPAN_RATIO = 0.95       # the truncation rule, as today
 INPUT_NAME = "book.m4b"
