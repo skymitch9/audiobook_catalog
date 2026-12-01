@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import html as htmlmod
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -470,5 +471,20 @@ def extract_metadata(path: Path) -> Dict[str, str]:
     }
 
 
+def _windows_order(path: Path, root: Path) -> tuple:
+    """Where rglob() on Windows would list this file. NTFS lists a folder by name without
+    regard to case (ext4 in no order at all), and rglob takes the folders as all the
+    children of one folder, then all the children of the next."""
+    parts = [part.upper() for part in path.relative_to(root).parts]
+    folder, name = parts[:-1], parts[-1]
+    return tuple(folder[:-1]), folder[-1] if folder else "", name
+
+
 def walk_library(root: Path, exts: set[str]):
-    return [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in exts]
+    """Every audio file. The ORDER is the catalogue's row order (nothing sorts the rows
+    afterwards), so a machine whose file system has no order of its own must not give
+    the published site a new one. On Windows this changes nothing."""
+    files = [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in exts]
+    if os.name != "nt":
+        files.sort(key=lambda p: _windows_order(p, root))
+    return files
