@@ -26,6 +26,11 @@ sets both for its own process, before anything that reads them is imported. It i
 the container, where both stay off so that the 8-hourly run does none of these steps.
 It ends with 1 unless its step said that it did its work, and with 2, having done
 nothing, for any other argument. There is no way to STEP 10 through it.
+
+--only 8 may be given the directory's address and key in a file (ESTATE_DIRECTORY_FILE),
+so that they are in no other process: not in the container's own environment, and not in
+that of any other job. The file says those two names once each and nothing else; a file
+that does not is refused with 2, because without them STEP 8 would look somewhere else.
 """
 
 from __future__ import annotations
@@ -45,6 +50,26 @@ for _p in (str(PROJECT_ROOT), str(PROJECT_ROOT / "scripts")):
 ONLY = {"8": ("off", "home"), "9": ("9", "off"), "11": ("11", "off")}
 
 
+DIRECTORY_FILE = "ESTATE_DIRECTORY_FILE"
+DIRECTORY_NAMES = ("ESTATE_DIRECTORY_URL", "ESTATE_DIRECTORY_KEY")
+
+
+def _read_directory_file(path: str) -> str | None:
+    """Put the two settings into this process's own environment, or say why not. Never a
+    value, not even a line of the file: a reason stands in a log."""
+    try:
+        with open(path, "rb") as fh:
+            text = fh.read(4097).decode("utf-8")
+    except (OSError, ValueError) as e:
+        return f"cannot be read ({type(e).__name__})"
+    pairs = [line.strip().partition("=") for line in text.splitlines() if line.strip()]
+    found = {name: value.strip() for name, _, value in pairs}
+    if len(text) > 4096 or len(pairs) != 2 or set(found) != set(DIRECTORY_NAMES) or not all(found.values()):
+        return f"must say {' and '.join(DIRECTORY_NAMES)} once each, and nothing else"
+    os.environ.update(found)
+    return None
+
+
 def settle(argv: list[str]) -> str | None:
     """Which step alone, having set this process's own environment for it; None for no
     argument at all, which changes nothing. Ends the process for anything else."""
@@ -54,6 +79,10 @@ def settle(argv: list[str]) -> str | None:
         print(f"[REFUSED] {' '.join(argv)!a}: no argument, or --only 8, --only 9 or --only 11. Nothing done.")
         sys.exit(2)
     os.environ["ESTATE_STEPS"], os.environ["DRIVE_PARITY"] = ONLY[argv[1]]
+    path = os.environ.get(DIRECTORY_FILE, "").strip()
+    if argv[1] == "8" and path and (why := _read_directory_file(path)):
+        print(f"[REFUSED] {DIRECTORY_FILE}: the file {why}. Nothing done.")
+        sys.exit(2)
     return argv[1]
 
 

@@ -77,6 +77,9 @@ services:
       # --- jobs with a switch of their own, each off unless it plainly says on
       JOB_TRANSCRIPTION: ${JOB_TRANSCRIPTION:-off}
       JOB_ESTATE_ACCESS: ${JOB_ESTATE_ACCESS:-off}   # STEP 8 alone, once a day
+      # The path of a file in the container with STEP 8's two directory settings, which only
+      # that step's own process reads. Never the key.
+      ESTATE_DIRECTORY_FILE: ${ESTATE_DIRECTORY_FILE:-}
       JOB_ESTATE_DOCS: ${JOB_ESTATE_DOCS:-off}       # STEP 9 alone, once a day
       JOB_ESTATE_LINKS: ${JOB_ESTATE_LINKS:-off}     # STEP 11 alone, once a day
       # --- the transcription job's own settings (app/tools/transcription_jobs.py). Empty
