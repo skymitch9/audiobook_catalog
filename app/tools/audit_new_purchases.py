@@ -29,6 +29,7 @@ import tempfile
 from pathlib import Path
 
 from app.config import SITE_DIR
+from app.core import proc_tree
 
 CATALOG_PATH = SITE_DIR / "catalog.csv"
 PROJECT_ROOT = SITE_DIR.parent
@@ -51,7 +52,7 @@ def audible_cli_books():
         try:
             with tempfile.TemporaryDirectory() as td:
                 out = Path(td) / "lib.tsv"
-                r = subprocess.run(
+                r = proc_tree.run(
                     [sys.executable, "-m", "audible_cli", "-P", prof,
                      "library", "export", "--output", str(out)],
                     capture_output=True, text=True, encoding="utf-8", timeout=600)

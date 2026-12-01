@@ -543,7 +543,7 @@ def _fake_link_run(monkeypatch, tmp_path, proc_or_exc, friend_proc_or_exc=None):
             raise outcome
         return outcome
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     return seen
 
 
@@ -872,7 +872,7 @@ def _fake_pull_run(monkeypatch, proc_or_exc):
             raise proc_or_exc
         return proc_or_exc
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     return seen
 
 

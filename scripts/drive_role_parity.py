@@ -157,6 +157,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import date, datetime
@@ -171,6 +172,10 @@ for _stream in (sys.stdout, sys.stderr):
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
+# A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
+if str(REPO_ROOT) not in sys.path:  # run as a plain script
+    sys.path.insert(0, str(REPO_ROOT))
+from app.core import proc_tree  # noqa: E402
 # Sibling repo — the estate auth Worker owns the D1 database this script reads.
 # Layout: .../vs-code-repos/bookbuddy/audiobook_catalog (REPO_ROOT) and
 #         .../vs-code-repos/catalog-platform/apps/auth-worker — two levels
@@ -494,12 +499,14 @@ def fetch_estate_directory():
         "--json",
     ]
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd,
             cwd=str(AUTH_WORKER_DIR),
             capture_output=True,
             text=True,
-            shell=True,
+            # Windows only: npx is npx.cmd there and needs the shell. On POSIX a
+            # LIST with shell=True runs bare `npx` and drops every argument.
+            shell=os.name == "nt",
             timeout=60,
         )
     except FileNotFoundError:

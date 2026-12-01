@@ -78,7 +78,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import OUTPUT_DIR, PROJECT_ROOT
-from app.core import bounded_call, pipeline_lock, pipeline_requests
+from app.core import bounded_call, pipeline_lock, pipeline_requests, proc_tree
 from app.core.drive_pull import ALL_EXTS, is_copy_name
 
 # ---------------------------------------------------------------------------
@@ -356,7 +356,7 @@ def run_drive_pull() -> tuple[int, int]:
     ]
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True,
             text=True, timeout=PULL_TIMEOUT_S,
         )

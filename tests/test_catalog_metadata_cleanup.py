@@ -286,7 +286,7 @@ def test_export_rows_carry_the_product_fields(monkeypatch, tmp_path):
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     monkeypatch.setattr(anp, "AUDIBLE_PROFILES", ("p1",))
-    monkeypatch.setattr(anp.subprocess, "run", fake_run)
+    monkeypatch.setattr("app.core.proc_tree.run", fake_run)
     [row] = anp.audible_cli_books()
     assert (row["subtitle"], row["genres"], row["series_title"], row["series_sequence"]) == (
         "S", "Romance, Contemporary", "Ser", "3")

@@ -93,6 +93,12 @@ from typing import List, Optional, Tuple
 from scripts import upload_audio_r2 as up
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
+if str(PROJECT_ROOT) not in sys.path:  # run as a plain script
+    sys.path.insert(0, str(PROJECT_ROOT))
+from app.core import proc_tree  # noqa: E402
+
 STATE_PATH = PROJECT_ROOT / "scripts" / ".audio_published.json"
 
 # ⚠️ One contract, two repos — see the module docstring. The Worker's binding is
@@ -115,7 +121,7 @@ def _wrangler_cmd() -> List[str]:
 
 
 def _run(cmd: List[str], timeout: int = 180) -> Tuple[int, str]:
-    proc = subprocess.run(
+    proc = proc_tree.run(
         cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
         cwd=str(PROJECT_ROOT), timeout=timeout,
     )

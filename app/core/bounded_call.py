@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.config import PROJECT_ROOT
+from app.core import proc_tree
 
 IN_CHILD = True
 
@@ -52,7 +53,7 @@ RESULT_MARKER = "BOUNDED_RESULT "
 
 # How long to wait for a KILLED child to be reaped before abandoning it. A
 # child stuck in kernel I/O may never be reaped; the parent must not wait on it.
-REAP_WAIT_S = 10
+REAP_WAIT_S = proc_tree.REAP_WAIT_S
 
 _CHILD_SRC = (
     "import importlib, json, sys\n"
@@ -114,18 +115,6 @@ def _module_name(fn: Callable) -> str:
     return name
 
 
-def _kill(proc: subprocess.Popen) -> None:
-    """Kill, then wait a SHORT time to reap; abandon if it will not go."""
-    try:
-        proc.kill()
-    except OSError:
-        pass
-    try:
-        proc.wait(timeout=REAP_WAIT_S)
-    except subprocess.TimeoutExpired:
-        pass
-
-
 def call(fn: Callable, *args, timeout: float, python: str | None = None,
          relay: bool = True, **kwargs) -> BoundedResult:
     """Run ``fn(*args, **kwargs)`` in a child under ``python`` (default: this
@@ -149,14 +138,15 @@ def call(fn: Callable, *args, timeout: float, python: str | None = None,
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     with open(out_path, "wb") as out, open(err_path, "wb") as err:
         try:
-            proc = subprocess.Popen(cmd, cwd=str(PROJECT_ROOT), env=env, stdin=subprocess.DEVNULL,
-                                    stdout=out, stderr=err)
+            proc = proc_tree.popen(cmd, cwd=str(PROJECT_ROOT), env=env, stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=err)
         except OSError as e:
             return BoundedResult(False, error=f"could not start the child: {e}")
         try:
             rc = proc.wait(timeout=timeout)
+            proc_tree.forget(proc)
         except subprocess.TimeoutExpired:
-            _kill(proc)
+            proc_tree.kill_tree(proc)  # the child AND anything it started
             rc = None
 
     stdout, stderr = _read(out_path), _read(err_path)

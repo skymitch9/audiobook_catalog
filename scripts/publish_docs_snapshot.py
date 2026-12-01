@@ -167,6 +167,12 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent          # audiobook_catalog
+
+# A timeout must end the whole npx -> cmd -> node tree (app/core/proc_tree.py).
+if str(PROJECT_ROOT) not in sys.path:  # run as a plain script
+    sys.path.insert(0, str(PROJECT_ROOT))
+from app.core import proc_tree  # noqa: E402
+
 _BOOKBUDDY = PROJECT_ROOT.parent                                # .../bookbuddy
 _REPOS_ROOT = _BOOKBUDDY.parent                                 # .../vs-code-repos
 
@@ -576,7 +582,7 @@ def repo_head(docs_dir: Path) -> str:
     audiobook_catalog that is the repo's HEAD, NOT the docs' state, because
     that tree is gitignored; the receipt's own note says so."""
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             ["git", "-C", str(docs_dir.parent), "rev-parse", "--short", "HEAD"],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
         )
@@ -602,7 +608,7 @@ def _wrangler_cmd() -> List[str]:
 
 
 def _run(cmd: List[str], timeout: int = 300) -> Tuple[int, str]:
-    proc = subprocess.run(
+    proc = proc_tree.run(
         cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
         cwd=str(PROJECT_ROOT), timeout=timeout,
     )

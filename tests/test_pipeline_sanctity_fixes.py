@@ -71,24 +71,24 @@ def _git_fake(*, status_out=" M site/catalog.csv\n", commit_rc=0, push_rc=0,
 def test_push_failure_returns_false(monkeypatch):
     """OLD: a failed push printed a WARN and returned None → the caller could
     not tell, and finish_run stayed 'success'. NEW: returns False."""
-    monkeypatch.setattr(subprocess, "run", _git_fake(push_rc=1))
+    monkeypatch.setattr("app.core.proc_tree.run", _git_fake(push_rc=1))
     assert sync._auto_commit_and_push() is False
 
 
 def test_push_success_returns_true(monkeypatch):
-    monkeypatch.setattr(subprocess, "run", _git_fake(push_rc=0))
+    monkeypatch.setattr("app.core.proc_tree.run", _git_fake(push_rc=0))
     assert sync._auto_commit_and_push() is True
 
 
 def test_commit_failure_returns_false(monkeypatch):
     """A commit that fails after there WERE changes never published them."""
-    monkeypatch.setattr(subprocess, "run", _git_fake(commit_rc=1))
+    monkeypatch.setattr("app.core.proc_tree.run", _git_fake(commit_rc=1))
     assert sync._auto_commit_and_push() is False
 
 
 def test_no_changes_and_nothing_stranded_returns_true(monkeypatch):
     monkeypatch.setattr(
-        subprocess, "run",
+        "app.core.proc_tree.run",
         _git_fake(status_out="", unpushed_seq=("0",)),
     )
     assert sync._auto_commit_and_push() is True
@@ -105,7 +105,7 @@ def test_no_changes_but_stranded_commit_is_retried(monkeypatch):
         calls.append(cmd[:2])
         return orig(cmd, **kwargs)
 
-    monkeypatch.setattr(subprocess, "run", spy)
+    monkeypatch.setattr("app.core.proc_tree.run", spy)
     assert sync._auto_commit_and_push() is True
     assert ["git", "push"] in calls  # it actually retried the push
 
@@ -113,7 +113,7 @@ def test_no_changes_but_stranded_commit_is_retried(monkeypatch):
 def test_stranded_commit_that_will_not_push_returns_false(monkeypatch):
     """Retry attempted, but the commit is still ahead of origin afterwards."""
     monkeypatch.setattr(
-        subprocess, "run",
+        "app.core.proc_tree.run",
         _git_fake(status_out="", push_rc=1, unpushed_seq=("2", "2")),
     )
     assert sync._auto_commit_and_push() is False

@@ -81,6 +81,9 @@ from app.core import pipeline_schedule
 from app.core.atomic_json import write_json_atomic
 # The one rule for a persisted library path (written POSIX, read either way).
 from app.core import path_keys
+# Every subprocess a run starts: its timeout ends the whole tree, and it can
+# neither prompt nor hold this process on an inherited pipe.
+from app.core import proc_tree
 
 # OpenAudible export location.
 #
@@ -3145,7 +3148,7 @@ def _mirror_estate_backups(label: str = "[STEP 10] Mirroring the estate backups 
               "(catalog-platform must be checked out beside audiobook_catalog).")
     else:
         try:
-            proc = subprocess.run(
+            proc = proc_tree.run(
                 ["node", str(MIRROR_SCRIPT)],
                 cwd=str(MIRROR_SCRIPT.parent.parent),
                 capture_output=True, text=True, encoding="utf-8", errors="replace",
@@ -3192,7 +3195,7 @@ def _run_shelf_collections() -> None:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             [sys.executable, str(SHELF_COLLECTIONS_SCRIPT), "--commit", "--json-summary"],
             cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=SHELF_COLLECTIONS_TIMEOUT_S,
@@ -3226,7 +3229,7 @@ def _run_author_images() -> None:
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             [sys.executable, str(AUTHOR_IMAGES_SCRIPT), "--prune-empty", "--json-summary"],
             cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=AUTHOR_IMAGES_TIMEOUT_S,
@@ -3274,7 +3277,7 @@ def _run_drive_parity(label: str = "[STEP 8] Drive ⇄ role parity (report + aut
     ]
 
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=DRIVE_PARITY_TIMEOUT_S,
@@ -3430,7 +3433,7 @@ def _run_drive_pull(label: str = "[STEP 0b] Drive → local pull (enforcing)") -
     ]
 
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(PROJECT_ROOT), env=env, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=DRIVE_PULL_TIMEOUT_S,
@@ -3736,7 +3739,7 @@ def _link_one_instance(
     print(f"\n  -- {who}: {' '.join(cmd[len(prefix):])}")
 
     try:
-        proc = subprocess.run(
+        proc = proc_tree.run(
             cmd, cwd=str(repo), env=env, capture_output=True,
             text=True, encoding="utf-8", errors="replace",
             timeout=LINK_TIMEOUT_S,
@@ -3802,6 +3805,14 @@ def _parse_link_summary(stdout: str) -> tuple[int, str] | None:
 # ---------------------------------------------------------------------------
 
 
+# git had NO timeout before 2026-12-01: a push into a dead network held the lock
+# for as long as the socket did. Local commands get the same generous ceiling a
+# slow disk needs; killing one mid-write can leave .git/index.lock behind, so
+# this is a wedge-breaker and not a work budget.
+GIT_LOCAL_TIMEOUT_S = 600
+GIT_REMOTE_TIMEOUT_S = 900
+
+
 def _count_unpushed_commits() -> int | None:
     """How many local commits are ahead of the upstream branch, or None when
     that can't be determined (no upstream configured, detached HEAD, git
@@ -3809,10 +3820,13 @@ def _count_unpushed_commits() -> int | None:
     read failure never manufactures a false run failure (F1, 2026-08-24)."""
     import subprocess
 
-    res = subprocess.run(
-        ["git", "rev-list", "--count", "@{u}..HEAD"],
-        capture_output=True, text=True, cwd=str(PROJECT_ROOT),
-    )
+    try:
+        res = proc_tree.run(
+            ["git", "rev-list", "--count", "@{u}..HEAD"],
+            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired:
+        return None
     if res.returncode != 0:
         return None
     try:
@@ -3837,16 +3851,19 @@ def _push_pending_commits() -> bool:
     if not count:  # None (unknown) or 0 (level with upstream)
         return True
     print(f"  [WARN] {count} local commit(s) not on origin — retrying push...")
-    subprocess.run(
-        ["git", "pull", "--rebase", "--autostash"],
-        capture_output=True, text=True, cwd=str(PROJECT_ROOT),
-    )
-    push = subprocess.run(
-        ["git", "push"],
-        capture_output=True, text=True, cwd=str(PROJECT_ROOT),
-    )
-    if push.returncode != 0:
-        print(f"  [WARN] Retry push failed: {push.stderr.strip()}")
+    try:
+        proc_tree.run(
+            ["git", "pull", "--rebase", "--autostash"],
+            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+        )
+        push = proc_tree.run(
+            ["git", "push"],
+            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
+        )
+        if push.returncode != 0:
+            print(f"  [WARN] Retry push failed: {push.stderr.strip()}")
+    except subprocess.TimeoutExpired as e:
+        print(f"  [WARN] Retry push gave up after {e.timeout:g}s (network down?)")
     remaining = _count_unpushed_commits()
     return not remaining
 
@@ -3866,9 +3883,9 @@ def _auto_commit_and_push() -> bool:
 
     try:
         # Check if there are changes to commit
-        status = subprocess.run(
+        status = proc_tree.run(
             ["git", "status", "--porcelain", "site/", "author_drive_map.json"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
         )
         if not status.stdout.strip():
             print("  No catalog changes to commit.")
@@ -3926,9 +3943,9 @@ def _auto_commit_and_push() -> bool:
             "site/stats.html", "site/chapters.json", "site/content_warnings.json",
             "site/additions_log.json", "site/ebooks_status.json", "author_drive_map.json",
         ]
-        subprocess.run(
+        proc_tree.run(
             ["git", "add", *_ALLOWLIST],
-            cwd=str(PROJECT_ROOT), capture_output=True,
+            cwd=str(PROJECT_ROOT), capture_output=True, timeout=GIT_LOCAL_TIMEOUT_S,
         )
 
         # Count new books for commit message
@@ -3938,9 +3955,9 @@ def _auto_commit_and_push() -> bool:
         # Commit — scoped to the allowlist pathspec (`--`), so other writers'
         # staged files stay in the index, untouched and uncommitted.
         commit_msg = f"feat(catalog): Auto-update catalog ({num_changes} file changes)"
-        result = subprocess.run(
+        result = proc_tree.run(
             ["git", "commit", "-m", commit_msg, "--", *_ALLOWLIST],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_LOCAL_TIMEOUT_S,
         )
         if result.returncode != 0:
             print(f"  [WARN] Commit failed: {result.stderr.strip()}")
@@ -3962,18 +3979,18 @@ def _auto_commit_and_push() -> bool:
         # does not change what gets staged/committed above (still the
         # explicit allowlist a few lines up) — it only makes the pull step
         # tolerant of unrelated uncommitted files sitting in the tree.
-        pull_result = subprocess.run(
+        pull_result = proc_tree.run(
             ["git", "pull", "--rebase", "--autostash"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         if pull_result.returncode != 0:
             print(f"  [WARN] Pull --rebase --autostash failed: {pull_result.stderr.strip()}")
             print("  Attempting push anyway...")
 
         # Push
-        result = subprocess.run(
+        result = proc_tree.run(
             ["git", "push"],
-            capture_output=True, text=True, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, cwd=str(PROJECT_ROOT), timeout=GIT_REMOTE_TIMEOUT_S,
         )
         if result.returncode != 0:
             print(f"  [WARN] Push failed: {result.stderr.strip()}")

@@ -449,7 +449,7 @@ def test_run_purchase_audit_passes_the_8h_pipelines_own_flags(monkeypatch):
         seen["cmd"] = cmd
         return _Proc()
 
-    monkeypatch.setattr(pa.subprocess, "run", _run)
+    monkeypatch.setattr("app.core.proc_tree.run", _run)
     got = pa.run_purchase_audit()
     assert got.ok
     assert seen["cmd"][1:] == ["-m", "app.tools.auto_acquire", "--notify", "--stop-after"]
@@ -465,7 +465,7 @@ def test_a_subprocess_timeout_is_a_failing_tick_not_a_crash(monkeypatch):
     def _boom(cmd, **kw):
         raise pa.subprocess.TimeoutExpired(cmd="auto_acquire", timeout=1)
 
-    monkeypatch.setattr(pa.subprocess, "run", _boom)
+    monkeypatch.setattr("app.core.proc_tree.run", _boom)
     got = pa.run_purchase_audit()
     assert got.ok is False and "timed out" in got.summary
 
@@ -488,7 +488,7 @@ def test_sync_task_running_parses_schtasks_and_never_writes(monkeypatch):
         seen["cmd"] = cmd
         return _Proc()
 
-    monkeypatch.setattr(pa.subprocess, "run", _run)
+    monkeypatch.setattr("app.core.proc_tree.run", _run)
     assert pa.sync_task_running() is True
     assert seen["cmd"][1] == "/query"
     assert not any(a.lower() in ("/create", "/change", "/delete", "/run", "/end")
@@ -499,7 +499,7 @@ def test_sync_task_running_is_unknown_when_schtasks_fails(monkeypatch):
     def _boom(cmd, **kw):
         raise OSError("schtasks not found")
 
-    monkeypatch.setattr(pa.subprocess, "run", _boom)
+    monkeypatch.setattr("app.core.proc_tree.run", _boom)
     assert pa.sync_task_running() is None
 
 

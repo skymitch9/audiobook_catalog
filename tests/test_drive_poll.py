@@ -493,7 +493,7 @@ def test_run_drive_pull_reads_the_pull_json_line(monkeypatch):
         stdout = 'noise\nPULL_JSON {"enforced": true, "pulled": 3, "toPull": 3}\nmore noise\n'
         stderr = ""
 
-    monkeypatch.setattr(dp.subprocess, "run", lambda *a, **k: _Proc())
+    monkeypatch.setattr("app.core.proc_tree.run", lambda *a, **k: _Proc())
     assert dp.run_drive_pull() == (0, 3)
 
 
@@ -510,9 +510,9 @@ def test_run_drive_pull_treats_a_missing_or_bad_summary_as_zero(monkeypatch):
         stdout = "PULL_JSON {oops\n"
         stderr = ""
 
-    monkeypatch.setattr(dp.subprocess, "run", lambda *a, **k: _NoJson())
+    monkeypatch.setattr("app.core.proc_tree.run", lambda *a, **k: _NoJson())
     assert dp.run_drive_pull() == (0, 0)
-    monkeypatch.setattr(dp.subprocess, "run", lambda *a, **k: _BadJson())
+    monkeypatch.setattr("app.core.proc_tree.run", lambda *a, **k: _BadJson())
     assert dp.run_drive_pull() == (0, 0)
 
 
@@ -520,7 +520,7 @@ def test_run_drive_pull_timeout_is_a_failure_not_a_hang(monkeypatch):
     def _boom(*a, **k):
         raise dp.subprocess.TimeoutExpired(cmd="drive_pull.py", timeout=1)
 
-    monkeypatch.setattr(dp.subprocess, "run", _boom)
+    monkeypatch.setattr("app.core.proc_tree.run", _boom)
     rc, pulled = dp.run_drive_pull()
     assert rc != 0 and pulled == 0, "a timeout must hold the token, not advance it"
 

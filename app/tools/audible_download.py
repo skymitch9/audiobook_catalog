@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 from app.config import SITE_DIR
+from app.core import proc_tree
 
 PROJECT_ROOT = SITE_DIR.parent
 DEFAULT_OUT = PROJECT_ROOT / "runtime" / "openaudible" / "books"
@@ -48,7 +49,7 @@ def find_ffmpeg():
 
 
 def _run(args, timeout=7200):
-    return subprocess.run(args, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
+    return proc_tree.run(args, capture_output=True, text=True, encoding="utf-8", timeout=timeout)
 
 
 def _audible(profile, *args, timeout=7200):
