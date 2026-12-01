@@ -265,6 +265,28 @@ def check_rows(what: str, now: int, before: int, pct_env: str = "CATALOG_MAX_SHR
         )
 
 
+def max_uploads_per_run() -> int:
+    """0 = no limit. Unset: no limit on Windows (a lost manifest must degrade to
+    "re-scan", F3, 2026-08-24, and Drive de-duplicates by name), 150 elsewhere,
+    where a manifest that was never copied or converted is the likely cause."""
+    raw = (os.getenv("MAX_UPLOADS_PER_RUN") or "").strip()
+    if raw.isdigit():
+        return int(raw)
+    return 0 if os.name == "nt" else 150
+
+
+def check_uploads(planned: int) -> None:
+    """The fuse behind the path-key fix: a run that suddenly wants to upload a
+    large part of the library is far more likely to have lost its history."""
+    limit = max_uploads_per_run()
+    if limit and planned > limit:
+        raise LibraryRefused(
+            f"{planned} files look new, more than {limit} in one run: the upload history is probably missing or "
+            "from another path style. Nothing was uploaded. Check with --dry-run; if it is right, set "
+            "MAX_UPLOADS_PER_RUN for one run."
+        )
+
+
 def check_catalog(rows: int) -> None:
     """app/main.py, before it writes anything: against what is on the site now."""
     check_rows("catalogue", rows, csv_rows(CATALOG_CSV))

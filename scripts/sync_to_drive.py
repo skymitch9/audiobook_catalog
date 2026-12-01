@@ -21,6 +21,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -1092,7 +1093,8 @@ def resolve_author_to_drive_folder(
     # prompt carries only the first CLAUDE_MAX_FOLDERS_SHOWN, and a NONE only
     # speaks for the folders the model actually saw (2026-11-23 — before this
     # it got the first 50 in Drive order, which need not include the match).
-    if CLAUDE_API_KEY and not multi_hit:
+    # ⚠️ Never in a dry run: it used to send one paid API call per new author.
+    if CLAUDE_API_KEY and not multi_hit and not dry_run:
         verdict = ask_claude_for_match(author_name, [name for name, _s in all_scored])
         if verdict.kind == CLAUDE_MATCH and verdict.folder in drive_folders:
             print(f"  [CLAUDE] '{author_name}' -> '{verdict.folder}'")
@@ -1637,6 +1639,17 @@ def _upload_new_files(
 # ---------------------------------------------------------------------------
 
 
+@contextlib.contextmanager
+def _status_muted():
+    """Nothing in this block reaches pipeline_status."""
+    global pstatus
+    real, pstatus = pstatus, _NoStatus()
+    try:
+        yield
+    finally:
+        pstatus = real
+
+
 def run_pipeline(
     sort_only: bool = False,
     upload_only: bool = False,
@@ -1662,8 +1675,11 @@ def run_pipeline(
     instant the lock is held — see pipeline_lock.PipelineLockHeld below.
     """
     if dry_run:
-        _run_pipeline_body(sort_only=sort_only, upload_only=upload_only, dry_run=dry_run,
-                           trigger=trigger, resort_all=resort_all)
+        # ⚠️ "Makes no changes" was not true of the status page: a preview pushed
+        # its own state over pipeline_status/current, which belongs to real runs.
+        with _status_muted():
+            _run_pipeline_body(sort_only=sort_only, upload_only=upload_only, dry_run=dry_run,
+                               trigger=trigger, resort_all=resort_all)
         return
 
     if trigger == "scheduled":
@@ -1731,7 +1747,11 @@ def _run_pipeline_body(
     pstatus.step("audit")
     try:
         from app.tools.audit_new_purchases import run_audit
-        run_audit()
+        if dry_run:
+            # It asks Audible (and refreshes its sign-in), which a preview must not.
+            print("  Skipped (--dry-run).")
+        else:
+            run_audit()
     except Exception as e:
         print(f"  [WARN] Purchase audit failed: {e}")
 
@@ -1930,6 +1950,8 @@ def _run_pipeline_body(
     print(f"  Found {len(new_files)} new file(s) to upload.")
     pstatus.step_detail("detect", f"{len(new_files)} to upload")
     pstatus.set_summary(toUpload=len(new_files))
+    if not dry_run:  # a dry run reports the number, however large
+        library_guard.check_uploads(len(new_files))
 
     if not new_files:
         print("\n  Nothing to upload. All books are synced!")
@@ -2711,6 +2733,7 @@ def _step_upload() -> None:
     manifest = load_manifest()
     new_files = detect_new_books(manifest)
     pstatus.step_detail("upload", f"0/{len(new_files)}")
+    library_guard.check_uploads(len(new_files))
     if not new_files:
         pstatus.set_summary(idle=True, uploaded=0, toUpload=0)
         pstatus.step_detail("upload", "nothing to upload (0 new files)")
@@ -4197,13 +4220,14 @@ def main():
         # A refusal with its own exit code (Drive sign-in, library, writer). The
         # lock was released on the way out; no traceback, the message is the point.
         print(f"\n[REFUSED] {e}")
-        if not isinstance(e, active_writer.NotActiveWriter):
+        if not isinstance(e, active_writer.NotActiveWriter) and not args.dry_run:
             # pipeline_status/current is the WRITER's card; a machine that is not
             # the writer must not write "failed" over it.
             pstatus.fail_run(e)
         sys.exit(e.exit_code)
     except BaseException as e:
-        pstatus.fail_run(e)
+        if not args.dry_run:
+            pstatus.fail_run(e)
         raise
 
 
