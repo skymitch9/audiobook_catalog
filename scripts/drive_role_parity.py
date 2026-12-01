@@ -31,7 +31,9 @@ Three sources, three different trust levels:
       apps/auth-worker (needs `npx wrangler` authenticated there). DEGRADES
       GRACEFULLY: if wrangler/D1 is unreachable, the script says so and
       reports Drive + Firestore only, with estate status marked UNKNOWN
-      rather than invented.
+      rather than invented. Where ESTATE_DIRECTORY_URL and
+      ESTATE_DIRECTORY_KEY are both set, the same list is read from that
+      address instead, and any failure there degrades the same way.
   (c) audiobook site roles — Firestore site_roles/{uid}, admin|moderator
       only (the three-tier model). Read via firebase_admin + the service
       account (scripts/firebase_service_account.json or
@@ -158,10 +160,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import ssl
 import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 # Windows consoles default to a legacy codepage that mangles the em-dashes
 # used throughout this report ("—" -> "�"). Force UTF-8 stdout/stderr so the
@@ -470,8 +477,111 @@ def fetch_drive_permissions(folder_id: str):
 
 
 # ---------------------------------------------------------------------------
-# Source (b): estate directory (D1, via wrangler in the sibling repo)
+# Source (b): estate directory (D1, via wrangler in the sibling repo, or over
+# HTTPS from the auth Worker's one read-only address on a machine without a
+# wrangler login)
 # ---------------------------------------------------------------------------
+
+DIRECTORY_URL_ENV = "ESTATE_DIRECTORY_URL"
+DIRECTORY_KEY_ENV = "ESTATE_DIRECTORY_KEY"
+DIRECTORY_TIMEOUT_S = 30
+DIRECTORY_MAX_BYTES = 1024 * 1024
+DIRECTORY_STATUSES = frozenset({"approved", "pending", "revoked"})
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib follows a redirect and sends the key along with it."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _directory_opener():
+    return urllib.request.build_opener(
+        _NoRedirect, urllib.request.HTTPSHandler(context=ssl.create_default_context())
+    )
+
+
+def _directory_body(url: str, key: str):
+    """Return (bytes | None, reason | None).
+
+    ⚠️ A reason is fixed words, a status code or an exception's TYPE, never its
+    text: http.client quotes a malformed header, the key included.
+    """
+    try:
+        parts = urlsplit(url)
+        usable = parts.scheme == "https" and parts.hostname and "@" not in parts.netloc
+    except ValueError:
+        usable = False
+    if not usable:
+        return None, f"{DIRECTORY_URL_ENV} is not a plain https address"
+
+    deadline = time.monotonic() + DIRECTORY_TIMEOUT_S
+    try:
+        request = urllib.request.Request(
+            url,
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Accept": "application/json",
+                "User-Agent": "audiobook-catalog-drive-parity/1.0",
+            },
+        )
+        with _directory_opener().open(request, timeout=DIRECTORY_TIMEOUT_S) as resp:
+            if resp.status != 200:
+                return None, f"the estate directory answered HTTP {resp.status}"
+            body = b""
+            # The timeout above is per read; the deadline ends a slow drip.
+            while chunk := resp.read1(65536):
+                body += chunk
+                if len(body) > DIRECTORY_MAX_BYTES:
+                    return None, "the estate directory answered more than 1 MB"
+                if time.monotonic() > deadline:
+                    return None, f"the estate directory took longer than {DIRECTORY_TIMEOUT_S}s"
+            return body, None
+    except urllib.error.HTTPError as e:
+        e.close()
+        return None, f"the estate directory answered HTTP {e.code}"
+    except Exception as e:  # noqa: BLE001 — any failure is "unreadable", never a crash
+        cause = getattr(e, "reason", None)
+        kind = type(cause if isinstance(cause, BaseException) else e).__name__
+        return None, f"the estate directory could not be reached ({kind})"
+
+
+def _directory_rows(body: bytes):
+    """Return (dict[email -> row] | None, reason | None). All or nothing: one
+    row that is not exactly right makes the whole list unreadable."""
+    try:
+        answer = json.loads(body.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return None, "the estate directory did not answer JSON"
+    if not isinstance(answer, dict) or set(answer) != {"generated_at", "count", "users"}:
+        return None, "the estate directory's answer does not have exactly generated_at, count and users"
+    count, users = answer["count"], answer["users"]
+    if not isinstance(answer["generated_at"], str) or type(count) is not int or not isinstance(users, list):
+        return None, "the estate directory's answer has a field of the wrong type"
+    if count != len(users):
+        return None, "the estate directory's count is not the number of users it lists"
+    if not users:
+        return None, "the estate directory lists nobody, which can only be a fault"
+
+    rows = {}
+    for user in users:
+        if not isinstance(user, dict) or set(user) != {"email", "status"}:
+            return None, "the estate directory has a row without exactly email and status"
+        if not all(isinstance(v, str) for v in user.values()):
+            return None, "the estate directory has a row that is not text"
+        email, status = normalize_email(user["email"]), user["status"]
+        if not email:
+            return None, "the estate directory has a row without an address"
+        if email in rows:
+            return None, "the estate directory lists one address twice"
+        if status not in DIRECTORY_STATUSES:
+            return None, "the estate directory has a status this script does not know"
+        # The flags are report text only and are not sent; False claims nothing.
+        rows[email] = {"status": status, "is_approver": False, "is_devops": False}
+    return rows, None
+
+
 
 def fetch_estate_directory():
     """Return (dict[email -> row] | None, error_message | None).
@@ -481,6 +591,15 @@ def fetch_estate_directory():
     of raising, so the rest of the report can still run with estate status
     marked UNKNOWN rather than invented.
     """
+    url = os.getenv(DIRECTORY_URL_ENV, "").strip()
+    key = os.getenv(DIRECTORY_KEY_ENV, "").strip()
+    if url and key:
+        body, reason = _directory_body(url, key)
+        return _directory_rows(body) if reason is None else (None, reason)
+    if url or key:
+        missing = DIRECTORY_KEY_ENV if url else DIRECTORY_URL_ENV
+        return None, f"{missing} is not set, and the other half of the pair is"
+
     if not AUTH_WORKER_DIR.exists():
         return None, f"sibling repo not found at {AUTH_WORKER_DIR}"
 
