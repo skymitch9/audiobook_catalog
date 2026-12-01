@@ -92,7 +92,7 @@ def forget(proc: subprocess.Popen) -> None:
         job.close()
 
 
-def _kill_windows(proc: subprocess.Popen) -> None:
+def _kill_windows(proc: subprocess.Popen, wait_s: float) -> None:
     """Both ways, in this order.
 
     Measured 2026-12-01: the job ALONE left a grandchild running. The likely
@@ -104,7 +104,7 @@ def _kill_windows(proc: subprocess.Popen) -> None:
     try:
         subprocess.run(
             ["taskkill", "/T", "/F", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=REAP_WAIT_S,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=wait_s,
         )
     except (OSError, subprocess.SubprocessError):
         pass
@@ -113,7 +113,7 @@ def _kill_windows(proc: subprocess.Popen) -> None:
         job.terminate()
 
 
-def _kill_posix(proc: subprocess.Popen) -> None:
+def _kill_posix(proc: subprocess.Popen, _wait_s: float) -> None:
     # The child led its own session (see popen), so its pid IS the group id,
     # even when the child itself has already exited.
     try:
@@ -122,15 +122,15 @@ def _kill_posix(proc: subprocess.Popen) -> None:
         pass
 
 
-def kill_tree(proc: subprocess.Popen) -> None:
+def kill_tree(proc: subprocess.Popen, wait_s: float = REAP_WAIT_S) -> None:
     """End the child and its descendants; wait a SHORT time to reap. Never raises."""
-    (_kill_windows if os.name == "nt" else _kill_posix)(proc)
+    (_kill_windows if os.name == "nt" else _kill_posix)(proc, wait_s)
     try:
         proc.kill()
     except OSError:
         pass
     try:
-        proc.wait(timeout=REAP_WAIT_S)
+        proc.wait(timeout=wait_s)
     except subprocess.TimeoutExpired:
         pass
     forget(proc)

@@ -10,6 +10,15 @@
 #      behaves exactly as before this module existed.
 #   3. Writes are throttled (see MIN_WRITE_INTERVAL_S) because step 4 reports
 #      upload progress per chunk and Firestore bills per write.
+#   4. NEVER hold a run up (2026-12-01). One write used to take 44 s when the name
+#      did not resolve and 58 s when the server did not answer (measured), so an
+#      outage added most of an hour to a run; and a Firestore call that never
+#      returned is what wedged a watcher on 2026-10-19. So the write happens in a
+#      child (app/core/bounded_call.py, whose header says why not a thread), one at
+#      a time, not waited for: a write waits only for the one before it, at most
+#      WAIT_S. After a failure nothing is tried for BACKOFF_S. The last write of a
+#      run is waited for, at most DEADLINE_S, and is tried even then. This process
+#      never builds a Firestore client, so it has no gRPC to tear down at exit.
 #
 # Collections (lane-suffixed to match site/fb-env.js — the /dev/ Pages lane and
 # localhost read *_dev, so a dev run never overwrites the prod status card):
@@ -22,6 +31,7 @@
 
 from __future__ import annotations
 
+import atexit
 import os
 import time
 import traceback
@@ -30,6 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import PROJECT_ROOT
+from app.core import bounded_call
 from app.core.host_identity import host_id
 
 # Step 0-6 mirror scripts/sync_to_drive.py run_pipeline(). Kept here so the UI
@@ -53,7 +64,12 @@ STEPS: list[tuple[str, str]] = [
 ]
 
 DEFAULT_KEY_PATH = PROJECT_ROOT / "scripts" / "firebase_service_account.json"
-MIN_WRITE_INTERVAL_S = 3.0  # throttle upload-progress chatter
+MIN_WRITE_INTERVAL_S = 15.0  # throttle upload-progress chatter (each write is a process)
+DEADLINE_S = 10.0  # one write, from starting its process to killing it
+WAIT_S = 3.0       # the longest a write in the middle of a run waits for the one before
+REAP_S = 2.0       # ... and the longest killing one may take
+RPC_S = 8.0        # the write itself, inside the child, with no retry
+BACKOFF_S = 300.0  # after a failure
 
 _db: Any = None
 _init_tried = False
@@ -62,6 +78,8 @@ _run_started: str | None = None
 _state: dict[str, Any] = {}
 _last_write = 0.0
 _disabled_reason: str | None = None
+_pending: bounded_call.Pending | None = None  # the write in flight
+_down_until = 0.0  # monotonic; no write is started before this
 
 
 def _lane_suffix() -> str:
@@ -73,14 +91,19 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _key_path() -> Path:
+    return Path(os.getenv("FIREBASE_SERVICE_ACCOUNT") or DEFAULT_KEY_PATH)
+
+
 def _client():
-    """Lazily build the Firestore client. Returns None if unavailable."""
+    """Lazily build the Firestore client. Returns None if unavailable. ⚠️ Only in a
+    bounded child: see rule 4 above."""
     global _db, _init_tried, _disabled_reason
     if _init_tried:
         return _db
     _init_tried = True
 
-    key_path = Path(os.getenv("FIREBASE_SERVICE_ACCOUNT") or DEFAULT_KEY_PATH)
+    key_path = _key_path()
     if not key_path.exists():
         _disabled_reason = f"no service account at {key_path}"
         return None
@@ -99,19 +122,77 @@ def _client():
     return _db
 
 
-def _push(force: bool = False) -> None:
-    """Write _state to pipeline_status/current. Throttled unless force."""
-    global _last_write
+def _write_docs(docs: list) -> str:
+    """The Firestore writes themselves, [collection, document, data] each. Runs in
+    the bounded child (or, under test, in this process)."""
     db = _client()
     if db is None:
-        return
-    if not force and (time.time() - _last_write) < MIN_WRITE_INTERVAL_S:
-        return
+        return f"unavailable ({_disabled_reason})"
+    for collection, document, data in docs:
+        db.collection(collection).document(document).set(data, retry=None, timeout=RPC_S)
+    return "ok"
+
+
+def _settle(wait_s: float) -> bool:
+    """Look at the write in flight; True when there is none any more."""
+    global _pending, _down_until, _disabled_reason
+    if _pending is None:
+        return True
+    got = _pending.wait(wait_s, reap_s=REAP_S)
+    if got is None:
+        return False
+    _pending = None
+    if not got.ok or got.value != "ok":
+        _disabled_reason = got.error or str(got.value)
+        _down_until = time.monotonic() + BACKOFF_S
+        print(f"  [status] not published: {_disabled_reason[:200]} (next attempt in {BACKOFF_S / 60:g} min)", flush=True)
+    return True
+
+
+def _send(docs: list, *, last: bool = False, wait_s: float = WAIT_S) -> None:
+    """Start writing ``docs``; never raises, never takes long (rule 4). A write that
+    is not started is not lost: the next one carries the whole, newer state.
+    ``last``: nothing follows, so it is tried whatever happened and waited for."""
+    global _pending
     try:
-        db.collection(f"pipeline_status{_lane_suffix()}").document("current").set(_state)
-        _last_write = time.time()
+        if bounded_call.IN_CHILD and not _key_path().exists():
+            return
+        if not last and time.monotonic() < _down_until:
+            return
+        if not _settle(DEADLINE_S if last else wait_s):
+            return
+        if not last and time.monotonic() < _down_until:
+            return
+        _pending = bounded_call.start(_write_docs, docs, timeout=DEADLINE_S, relay=False)
+        if last or not bounded_call.IN_CHILD:
+            _settle(DEADLINE_S)
     except Exception:
         pass  # never let telemetry break a run
+
+
+@atexit.register
+def _settle_at_exit() -> None:
+    try:
+        _settle(DEADLINE_S)
+    except Exception:
+        pass
+
+
+def _current() -> list:
+    return [f"pipeline_status{_lane_suffix()}", "current", _state]
+
+
+def _history(run_id: str) -> list:
+    return [f"pipeline_runs{_lane_suffix()}", run_id, _state]
+
+
+def _push(force: bool = False, last: bool = False) -> None:
+    """Write _state to pipeline_status/current. Throttled unless force."""
+    global _last_write
+    if not force and (time.time() - _last_write) < MIN_WRITE_INTERVAL_S:
+        return
+    _last_write = time.time()
+    _send([_current()], last=last, wait_s=WAIT_S if force else 0.0)
 
 
 # --------------------------------------------------------------------------
@@ -323,14 +404,7 @@ def finish_run(state: str = "success", error: str | None = None) -> None:
                 )
             except Exception:
                 pass
-        _push(force=True)
-
-        db = _client()
-        if db is not None and _run_id:
-            try:
-                db.collection(f"pipeline_runs{_lane_suffix()}").document(_run_id).set(_state)
-            except Exception:
-                pass
+        _send([_current()] + ([_history(_run_id)] if _run_id else []), last=True)
     except Exception:
         pass
 
@@ -398,9 +472,6 @@ def force_upload_result(ok: bool, configured: bool, reachable: bool | None, mess
     silent-no-op-without-credentials contract as every other function in this
     module — a status-backend outage must never cost the underlying transfer.
     """
-    db = _client()
-    if db is None:
-        return
     try:
         state = (
             "not_configured" if not configured
@@ -415,7 +486,7 @@ def force_upload_result(ok: bool, configured: bool, reachable: bool | None, mess
             "updatedAt": _now(),
             "host": host_id(),
         }
-        db.collection(f"shelf_upload_status{_lane_suffix()}").document("current").set(doc)
+        _send([[f"shelf_upload_status{_lane_suffix()}", "current", doc]], last=True)
     except Exception:
         pass
 
@@ -458,7 +529,7 @@ def blocked_run(trigger: str, holder_desc: str) -> None:
             "error": f"Blocked: pipeline lock held by {holder_desc}. Refused to start (trigger={trigger} does not retry).",
             "summary": {},
         }
-        _push(force=True)
+        _push(force=True, last=True)
     except Exception:
         pass
 
@@ -535,20 +606,14 @@ def deferral_abandoned(trigger: str, holder_desc: str, deferring_since: str, att
             _state["durationSec"] = round((datetime.now(timezone.utc) - started).total_seconds())
         except Exception:
             pass
-        _push(force=True)
-
-        db = _client()
-        if db is not None:
-            try:
-                db.collection(f"pipeline_runs{_lane_suffix()}").document(run_id).set(_state)
-            except Exception:
-                pass
+        _send([_current(), _history(run_id)], last=True)
     except Exception:
         pass
 
 
 def status_note() -> str:
-    """One line for the console so a silent no-op is visible in the log."""
-    if _client() is not None:
+    """One line for the console so a silent no-op is visible in the log. Whether
+    Firestore answers is only known after the first write, which says so itself."""
+    if _key_path().exists():
         return f"[status] publishing to pipeline_status{_lane_suffix()}/current"
-    return f"[status] disabled ({_disabled_reason})"
+    return f"[status] disabled (no service account at {_key_path()})"

@@ -648,6 +648,7 @@ def upload_via_s3(key: str, src: Path, content_type: str) -> Tuple[bool, str]:
 
     try:
         import boto3
+        from botocore.config import Config as BotoConfig
     except ImportError:
         return False, "boto3 is not installed (`pip install boto3`)"
 
@@ -657,6 +658,7 @@ def upload_via_s3(key: str, src: Path, content_type: str) -> Tuple[bool, str]:
         aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
         aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
         region_name="auto",
+        config=BotoConfig(retries={"max_attempts": 3, "mode": "standard"}, connect_timeout=30, read_timeout=300),
     )
     try:
         client.upload_file(str(src), BUCKET, key, ExtraArgs={"ContentType": content_type})

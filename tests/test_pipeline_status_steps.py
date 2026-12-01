@@ -27,7 +27,7 @@ class _FakeDoc:
         self._store = store
         self._key = key
 
-    def set(self, payload):
+    def set(self, payload, **_call_options):
         self._store[self._key] = payload
 
 

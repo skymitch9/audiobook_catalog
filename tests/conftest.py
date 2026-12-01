@@ -26,6 +26,18 @@ def _bounded_calls_in_process(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _status_isolated(tmp_path_factory, monkeypatch):
+    """No test finds the real service account (the production checkout has one),
+    and one test's failed write must not silence the next test's."""
+    from app import pipeline_status
+
+    monkeypatch.setenv("FIREBASE_SERVICE_ACCOUNT", str(tmp_path_factory.getbasetemp() / "no-service-account.json"))
+    monkeypatch.setattr(pipeline_status, "_pending", None)
+    monkeypatch.setattr(pipeline_status, "_down_until", 0.0)
+    monkeypatch.setattr(pipeline_status, "_disabled_reason", None)
+
+
+@pytest.fixture(autouse=True)
 def _library_guard_isolated(tmp_path, monkeypatch):
     """No test may read or write the real machine's library baseline: its mark
     would refuse every three-book test library, and a test's count would become

@@ -40,7 +40,7 @@ class _FakeDoc:
     def __init__(self, store: dict, key: tuple[str, str]):
         self._store, self._key = store, key
 
-    def set(self, payload):
+    def set(self, payload, **_call_options):
         self._store[self._key] = payload
 
 

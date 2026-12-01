@@ -21,6 +21,7 @@ them from a folder of their own). Defaults are unchanged.
 
 from __future__ import annotations
 
+import functools
 import os
 import sys
 import tempfile
@@ -29,7 +30,9 @@ from pathlib import Path
 from google.auth.exceptions import GoogleAuthError, RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
+from google_auth_httplib2 import AuthorizedHttp
 from googleapiclient.discovery import build
+from googleapiclient.http import build_http
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR.parent) not in sys.path:  # run as a plain script
@@ -45,6 +48,11 @@ SCOPES = [
 
 TOKEN_PATH = Path(os.getenv("DRIVE_TOKEN_PATH") or (SCRIPTS_DIR / "token.json"))
 CREDENTIALS_PATH = Path(os.getenv("DRIVE_CREDENTIALS_PATH") or (SCRIPTS_DIR / "credentials.json"))
+
+# No Drive call may wait on a silent server longer than this per answer. Both
+# libraries have a default (120 s, 60 s); saying it here keeps it when they change.
+REFRESH_TIMEOUT_S = 30
+HTTP_TIMEOUT_S = 60
 
 _SIGN_IN = "a person must run `python scripts/drive_auth.py` at a terminal on this machine"
 
@@ -81,7 +89,7 @@ def get_credentials() -> Credentials:
         raise DriveReauthRequired(f"the Google Drive sign-in expired and cannot be refreshed - {_SIGN_IN}")
 
     try:
-        creds.refresh(Request())
+        creds.refresh(functools.partial(Request(), timeout=REFRESH_TIMEOUT_S))
     except RefreshError as e:
         if getattr(e, "retryable", False):
             raise DriveUnavailable(f"Google refused the token refresh for now ({e}) - the next run retries")
@@ -121,7 +129,9 @@ def sign_in() -> Credentials:
 
 def build_drive_service():
     """A Google Drive v3 service. Raises DriveAuthError - see get_credentials."""
-    return build("drive", "v3", credentials=get_credentials())
+    http = build_http()
+    http.timeout = HTTP_TIMEOUT_S
+    return build("drive", "v3", http=AuthorizedHttp(get_credentials(), http=http))
 
 
 def main() -> int:
