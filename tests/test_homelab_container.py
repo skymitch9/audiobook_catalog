@@ -454,7 +454,7 @@ def test_compose_safe_defaults(service):
     env = service[0]["environment"]
     assert env["PIPELINE_SCHEDULE_ENABLED"] == "${PIPELINE_SCHEDULE_ENABLED:-off}"
     assert env["ACTIVE_WRITER_MODE"] == "enforce" and env["LIBRARY_SENTINEL"] == "required"
-    assert env["ESTATE_STEPS"] == "off" and env["SYNC_NON_INTERACTIVE"] == "1"
+    assert env["ESTATE_STEPS"] == "${ESTATE_STEPS:-off}" and env["SYNC_NON_INTERACTIVE"] == "1"
     assert env["PIPELINE_HOST_ID"].startswith("${PIPELINE_HOST_ID:?") and env["TZ"].startswith("${TZ:?")
     assert env["DRIVE_PULL_ENABLED"] == "${DRIVE_PULL_ENABLED:-0}"
     assert env["ACTIVE_WRITER_FILE"].startswith("/state/") and env["SYNC_DATA_DIR"] == "/state"

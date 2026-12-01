@@ -61,6 +61,52 @@ def test_off_runs_none_and_says_so(ran, monkeypatch, capsys):
     assert "estate steps are off" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("value,expect", [
+    ("9", ["9"]), ("10", ["10"]), ("11", ["11 mark=True"]), ("9,11", ["9", "11 mark=True"]),
+    (" 11 , 9 ", ["9", "11 mark=True"]), ("9 10", ["9", "10"]), ("9,10,11", ["9", "10", "11 mark=True"]),
+    ("9,9", ["9"]),
+])
+@pytest.mark.parametrize("system", ["nt", "posix"])
+def test_a_list_runs_exactly_its_steps_in_order(ran, monkeypatch, system, value, expect):
+    monkeypatch.setenv("ESTATE_STEPS", value)
+    _on(monkeypatch, system)
+    sync._run_estate_steps()
+    monkeypatch.undo()
+    assert ran == expect
+
+
+@pytest.mark.parametrize("value", ["9,12", "9;11", "9-11", "not 10", "9,x", "110", "8", "1 0", "9,,eleven"])
+@pytest.mark.parametrize("system", ["nt", "posix"])
+def test_a_list_with_anything_unreadable_runs_nothing(monkeypatch, system, value):
+    monkeypatch.setenv("ESTATE_STEPS", value)
+    _on(monkeypatch, system)
+    got = run_mode.estate_steps()
+    monkeypatch.undo()
+    assert got == frozenset()
+
+
+def test_a_step_left_out_of_the_list_is_named_in_the_log(ran, monkeypatch, capsys):
+    monkeypatch.setenv("ESTATE_STEPS", "9,11")
+    sync._run_estate_steps()
+    out = capsys.readouterr().out
+    assert "[STEP 10] Skipped: it is off on this machine" in out
+    assert "[STEP 9] Skipped" not in out and "[STEP 11] Skipped" not in out
+
+
+@pytest.mark.parametrize("value,expect", [("9,10", []), ("11", ["11 mark=False"])])
+def test_the_single_link_step_reads_its_own_number(ran, monkeypatch, value, expect):
+    monkeypatch.setattr(sync, "pstatus", sync._NoStatus())
+    monkeypatch.setenv("ESTATE_STEPS", value)
+    sync._step_link()
+    assert ran == expect
+
+
+def test_the_runner_runs_only_its_list(runner, ran, monkeypatch):
+    monkeypatch.setenv("ESTATE_STEPS", "9,10")
+    assert runner.main() == 0
+    assert ran == ["9", "10"]
+
+
 def test_the_single_link_step_obeys_the_switch(ran, monkeypatch):
     monkeypatch.setattr(sync, "pstatus", sync._NoStatus())
     monkeypatch.setenv("ESTATE_STEPS", "off")
