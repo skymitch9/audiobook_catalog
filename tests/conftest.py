@@ -23,3 +23,76 @@ from app.core import bounded_call
 def _bounded_calls_in_process(monkeypatch):
     monkeypatch.setattr(bounded_call, "IN_CHILD", False)
     monkeypatch.setenv("DISCORD_WEBHOOK", "")
+
+
+# ---------------------------------------------------------------------------
+# The offline tripwire (2026-11-30, homelab port).
+#
+# ⚠️ RECORD, then refuse — and fail the test at TEARDOWN if anything was
+# recorded. A fake that only raises is not a guard in this repo: almost every
+# pipeline step is wrapped in `except Exception`, so the raise is swallowed, the
+# step prints one WARN and the test goes green having reached for the cloud.
+#
+# It watches the two ways out of a test process: starting a tool that talks to a
+# cloud account (several are logged in on the development machine), and opening
+# a socket to anything that is not this machine.
+# ---------------------------------------------------------------------------
+import os  # noqa: E402
+import shlex  # noqa: E402
+import socket  # noqa: E402
+import subprocess  # noqa: E402
+
+CLOUD_TOOLS = frozenset({
+    "node", "npx", "npm", "tsx", "wrangler", "docker", "rclone", "audible", "gh", "schtasks",
+})
+_GIT_REMOTE_VERBS = frozenset({"push", "pull", "fetch", "clone", "ls-remote"})
+_LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0", ""})
+
+
+def cloud_command(cmd) -> str | None:
+    """The reason `cmd` is refused, or None when it is a local-only command."""
+    if isinstance(cmd, (str, bytes, os.PathLike)):
+        text = os.fsdecode(cmd)
+        argv = [p.strip("\"'") for p in shlex.split(text, posix=False)] or [text]
+    else:
+        argv = [os.fsdecode(a) for a in cmd]
+    tool = argv[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+    for ext in (".exe", ".cmd", ".bat", ".ps1"):
+        tool = tool.removesuffix(ext)
+    if tool in CLOUD_TOOLS or any(a == "audible_cli" for a in argv):
+        return f"cloud tool: {argv[:4]}"
+    if tool == "git" and any(a in _GIT_REMOTE_VERBS for a in argv[1:]):
+        return f"git remote command: {argv[:4]}"
+    return None
+
+
+class OutsideWorldTouched(AssertionError):
+    """A test reached for a cloud tool or a non-loopback socket."""
+
+
+@pytest.fixture(autouse=True)
+def outside_world(monkeypatch):
+    """The list of everything this test tried to reach. Must end empty."""
+    touched: list[str] = []
+    real_popen = subprocess.Popen
+    real_connect = socket.socket.connect
+
+    class GuardedPopen(real_popen):
+        def __init__(self, args, *a, **k):
+            why = cloud_command(args)
+            if why:
+                touched.append(why)
+                raise OutsideWorldTouched(why)
+            super().__init__(args, *a, **k)
+
+    def guarded_connect(self, address):
+        host = address[0] if isinstance(address, tuple) else ""
+        if str(host) not in _LOOPBACK:
+            touched.append(f"socket: {host}")
+            raise OutsideWorldTouched(f"socket: {host}")
+        return real_connect(self, address)
+
+    monkeypatch.setattr(subprocess, "Popen", GuardedPopen)
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    yield touched
+    assert not touched, f"this test reached the outside world: {touched}"
