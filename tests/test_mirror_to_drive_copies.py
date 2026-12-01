@@ -26,7 +26,7 @@ class Drive:
     """Folders and files with ids; duplicates allowed; list is newest first."""
 
     def __init__(self):
-        self.items, self.n, self.uploads, self.fail_uploads, self.log = [], 0, [], False, []
+        self.items, self.n, self.fail_uploads, self.cut, self.no_md5, self.log = [], 0, False, None, False, []
 
     def add(self, name, parent, data=None):
         self.n += 1
@@ -88,7 +88,8 @@ def world(tmp_path, monkeypatch):
         if drive.fail_uploads:
             return None
         drive.log.append(("upload", path.name, str(path.stat().st_size)))
-        return drive.add(path.name, folder_id, path.read_bytes())["id"]
+        f = drive.add(path.name, folder_id, path.read_bytes()[:drive.cut])
+        return {k: f[k] for k in ("id", "size", "md5Checksum") if not (drive.no_md5 and k == "md5Checksum")}
 
     monkeypatch.setattr(m, "upload_file", upload)
     monkeypatch.setitem(sys.modules, "drive_auth", type("A", (), {"build_drive_service": staticmethod(lambda: drive)}))
@@ -133,18 +134,54 @@ def test_same_size_other_bytes_is_not_the_same_file(world):
     world.put("a", b"data")
     world.add("a", world.store, b"DATA")
     assert world.run() == 0
-    assert [f["data"] for f in world.live("a")] == [b"data"]
+    assert b"data" in [f["data"] for f in world.live("a")]
 
 
-def test_stale_copies_are_retired_only_after_the_upload_landed(world):
+def test_a_differing_generation_is_uploaded_once_and_the_old_copy_is_kept(world, capsys):
     world.put("a", b"new data")
     world.add("a", world.store, b"old")
     world.add("a", world.store, b"")
     assert world.run() == 0
-    assert [x[0] for x in world.log] == ["upload", "trash", "trash"]
-    assert [f["data"] for f in world.live("a")] == [b"new data"]
+    assert [x[0] for x in world.log] == ["upload"]
+    assert "differing older Drive copies kept" in capsys.readouterr().out
     world.log.clear()
     assert world.run() == 0 and world.log == []
+
+
+def test_a_truncated_local_file_never_costs_the_good_drive_copy(world):
+    world.put("a", b"good fu")
+    world.add("a", world.store, b"good full archive")
+    assert world.run() == 0
+    assert b"good full archive" in [f["data"] for f in world.live("a")]
+
+
+@pytest.mark.parametrize("cut, no_md5", [(7, False), (None, True)])
+def test_an_upload_drive_did_not_store_whole_counts_as_failed(world, tmp_path, cut, no_md5):
+    t = tmp_path / "training"
+    (t / "transcripts").mkdir(parents=True)
+    (t / "transcripts" / "t.json").write_bytes(b"first text")
+    world.put("a", b"data")
+    args = ["--mirror-dir", str(world.mirror), "--training-dir", str(t)]
+    assert m.main(args) == 0
+    (t / "transcripts" / "t.json").write_bytes(b"second, longer text")
+    world.cut, world.no_md5 = cut, no_md5
+    assert m.main(args) == 1
+    assert b"first text" in [f["data"] for f in world.live("t.json")]
+    assert all(x[0] != "trash" for x in world.log)
+
+
+def test_a_retranscribed_file_replaces_the_old_one_after_the_upload(world, tmp_path):
+    t = tmp_path / "training"
+    (t / "transcripts").mkdir(parents=True)
+    (t / "transcripts" / "t.json").write_bytes(b"first text")
+    world.put("a", b"data")
+    args = ["--mirror-dir", str(world.mirror), "--training-dir", str(t)]
+    assert m.main(args) == 0
+    world.log.clear()
+    (t / "transcripts" / "t.json").write_bytes(b"second, longer text")
+    assert m.main(args) == 0
+    assert [x[0] for x in world.log] == ["upload", "trash"]
+    assert [f["data"] for f in world.live("t.json")] == [b"second, longer text"]
 
 
 def test_a_failed_upload_trashes_nothing(world):

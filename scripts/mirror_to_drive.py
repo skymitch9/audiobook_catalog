@@ -151,8 +151,9 @@ def list_folder(service, folder_id: str) -> Dict[str, List[dict]]:
     ⚠️ Drive allows several files of one name in one folder. Until 2026-12-01
     this kept ONE copy per name (the last listed, i.e. the oldest). A 0-byte
     copy uploaded on 2026-11-22 was that one, its size never matched, and every
-    run uploaded the same 396 MB archive again: 39 copies, and 480 extra files /
-    37.6 GB in all. Retention had the same blind spot and trashed one copy of a
+    run uploaded the same 396 MB archive again: 39 copies. The same happened to
+    whole generations before (2026-11-16 and 2026-11-22, inferred from the log):
+    480 extra files, 37.6 GB in all. Retention had the same blind spot and trashed one copy of a
     pruned name per run. Never reduce this to one entry per name again.
     """
     out: Dict[str, List[dict]] = {}
@@ -186,8 +187,8 @@ def trash(service, remote: dict) -> None:
     service.files().update(fileId=remote["id"], body={"trashed": True}).execute()
 
 
-def upload_file(service, path: Path, folder_id: str) -> Optional[str]:
-    """Resumable upload of one file. Returns the Drive file id, or None on failure."""
+def upload_file(service, path: Path, folder_id: str) -> Optional[dict]:
+    """Resumable upload of one file. Returns what Drive stored (id, size, md5Checksum), or None on failure."""
     from googleapiclient.http import MediaFileUpload
 
     size_mb = path.stat().st_size / (1024 * 1024)
@@ -201,7 +202,7 @@ def upload_file(service, path: Path, folder_id: str) -> Optional[str]:
             request = service.files().create(
                 body={"name": path.name, "parents": [folder_id]},
                 media_body=media,
-                fields="id",
+                fields="id,size,md5Checksum",
             )
             response = None
             while response is None:
@@ -209,7 +210,7 @@ def upload_file(service, path: Path, folder_id: str) -> Optional[str]:
                 if status:
                     print(f"\r{label} ... {int(status.progress() * 100)}%", end="", flush=True)
             print(f"\r{label} ... done")
-            return response.get("id")
+            return response
         except Exception as e:  # noqa: BLE001 — retried, then reported
             print(f"\n  [ERROR] Upload failed for {path.name}: {e}")
             if attempt < MAX_RETRIES:
@@ -386,16 +387,28 @@ def main(argv: Optional[List[str]] = None) -> int:
                 uploaded_bytes += size
                 continue
 
-            # Upload FIRST, then retire the stale copies: the other order could
-            # leave Drive with nothing when the upload fails.
-            if upload_file(service, path, store_id):
-                uploaded += 1
-                uploaded_bytes += size
+            # Upload FIRST, and believe it only when Drive reports the local size
+            # and MD5: the other order could leave Drive with nothing.
+            stored = upload_file(service, path, store_id)
+            if not stored:
+                failed += 1
+                continue
+            if not stored.get("md5Checksum") or not is_same(stored, size, _md5(path)):
+                print(f"  [ERROR] {kind}/{store}/{path.name}: what Drive stored is not the local "
+                      "file. Nothing was retired; next cycle retries.")
+                failed += 1
+                continue
+            uploaded += 1
+            uploaded_bytes += size
+            if copies and kind != "training-data":
+                # A backup generation never changes under its name. If it did, one
+                # of the two is damaged, and it may be the LOCAL one: a person looks.
+                print(f"  [WARN] {kind}/{store}/{path.name}: {len(copies)} differing older Drive "
+                      "copies kept (a generation must not change under its name).")
+            else:
                 for c in copies:
                     trash(service, c)
                     trashed += 1
-            else:
-                failed += 1
 
         # Retention — Drive follows local. A generation the bucket pruned and
         # the local mirror deleted is trashed here too.
@@ -413,7 +426,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print("\n=== Summary ===")
     print(f"uploaded:  {uploaded} object(s), {uploaded_bytes} bytes")
     print(f"skipped:   {skipped} (already on Drive at the same size/MD5)")
-    print(f"trashed:   {trashed} (pruned upstream; recoverable from Drive's bin for 30 days)")
+    print(f"trashed:   {trashed} (pruned upstream or replaced; recoverable from Drive's bin for 30 days)")
     print(f"failed:    {failed}")
     print(f"Drive folder: /{DRIVE_FOLDER_NAME}")
     return 1 if failed else 0
