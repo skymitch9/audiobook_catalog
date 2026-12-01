@@ -133,12 +133,46 @@ def test_the_settings_are_made_before_anything_is_imported(step):
 
 
 @pytest.mark.parametrize("step", ["8", "9", "11"])
-def test_it_stands_aside_while_a_run_holds_the_lock(ran, capsys, step):
+def test_it_does_nothing_and_says_so_while_a_run_holds_the_lock(ran, capsys, step):
     with pipeline_lock.acquire("manual"):
-        assert runner.main(["--only", step]) == 0
+        assert runner.main(["--only", step]) == 1
+        assert pipeline_lock.current_holder().trigger == "manual", "the run's lock is untouched"
     out = capsys.readouterr().out
     assert ran.steps == [] and "in flight" in out
     assert "does these steps itself" not in out, "the container's run does not"
+
+
+@pytest.mark.parametrize("step", ["8", "9", "11"])
+@pytest.mark.parametrize("ends", ["well", "badly"])
+def test_it_holds_the_lock_while_it_works_and_lets_go(ran, monkeypatch, step, ends):
+    held = []
+
+    def step_itself(*a, **k):
+        held.append(pipeline_lock.current_holder().trigger)
+        with pytest.raises(pipeline_lock.PipelineLockHeld):
+            pipeline_lock.acquire("manual")
+        if ends == "badly":
+            raise RuntimeError("the step broke")
+        return 0
+
+    monkeypatch.setattr(runner, "_run_only", step_itself)
+    if ends == "badly":
+        with pytest.raises(RuntimeError):
+            runner.main(["--only", step])
+    else:
+        assert runner.main(["--only", step]) == 0
+    assert held == [f"estate-step-{step}"] and pipeline_lock.lock_status()[0] == pipeline_lock.LOCK_FREE
+
+
+def test_a_machine_that_is_not_the_writer_does_nothing(ran, monkeypatch, capsys):
+    from app.core import active_writer
+
+    def refuse(*a):
+        raise active_writer.NotActiveWriter("another machine writes.")
+
+    monkeypatch.setattr(pipeline_lock, "acquire", refuse)
+    assert runner.main(["--only", "9"]) == 1
+    assert ran.steps == [] and "[REFUSED]" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("step", ["8", "9", "11"])
@@ -165,6 +199,7 @@ def test_step_8_really_driven_up_to_its_child(ran, monkeypatch, tmp_path, summar
     """The real STEP 8 with a child that answers: also what it says besides its state."""
     monkeypatch.undo()
     monkeypatch.setattr(pipeline_lock, "LOCK_PATH", tmp_path / "pipeline.lock")
+    monkeypatch.setattr(pipeline_lock.active_writer, "require", lambda: None)  # undone above
     monkeypatch.setattr(sync, "NON_INTERACTIVE", False)
     monkeypatch.setattr(sync, "pstatus", object())
     monkeypatch.setattr(sync, "DRIVE_PARITY_TOKEN", SCRIPT)  # a file that is there

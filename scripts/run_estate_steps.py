@@ -12,8 +12,8 @@ It is NOT an audiobook run and is deliberately not gated like one:
   * no pipeline status: pipeline_status/current belongs to the machine that runs
     the pipeline, and a push from here would overwrite its live card.
 
-It stands aside (exit 0) while a pipeline run on this machine holds the lock,
-because that run does these steps itself. ESTATE_STEPS=off turns it off.
+Without an argument it stands aside (exit 0) while a pipeline run on this machine holds
+the lock, because that run does these steps itself. ESTATE_STEPS=off turns it off.
 
 ESTATE_STEPS must be SAID (on, off or a list): here an unset or unreadable value
 runs nothing and ends with 2. Inside the pipeline unset still means what it always
@@ -25,7 +25,9 @@ reconcile, so that a task which no longer takes anybody's access away shows it.
 sets both for its own process, before anything that reads them is imported. It is for
 the container, where both stay off so that the 8-hourly run does none of these steps.
 It ends with 1 unless its step said that it did its work, and with 2, having done
-nothing, for any other argument. There is no way to STEP 10 through it.
+nothing, for any other argument. There is no way to STEP 10 through it. It HOLDS the
+pipeline lock while it works, so no run starts beside it: the 8-hourly one waits, any other
+is refused. If it cannot take the lock it has done nothing, and ends with 1.
 
 --only 8 may be given the directory's address and key in a file (ESTATE_DIRECTORY_FILE),
 so that they are in no other process: not in the container's own environment, and not in
@@ -64,7 +66,7 @@ def _read_directory_file(path: str) -> str | None:
         return f"cannot be read ({type(e).__name__})"
     pairs = [line.strip().partition("=") for line in text.splitlines() if line.strip()]
     found = {name: value.strip() for name, _, value in pairs}
-    if len(text) > 4096 or len(pairs) != 2 or set(found) != set(DIRECTORY_NAMES) or not all(found.values()):
+    if len(text) > 4096 or "\0" in text or len(pairs) != 2 or set(found) != set(DIRECTORY_NAMES) or not all(found.values()):
         return f"must say {' and '.join(DIRECTORY_NAMES)} once each, and nothing else"
     os.environ.update(found)
     return None
@@ -89,7 +91,7 @@ def settle(argv: list[str]) -> str | None:
 if __name__ == "__main__":
     settle(sys.argv[1:])
 
-from app.core import pipeline_lock, run_mode  # noqa: E402
+from app.core import active_writer, pipeline_lock, run_mode  # noqa: E402
 from scripts import sync_to_drive as sync  # noqa: E402
 
 
@@ -156,6 +158,28 @@ def _run_only(step: str, recorder: _Recorder) -> int:
     return 0 if ok else 1
 
 
+def _unattended() -> _Recorder:
+    os.environ["SYNC_NON_INTERACTIVE"] = "1"
+    sync.NON_INTERACTIVE = True
+    sync.pstatus = recorder = _Recorder()
+    return recorder
+
+
+def _run_only_locked(step: str) -> int:
+    """⚠️ Taken and not only looked at: a run that started between the look and the step
+    would work beside it, and a step that stood aside would have looked like one that ran."""
+    try:
+        lock = pipeline_lock.acquire(f"estate-step-{step}")
+    except pipeline_lock.PipelineLockHeld as held:
+        print(f"A pipeline run is in flight ({held.holder.describe()}). Nothing done.")
+        return 1
+    except active_writer.NotActiveWriter as e:
+        print(f"[REFUSED] {e} Nothing done.")
+        return 1
+    with lock:
+        return _run_only(step, _unattended())
+
+
 def main(argv: list[str] | None = None) -> int:
     only = settle(argv or [])
     raw = os.getenv("ESTATE_STEPS")
@@ -165,16 +189,14 @@ def main(argv: list[str] | None = None) -> int:
     if not run_mode.estate_steps_enabled() and not run_mode.drive_parity_home():
         print("Estate steps are off on this machine (ESTATE_STEPS). Nothing done.")
         return 0
+    if only:
+        return _run_only_locked(only)
     state, holder = pipeline_lock.lock_status()
     if state == pipeline_lock.LOCK_HELD:
-        print("A pipeline run is in flight" + ("" if only else " and does these steps itself")
+        print("A pipeline run is in flight and does these steps itself"
               + (f" ({holder.describe()})" if holder else "") + ". Nothing done.")
         return 0
-    os.environ["SYNC_NON_INTERACTIVE"] = "1"  # unattended by definition
-    sync.NON_INTERACTIVE = True
-    sync.pstatus = recorder = _Recorder()
-    if only:
-        return _run_only(only, recorder)
+    recorder = _unattended()
     if run_mode.drive_parity_home():  # STEP 8, only where DRIVE_PARITY=home says so
         sync._run_drive_parity()
     else:

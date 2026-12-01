@@ -199,7 +199,9 @@ def _load_on_since() -> dict[str, datetime]:
     "never on", which starts nothing that is already past."""
     try:
         raw = json.loads(SLOTS_PATH.read_text(encoding="utf-8"))["on_since"]
-        return {str(k): datetime.fromisoformat(v) for k, v in raw.items()}
+        got = {str(k): datetime.fromisoformat(v) for k, v in raw.items()}
+        # With a time zone it could not be compared with a slot, and every tick would end there.
+        return got if all(v.tzinfo is None for v in got.values()) else {}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
 

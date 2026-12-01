@@ -50,6 +50,7 @@ def test_a_value_may_contain_an_equals_sign(given):
     GOOD.replace(SECRET, ""), GOOD.replace(SECRET, "  "), f"{URL}=\n{LINES[1]}", GOOD.replace(KEY, KEY.lower()),
     "export " + GOOD, GOOD + "# a remark\n", f"{URL}\n{KEY}\n", " ".join(LINES), GOOD.replace(f"{KEY}=", f"{KEY} ="),
     GOOD + " " * 5000, GOOD.replace(SECRET, SECRET * 400), b"\xff\xfe" + GOOD.encode(),
+    GOOD.replace(SECRET, SECRET + "\0"),
 ])
 def test_anything_else_is_refused_before_anything_and_nothing_of_it_is_said_or_set(given, capsys, text):
     given(text)

@@ -1229,3 +1229,13 @@ def test_the_example_environment_switches_nothing_on():
     for switch in (*SWITCHES.values(), "TRANSCRIPTION_JOBS_ENABLED"):
         assert said[switch] == "off"
     assert not [k for k in said if k.startswith("ESTATE_")]
+
+
+def test_an_on_since_with_a_time_zone_cannot_stop_the_tick(tmp_path, monkeypatch):
+    """Reviewer: it could not be compared with a slot, and every tick ended there."""
+    from app.tools import homelab_scheduler as hs
+
+    monkeypatch.setattr(hs, "SLOTS_PATH", tmp_path / "slots.json")
+    for value, kept in (("2026-12-01T04:00:00", 1), ("2026-12-01T04:00:00+00:00", 0)):
+        hs.SLOTS_PATH.write_text('{"on_since": {"estate-docs": "%s"}}' % value, encoding="utf-8")
+        assert len(hs._load_on_since()) == kept
