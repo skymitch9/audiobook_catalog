@@ -600,7 +600,6 @@ def _directory_rows(body: bytes):
     return rows, None
 
 
-
 def fetch_estate_directory():
     """Return (dict[email -> row] | None, error_message | None).
 

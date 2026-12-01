@@ -639,7 +639,6 @@ PAIR = [{"site_account": SITE, "drive_account": OTHER, "note": ""}]
 STATUSES = sorted(parity.DIRECTORY_STATUSES)
 
 
-
 def alias_outcome(answer, site, other, site_first):
     """(the status the one person is given, what is planned for their Drive)"""
     rows = [{"email": SITE, "status": site}, {"email": OTHER, "status": other}]
