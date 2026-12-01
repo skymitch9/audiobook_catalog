@@ -14,6 +14,22 @@
 #
 # Started like this it does NOTHING: the schedules are off, and this host is not
 # the active writer until the role is handed to it.
+#
+# THE TRAINING-DATA FOLDER (only the transcription job needs it) is deliberately not
+# mounted here. A bind mount always has a source, so a host that has no such folder, or
+# does not name it, could no longer start the service that runs today. The host that has
+# it adds it with a second file of its own, outside the repository, and one more -f on
+# every command above (-f compose.homelab.yml -f /path/to/training.yml):
+#
+#   services:
+#     pipeline:
+#       volumes:
+#         - type: bind
+#           source: ${ESTATE_TRAINING_DIR:?the training-data folder on this host}
+#           target: /training
+#           bind: {create_host_path: false}
+#
+# and ESTATE_TRAINING_ROOT=/training in pipeline.env.
 name: audiobook-pipeline
 
 services:
@@ -58,6 +74,35 @@ services:
       DRIVE_PARITY: ${DRIVE_PARITY:-off}  # STEP 8 needs a checkout and a database login this host lacks
       SYNC_NON_INTERACTIVE: "1"
       DRIVE_PULL_ENABLED: ${DRIVE_PULL_ENABLED:-0}   # off until the first clean week
+      # --- jobs with a switch of their own, each off unless it plainly says on
+      JOB_TRANSCRIPTION: ${JOB_TRANSCRIPTION:-off}
+      JOB_ESTATE_ACCESS: ${JOB_ESTATE_ACCESS:-off}   # STEP 8 alone, once a day
+      # The path of a file in the container with STEP 8's two directory settings, which only
+      # that step's own process reads. Never the key.
+      ESTATE_DIRECTORY_FILE: ${ESTATE_DIRECTORY_FILE:-}
+      JOB_ESTATE_DOCS: ${JOB_ESTATE_DOCS:-off}       # STEP 9 alone, once a day
+      JOB_ESTATE_LINKS: ${JOB_ESTATE_LINKS:-off}     # STEP 11 alone, once a day
+      # --- the transcription job's own settings (app/tools/transcription_jobs.py). Empty
+      # is "not set"; it refuses by itself while one that it needs is missing.
+      TRANSCRIPTION_JOBS_ENABLED: ${TRANSCRIPTION_JOBS_ENABLED:-off}
+      TRANSCRIPTION_OUTSIDE_WINDOW: ${TRANSCRIPTION_OUTSIDE_WINDOW:-off}
+      TRANSCRIPTION_QUEUE_URL: ${TRANSCRIPTION_QUEUE_URL:-}
+      # The path of a file in the container, for example under /credentials. Never the token.
+      TRANSCRIPTION_QUEUE_TOKEN_FILE: ${TRANSCRIPTION_QUEUE_TOKEN_FILE:-}
+      TRANSCRIPTION_WORKER_COMMIT: ${TRANSCRIPTION_WORKER_COMMIT:-}
+      TRANSCRIPTION_WORKER_DIGEST: ${TRANSCRIPTION_WORKER_DIGEST:-}
+      TRANSCRIPTION_MODEL_SHA256: ${TRANSCRIPTION_MODEL_SHA256:-}
+      TRANSCRIPTION_SOURCE_ROOT: ${TRANSCRIPTION_SOURCE_ROOT:-}
+      TRANSCRIPTION_BATCH_SIZE: ${TRANSCRIPTION_BATCH_SIZE:-}
+      TRANSCRIPTION_CPUS: ${TRANSCRIPTION_CPUS:-}
+      TRANSCRIPTION_RAM_MB: ${TRANSCRIPTION_RAM_MB:-}
+      TRANSCRIPTION_VRAM_MB: ${TRANSCRIPTION_VRAM_MB:-}
+      TRANSCRIPTION_MAX_OPEN: ${TRANSCRIPTION_MAX_OPEN:-}
+      TRANSCRIPTION_MAX_BACKLOG: ${TRANSCRIPTION_MAX_BACKLOG:-}
+      TRANSCRIPTION_MAX_FAILED: ${TRANSCRIPTION_MAX_FAILED:-}
+      # No value here: handed on if it is set on the host, and otherwise NOT SET in the
+      # container. Set but empty would mean the current folder, which is this repository.
+      ESTATE_TRAINING_ROOT:
       # --- where things are, inside the container --------------------------
       ROOT_DIR: /library
       SYNC_DATA_DIR: /state
