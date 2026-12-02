@@ -34,7 +34,7 @@ from typing import Optional
 from datetime import datetime, timedelta, timezone
 
 from app.config import PROJECT_ROOT
-from app.core import active_writer, bounded_call
+from app.core import active_writer, bounded_call, log_rotate
 from app.pipeline_status import _client, _lane_suffix  # shared credential path
 
 COOLDOWN_MIN = int(os.getenv("PIPELINE_COOLDOWN_MIN", "10"))
@@ -128,6 +128,7 @@ def _run_pipeline() -> int:
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     LOCK_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
     try:
+        log_rotate.rotate(LOG_PATH)
         with open(LOG_PATH, "a", encoding="utf-8", errors="replace") as log:
             log.write(f"\n================= MANUAL RUN {datetime.now()} =================\n")
             log.flush()
@@ -160,6 +161,7 @@ def _run_pipeline_step(step: str) -> int:
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     LOCK_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
     try:
+        log_rotate.rotate(LOG_PATH)
         with open(LOG_PATH, "a", encoding="utf-8", errors="replace") as log:
             log.write(f"\n================= MANUAL STEP '{step}' {datetime.now()} =================\n")
             log.flush()
@@ -184,6 +186,7 @@ def _run_force_upload() -> int:
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
     LOCK_PATH.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
     try:
+        log_rotate.rotate(LOG_PATH)
         with open(LOG_PATH, "a", encoding="utf-8", errors="replace") as log:
             log.write(f"\n================= FORCE UPLOAD TO SHELF SERVER {datetime.now()} =================\n")
             log.flush()
