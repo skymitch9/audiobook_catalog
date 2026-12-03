@@ -9092,5 +9092,15 @@
   "warnings": [],
   "source": "none",
   "checked_at": 1796154790
+ },
+ "Air Awakens: The Complete Series": {
+  "warnings": [
+   {
+    "label": "Physical abuse",
+    "source_url": "https://hardcover.app/books/air-awakens"
+   }
+  ],
+  "source": "hardcover",
+  "checked_at": 1796316391
  }
 }
