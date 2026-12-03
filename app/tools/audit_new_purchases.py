@@ -39,7 +39,7 @@ PROJECT_ROOT = SITE_DIR.parent
 # ⚠️ Every name here MUST have an auth file, or every tick prints an export
 # failure for it. paige added 2026-09-21 (third household account; export
 # measured at 5 rows the day it was registered).
-AUDIBLE_PROFILES = ("skylar", "samantha", "paige")
+AUDIBLE_PROFILES = ("skylar", "samantha", "paige", "jamie")
 
 
 def audible_cli_books():

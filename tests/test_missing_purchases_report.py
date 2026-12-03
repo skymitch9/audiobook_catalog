@@ -28,10 +28,11 @@ def _library(n_recent=60):
     rows = [_row(f"Owned Book {i}", f"2026-10-{1 + i % 28:02d}", f"R{i}") for i in range(n_recent)]
     rows.append(_row("The Forgotten One", "2025-01-02", "OLD1", "samantha"))
     rows.append(_row("Paige Pick", "2026-11-01", "P1", "paige"))
+    rows.append(_row("Jamie Pick", "2026-11-01", "J1", "jamie"))
     return rows
 
 
-CATALOG = {anp.norm(f"Owned Book {i}") for i in range(60)} | {anp.norm("Paige Pick")}
+CATALOG = {anp.norm(f"Owned Book {i}") for i in range(60)} | {anp.norm("Paige Pick"), anp.norm("Jamie Pick")}
 
 
 def test_the_full_check_sees_an_old_gap_the_top_50_window_cannot():

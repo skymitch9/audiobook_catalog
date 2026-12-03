@@ -34,8 +34,10 @@ PROFILE_BY_USER_SUFFIX = {
     "7QF7NMAA": "samantha",
     # paige (2026-09-21): suffix read off her rows in runtime/openaudible/books.json
     "TNJ4QOQA": "paige",
+    # jamie (2026-12-03, owner N30): suffix read off the profile's auth (customer_info.user_id) after the sign-in
+    "WC7UMX6Q": "jamie",
 }
-ALL_PROFILES = ["skylar", "samantha", "paige"]
+ALL_PROFILES = ["skylar", "samantha", "paige", "jamie"]
 
 
 def find_ffmpeg():
