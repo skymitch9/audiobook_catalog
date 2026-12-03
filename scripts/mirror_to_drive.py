@@ -145,9 +145,18 @@ def find_or_create_folder(
     return folder["id"]
 
 
-def list_folder(service, folder_id: str) -> Dict[str, dict]:
-    """Every non-trashed file directly in `folder_id`, by name."""
-    out: Dict[str, dict] = {}
+def list_folder(service, folder_id: str) -> Dict[str, List[dict]]:
+    """Every non-trashed file directly in `folder_id`: name -> ALL its copies.
+
+    ⚠️ Drive allows several files of one name in one folder. Until 2026-12-01
+    this kept ONE copy per name (the last listed, i.e. the oldest). A 0-byte
+    copy uploaded on 2026-11-22 was that one, its size never matched, and every
+    run uploaded the same 396 MB archive again: 39 copies. The same happened to
+    whole generations before (2026-11-16 and 2026-11-22, inferred from the log):
+    480 extra files, 37.6 GB in all. Retention had the same blind spot and trashed one copy of a
+    pruned name per run. Never reduce this to one entry per name again.
+    """
+    out: Dict[str, List[dict]] = {}
     token = None
     while True:
         res = (
@@ -161,14 +170,25 @@ def list_folder(service, folder_id: str) -> Dict[str, dict]:
             .execute()
         )
         for f in res.get("files", []):
-            out[f["name"]] = f
+            out.setdefault(f["name"], []).append(f)
         token = res.get("nextPageToken")
         if not token:
             return out
 
 
-def upload_file(service, path: Path, folder_id: str) -> Optional[str]:
-    """Resumable upload of one file. Returns the Drive file id, or None on failure."""
+def is_same(remote: dict, size: int, md5: str) -> bool:
+    """Is this Drive copy the local file? Size first; MD5 when Drive reports one."""
+    if str(remote.get("size")) != str(size):
+        return False
+    return not remote.get("md5Checksum") or remote["md5Checksum"] == md5
+
+
+def trash(service, remote: dict) -> None:
+    service.files().update(fileId=remote["id"], body={"trashed": True}).execute()
+
+
+def upload_file(service, path: Path, folder_id: str) -> Optional[dict]:
+    """Resumable upload of one file. Returns what Drive stored (id, size, md5Checksum), or None on failure."""
     from googleapiclient.http import MediaFileUpload
 
     size_mb = path.stat().st_size / (1024 * 1024)
@@ -182,7 +202,7 @@ def upload_file(service, path: Path, folder_id: str) -> Optional[str]:
             request = service.files().create(
                 body={"name": path.name, "parents": [folder_id]},
                 media_body=media,
-                fields="id",
+                fields="id,size,md5Checksum",
             )
             response = None
             while response is None:
@@ -190,7 +210,7 @@ def upload_file(service, path: Path, folder_id: str) -> Optional[str]:
                 if status:
                     print(f"\r{label} ... {int(status.progress() * 100)}%", end="", flush=True)
             print(f"\r{label} ... done")
-            return response.get("id")
+            return response
         except Exception as e:  # noqa: BLE001 — retried, then reported
             print(f"\n  [ERROR] Upload failed for {path.name}: {e}")
             if attempt < MAX_RETRIES:
@@ -341,18 +361,25 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         for path in paths:
             size = path.stat().st_size
-            existing = remote.get(path.name)
-            if existing and str(existing.get("size")) == str(size):
-                remote_md5 = existing.get("md5Checksum")
-                if not remote_md5 or remote_md5 == _md5(path):
-                    print(f"  [SKIP] {kind}/{store}/{path.name} already on Drive "
-                          f"({size} bytes{', md5 verified' if remote_md5 else ''})")
-                    skipped += 1
-                    continue
-                print(f"  [REUPLOAD] {kind}/{store}/{path.name}: size matches but MD5 does NOT — "
-                      "the Drive copy is corrupt or stale.")
-                if not args.dry_run:
-                    service.files().update(fileId=existing["id"], body={"trashed": True}).execute()
+            if size == 0:
+                # The 2026-11-22 incident began with an empty file. An empty dump
+                # is never a backup; say so and leave what Drive holds alone.
+                print(f"  [ERROR] {kind}/{store}/{path.name} is EMPTY locally - not uploaded.")
+                failed += 1
+                continue
+            copies = remote.get(path.name, [])
+            digest = _md5(path) if any(str(c.get("size")) == str(size) for c in copies) else ""
+            same = [c for c in copies if is_same(c, size, digest)]
+            if same:
+                note = ", md5 verified" if same[0].get("md5Checksum") else ""
+                if len(copies) > 1:
+                    note += f"; {len(copies)} copies of this name are on Drive"
+                print(f"  [SKIP] {kind}/{store}/{path.name} already on Drive ({size} bytes{note})")
+                skipped += 1
+                continue
+            if copies:
+                print(f"  [REUPLOAD] {kind}/{store}/{path.name}: none of the {len(copies)} Drive "
+                      "copies has this size and MD5 - corrupt or stale.")
 
             if args.dry_run:
                 print(f"  [DRY-RUN] would upload {kind}/{store}/{path.name} ({size} bytes)")
@@ -360,28 +387,47 @@ def main(argv: Optional[List[str]] = None) -> int:
                 uploaded_bytes += size
                 continue
 
-            if upload_file(service, path, store_id):
-                uploaded += 1
-                uploaded_bytes += size
-            else:
+            # Upload FIRST, and believe it only when Drive reports the local size
+            # and MD5: the other order could leave Drive with nothing.
+            stored = upload_file(service, path, store_id)
+            if not stored:
                 failed += 1
+                continue
+            if not stored.get("md5Checksum") or not is_same(stored, size, _md5(path)):
+                print(f"  [ERROR] {kind}/{store}/{path.name}: what Drive stored is not the local "
+                      "file. Nothing was retired; next cycle retries.")
+                trash(service, stored)  # only what this run just uploaded, or it would pile up
+                failed += 1
+                continue
+            uploaded += 1
+            uploaded_bytes += size
+            if copies and kind != "training-data":
+                # A backup generation never changes under its name. If it did, one
+                # of the two is damaged, and it may be the LOCAL one: a person looks.
+                print(f"  [WARN] {kind}/{store}/{path.name}: {len(copies)} differing older Drive "
+                      "copies kept (a generation must not change under its name).")
+            else:
+                for c in copies:
+                    trash(service, c)
+                    trashed += 1
 
         # Retention — Drive follows local. A generation the bucket pruned and
         # the local mirror deleted is trashed here too.
-        for name, f in remote.items():
+        for name, copies in remote.items():
             if name in wanted:
                 continue
-            if args.dry_run:
-                print(f"  [DRY-RUN] would trash {kind}/{store}/{name} (pruned upstream)")
-            else:
-                service.files().update(fileId=f["id"], body={"trashed": True}).execute()
-                print(f"  [TRASH] {kind}/{store}/{name} (no longer in the mirror)")
-            trashed += 1
+            for f in copies:  # every copy, not one per run
+                if args.dry_run:
+                    print(f"  [DRY-RUN] would trash {kind}/{store}/{name} (pruned upstream)")
+                else:
+                    trash(service, f)
+                    print(f"  [TRASH] {kind}/{store}/{name} (no longer in the mirror)")
+                trashed += 1
 
     print("\n=== Summary ===")
     print(f"uploaded:  {uploaded} object(s), {uploaded_bytes} bytes")
     print(f"skipped:   {skipped} (already on Drive at the same size/MD5)")
-    print(f"trashed:   {trashed} (pruned upstream; recoverable from Drive's bin for 30 days)")
+    print(f"trashed:   {trashed} (pruned upstream or replaced; recoverable from Drive's bin for 30 days)")
     print(f"failed:    {failed}")
     print(f"Drive folder: /{DRIVE_FOLDER_NAME}")
     return 1 if failed else 0
