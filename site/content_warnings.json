@@ -9102,5 +9102,82 @@
   ],
   "source": "hardcover",
   "checked_at": 1796316391
+ },
+ "Ascendant: A LitRPG Adventure (Tower of Somnus, Book 6)": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1796324136
+ },
+ "Destiny: Child of the Sky": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1796325381
+ },
+ "Requiem for the Sun": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1796325944
+ },
+ "The Affinity Collector 3: A Fantasy Isekai LitRPG Series (Octaeteris Cycle)": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1796325976
+ },
+ "1% Lifesteal, Volume 4: A LitRPG Adventure": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1796326015
+ },
+ "System Change: A LitRPG Adventure: System Universe, Book 1": {
+  "warnings": [
+   {
+    "label": "Graphic Violence",
+    "source_url": "https://www.royalroad.com/fiction/35372/system-change-system-universe"
+   },
+   {
+    "label": "Profanity",
+    "source_url": "https://www.royalroad.com/fiction/35372/system-change-system-universe"
+   },
+   {
+    "label": "Sensitive Content",
+    "source_url": "https://www.royalroad.com/fiction/35372/system-change-system-universe"
+   },
+   {
+    "label": "Gore",
+    "source_url": "https://www.scribblehub.com/series/279372/system-change/"
+   },
+   {
+    "label": "Strong Language",
+    "source_url": "https://www.scribblehub.com/series/279372/system-change/"
+   },
+   {
+    "label": "Contains Harems",
+    "source_url": "https://progressionfantasy.co.uk/sunrisecv-system-universe/"
+   },
+   {
+    "label": "Contains Graphic Sex Scenes",
+    "source_url": "https://progressionfantasy.co.uk/sunrisecv-system-universe/"
+   },
+   {
+    "label": "Contains Sensitive Content (rape/torture etc)",
+    "source_url": "https://progressionfantasy.co.uk/sunrisecv-system-universe/"
+   },
+   {
+    "label": "Contains Mature Content",
+    "source_url": "https://progressionfantasy.co.uk/sunrisecv-system-universe/"
+   }
+  ],
+  "source": "web",
+  "checked_at": 1796326046
+ },
+ "System Clash: A LitRPG Adventure (System Universe, Book 8)": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1796326081
+ },
+ "Defiance of the Fall 17: A LitRPG Adventure": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1796326265
  }
 }
