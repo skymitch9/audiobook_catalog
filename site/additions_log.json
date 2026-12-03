@@ -1,6 +1,13 @@
 {
  "entries": [
   {
+   "key": "The Name of the Wind|Patrick Rothfuss",
+   "title": "The Name of the Wind",
+   "author": "Patrick Rothfuss",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
    "key": "The Affinity Collector 3: A Fantasy Isekai LitRPG Series (Octaeteris Cycle)|Jonathan Brooks",
    "title": "The Affinity Collector 3: A Fantasy Isekai LitRPG Series (Octaeteris Cycle)",
    "author": "Jonathan Brooks",
@@ -22,9 +29,44 @@
    "source": "pipeline"
   },
   {
+   "key": "Silver Rank Brewer: A LitRPG Fantasy Adventure (Hawkin's Magic Beers, Book 2)|James Ghoul",
+   "title": "Silver Rank Brewer: A LitRPG Fantasy Adventure (Hawkin's Magic Beers, Book 2)",
+   "author": "James Ghoul",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
    "key": "Requiem for the Sun|Elizabeth Haydon",
    "title": "Requiem for the Sun",
    "author": "Elizabeth Haydon",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
+   "key": "Of Slicing Men: The Good Guys, Book 14|Eric Ugland",
+   "title": "Of Slicing Men: The Good Guys, Book 14",
+   "author": "Eric Ugland",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
+   "key": "Mount Weather: Zombie Rules Series, Book 5|David Achord",
+   "title": "Mount Weather: Zombie Rules Series, Book 5",
+   "author": "David Achord",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
+   "key": "Free: The Legend of Drizzt: The Collected Stories|R. A. Salvatore",
+   "title": "Free: The Legend of Drizzt: The Collected Stories",
+   "author": "R. A. Salvatore",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
+   "key": "Einstein's Dreams|Alan Lightman",
+   "title": "Einstein's Dreams",
+   "author": "Alan Lightman",
    "added": "2026-12-03",
    "source": "pipeline"
   },
@@ -39,6 +81,20 @@
    "key": "Defiance of the Fall 17: A LitRPG Adventure|TheFirstDefier, JF Brink",
    "title": "Defiance of the Fall 17: A LitRPG Adventure",
    "author": "TheFirstDefier, JF Brink",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
+   "key": "Click-Clack the Rattlebag: A Free Short Story Written and Performed by Neil Gaiman|Neil Gaiman",
+   "title": "Click-Clack the Rattlebag: A Free Short Story Written and Performed by Neil Gaiman",
+   "author": "Neil Gaiman",
+   "added": "2026-12-03",
+   "source": "pipeline"
+  },
+  {
+   "key": "Circe|Madeline Miller",
+   "title": "Circe",
+   "author": "Madeline Miller",
    "added": "2026-12-03",
    "source": "pipeline"
   },
