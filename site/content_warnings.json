@@ -9413,5 +9413,31 @@
   "warnings": [],
   "source": "none",
   "checked_at": 1796328609
+ },
+ "Big Nick Energy: A Season of Revenge Series Standalone": {
+  "warnings": [
+   {
+    "label": "Cursing",
+    "source_url": "https://hardcover.app/books/big-nick-energy"
+   },
+   {
+    "label": "Sexual content",
+    "source_url": "https://hardcover.app/books/big-nick-energy"
+   },
+   {
+    "label": "Emotional abuse",
+    "source_url": "https://hardcover.app/books/big-nick-energy"
+   },
+   {
+    "label": "Domestic abuse",
+    "source_url": "https://hardcover.app/books/big-nick-energy"
+   },
+   {
+    "label": "Physical abuse",
+    "source_url": "https://hardcover.app/books/big-nick-energy"
+   }
+  ],
+  "source": "hardcover",
+  "checked_at": 1796433412
  }
 }
