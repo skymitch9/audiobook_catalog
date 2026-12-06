@@ -9439,5 +9439,97 @@
   ],
   "source": "hardcover",
   "checked_at": 1796433412
+ },
+ "Catching Fire: The Hunger Games, Book 2": {
+  "warnings": [
+   {
+    "label": "Violence",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "Death",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "Murder",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "child death",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "Alcoholism",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "Grief",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "animal death",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "Injury/Injury detail",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "Death of parent",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   },
+   {
+    "label": "Blood",
+    "source_url": "https://hardcover.app/books/the-hunger-games"
+   }
+  ],
+  "source": "hardcover",
+  "checked_at": 1796591398
+ },
+ "The Hunger Games: Hunger Games, Book One": {
+  "warnings": [
+   {
+    "label": "War",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "Death",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "child death",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "Violence",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "Alcoholism",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "Torture",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "Mental illness",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "Murder",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "suicidal thoughts",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   },
+   {
+    "label": "suicide",
+    "source_url": "https://hardcover.app/books/mockingjay"
+   }
+  ],
+  "source": "hardcover",
+  "checked_at": 1796591399
  }
 }

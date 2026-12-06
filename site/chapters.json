@@ -273000,5 +273000,297 @@
    }
   ],
   "parts": []
+ },
+ "Catching Fire: The Hunger Games, Book 2": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Chapter 1",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 28.2,
+    "start_sec": 1689.02
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 50.7,
+    "start_sec": 3042.093
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 79.0,
+    "start_sec": 4742.954
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 112.4,
+    "start_sec": 6744.561
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 132.5,
+    "start_sec": 7950.28
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 157.0,
+    "start_sec": 9421.961
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 183.3,
+    "start_sec": 10999.176
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 206.8,
+    "start_sec": 12406.956
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 234.0,
+    "start_sec": 14039.458
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 254.4,
+    "start_sec": 15264.659
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 276.0,
+    "start_sec": 16560.03
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 292.2,
+    "start_sec": 17530.764
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 315.8,
+    "start_sec": 18949.689
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 342.7,
+    "start_sec": 20559.412
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 367.0,
+    "start_sec": 22020.598
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 400.8,
+    "start_sec": 24049.302
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 427.7,
+    "start_sec": 25660.325
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 447.0,
+    "start_sec": 26819.744
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 468.8,
+    "start_sec": 28129.466
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 500.8,
+    "start_sec": 30048.293
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 523.9,
+    "start_sec": 31433.712
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 550.8,
+    "start_sec": 33050.564
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 574.5,
+    "start_sec": 34468.304
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 600.3,
+    "start_sec": 36016.75
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 621.0,
+    "start_sec": 37262.849
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 640.8,
+    "start_sec": 38450.48
+   }
+  ],
+  "parts": []
+ },
+ "The Hunger Games: Hunger Games, Book One": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Chapter 1",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 34.0,
+    "start_sec": 2038.062
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 56.5,
+    "start_sec": 3390.206
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 79.7,
+    "start_sec": 4782.684
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 101.2,
+    "start_sec": 6074.27
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 122.6,
+    "start_sec": 7354.572
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 144.5,
+    "start_sec": 8672.514
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 173.3,
+    "start_sec": 10397.571
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 192.4,
+    "start_sec": 11545.658
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 223.0,
+    "start_sec": 13380.336
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 249.3,
+    "start_sec": 14959.525
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 273.5,
+    "start_sec": 16411.957
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 293.2,
+    "start_sec": 17593.226
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 315.1,
+    "start_sec": 18905.85
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 332.2,
+    "start_sec": 19931.196
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 353.3,
+    "start_sec": 21200.028
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 376.0,
+    "start_sec": 22557.118
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 394.3,
+    "start_sec": 23655.282
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 416.5,
+    "start_sec": 24992.798
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 441.8,
+    "start_sec": 26505.857
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 468.8,
+    "start_sec": 28127.771
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 490.0,
+    "start_sec": 29398.901
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 511.6,
+    "start_sec": 30693.413
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 539.0,
+    "start_sec": 32342.471
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 556.1,
+    "start_sec": 33367.4
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 581.1,
+    "start_sec": 34863.856
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 604.5,
+    "start_sec": 36268.037
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 630.4,
+    "start_sec": 37826.955
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 631.7,
+    "start_sec": 37901.514
+   }
+  ],
+  "parts": []
  }
 }
