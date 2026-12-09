@@ -685,7 +685,8 @@ def test_the_example_time_zone_keeps_the_slots_where_they_are_today():
 # ---------------------------------------------------------------------------
 
 SWITCHES = {"transcription": "JOB_TRANSCRIPTION", "estate-access": "JOB_ESTATE_ACCESS",
-            "estate-docs": "JOB_ESTATE_DOCS", "estate-links": "JOB_ESTATE_LINKS"}
+            "estate-docs": "JOB_ESTATE_DOCS", "estate-links": "JOB_ESTATE_LINKS",
+            "shelf-map": "JOB_SHELF_MAP"}
 DAILY = {"estate-access": (4, 20), "estate-docs": (4, 35), "estate-links": (4, 50)}
 BY_COMMAND = {c: j.name for j in hs.JOBS + hs.SWITCHED_JOBS for c in j.commands}
 
@@ -759,13 +760,15 @@ def test_the_new_jobs_are_these_four():
         "estate-access": ("JOB_ESTATE_ACCESS", (estate + ("8",),)),
         "estate-docs": ("JOB_ESTATE_DOCS", (estate + ("9",),)),
         "estate-links": ("JOB_ESTATE_LINKS", (estate + ("11",),)),
+        # 2026-12-08 (owner: "yes add the hourly job"): STEP 5.85 between syncs.
+        "shelf-map": ("JOB_SHELF_MAP", ((hs.PY, "-m", "app.tools.shelf_map_tick"),)),
     }
     assert _switched("transcription").every_min == 15 and 60 <= _switched("transcription").timeout_min <= 180
     groups = {j.name: j.group for j in hs.SWITCHED_JOBS}
     assert groups["transcription"] and groups["estate-access"]
     assert not set(groups.values()) & {j.group for j in hs.JOBS}, "none of them may keep one of the seven waiting"
     assert list(groups.values()).count(groups["transcription"]) == 1
-    assert len({j.name for j in hs.JOBS + hs.SWITCHED_JOBS}) == 11
+    assert len({j.name for j in hs.JOBS + hs.SWITCHED_JOBS}) == 12
 
 
 def test_the_limits_are_above_what_the_steps_allow_themselves():
@@ -828,7 +831,8 @@ def test_they_come_behind_the_seven_in_the_same_tick(monkeypatch):
         monkeypatch.setenv(switch, "on")
     w = World(hs.JOBS + hs.SWITCHED_JOBS, start=_at(3, 0))
     w.s.tick()
-    assert _names(w)[-1] == "transcription" and len(_names(w)) == 5
+    # the interval switched jobs, in SWITCHED_JOBS order, after the seven
+    assert list(_names(w))[-2:] == ["transcription", "shelf-map"] and len(_names(w)) == 6
 
 
 # -- since when
@@ -1143,7 +1147,7 @@ def test_the_list_says_the_same_of_the_seven_and_the_state_of_the_rest(monkeypat
     assert all(ln.endswith(f"{SWITCHES[ln.split()[0]]}={value}") for ln in lines[7:])
 
 
-@pytest.mark.parametrize("on,count", [((), 7), (("JOB_TRANSCRIPTION",), 8), (tuple(SWITCHES.values()), 11)])
+@pytest.mark.parametrize("on,count", [((), 7), (("JOB_TRANSCRIPTION",), 8), (tuple(SWITCHES.values()), 12)])
 def test_the_start_line_counts_the_jobs_there_are(monkeypatch, capsys, on, count):
     for switch in on:
         monkeypatch.setenv(switch, "on")

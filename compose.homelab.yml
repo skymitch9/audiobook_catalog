@@ -82,6 +82,7 @@ services:
       ESTATE_DIRECTORY_FILE: ${ESTATE_DIRECTORY_FILE:-}
       JOB_ESTATE_DOCS: ${JOB_ESTATE_DOCS:-off}       # STEP 9 alone, once a day
       JOB_ESTATE_LINKS: ${JOB_ESTATE_LINKS:-off}     # STEP 11 alone, once a day
+      JOB_SHELF_MAP: ${JOB_SHELF_MAP:-off}           # STEP 5.85 alone, hourly (shelf links map)
       # --- the transcription job's own settings (app/tools/transcription_jobs.py). Empty
       # is "not set"; it refuses by itself while one that it needs is missing.
       TRANSCRIPTION_JOBS_ENABLED: ${TRANSCRIPTION_JOBS_ENABLED:-off}

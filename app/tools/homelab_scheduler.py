@@ -150,6 +150,12 @@ SWITCHED_JOBS: tuple[Job, ...] = (
         switch="JOB_ESTATE_DOCS", not_during_a_run=True),
     Job("estate-links", _estate("11"), at=_daily(4, 50), timeout_min=45, group="estate",
         switch="JOB_ESTATE_LINKS", not_during_a_run=True),
+    # Owner 2026-12-08: "yes add the hourly job". STEP 5.85 between syncs, so a book the
+    # shelf picked up gets its link within the hour. It takes the PIPELINE LOCK itself and
+    # skips the hour while a run holds it, so it never commits beside a sync; a group of its
+    # own keeps it from delaying any of the seven. See app/tools/shelf_map_tick.py.
+    Job("shelf-map", ((PY, "-m", "app.tools.shelf_map_tick"),), every_min=60, timeout_min=20,
+        group="shelf-map", switch="JOB_SHELF_MAP"),
 )
 
 
