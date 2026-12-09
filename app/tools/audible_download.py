@@ -319,6 +319,29 @@ def write_audible_tags(dest, asin, meta, summary=""):
     return tags
 
 
+AAX_FIRST = "--aax-fallback"
+AAXC_ONLY = "--aaxc"
+
+
+def download_attempts(profiles):
+    """The (profile, mode) pairs to try, in order: every profile the old way
+    first, then every profile with AAXC.
+
+    ⚠️ Why the second pass (owner, 2026-12-08: "Yes, build it"). With
+    `--aax-fallback` audible-cli 0.3.3 asks the LEGACY AAX link first and only
+    falls back to AAXC on NotDownloadableAsAAX. For some purchases that link
+    answers HTML "No Library Record Found", which raises nothing of the kind, so
+    no file and no fallback: Savannah, Torith and Bronze Rank Brewer (jamie)
+    failed every tick, and Savannah's failures walked the purchase audit back to
+    one tick an hour. Measured that evening: all three are Active Purchases, and
+    `--aaxc` (the licence request) downloaded every one of them at once.
+
+    Old way first, because it is what every other book in the library came
+    through, and a book's first attempt should not change route. AAXC is the
+    retry, tried only after the old way found no file under ANY profile."""
+    return [(p, AAX_FIRST) for p in profiles] + [(p, AAXC_ONLY) for p in profiles]
+
+
 def download_and_convert(asin, title, profile=None, out_dir=DEFAULT_OUT, narrator=None, meta=None):
     """Download one book and place <safe title>.m4b in out_dir.
     Returns the m4b Path. Raises on failure.
@@ -342,10 +365,14 @@ def download_and_convert(asin, title, profile=None, out_dir=DEFAULT_OUT, narrato
     tmp.mkdir()
 
     profiles = [profile] if profile else ALL_PROFILES
-    last_err = ""
+    errors = []
     got = False
-    for prof in profiles:
-        r = _audible(prof, "download", "--asin", asin, "--aax-fallback",
+    audio = []
+    for prof, mode in download_attempts(profiles):
+        if any(tmp.iterdir()):  # a failed attempt's leftovers must not count as audio
+            _rmtree(tmp)
+            tmp.mkdir()
+        r = _audible(prof, "download", "--asin", asin, mode,
                      "--output-dir", str(tmp), "--timeout", "0")
         # ⚠️ rglob, not glob: a MULTI-PART title (Audible's fitness/meditation
         # programs, Letters From Camp) lands as a SUBFOLDER of parts, and a
@@ -355,11 +382,15 @@ def download_and_convert(asin, title, profile=None, out_dir=DEFAULT_OUT, narrato
         if audio:
             profile = prof
             got = True
+            if mode == AAXC_ONLY:
+                print(f"  [AAXC] {title}: the legacy AAX link gave no file; the AAXC licence did")
             break
-        last_err = (r.stderr or r.stdout or "")[-400:]
+        errors.append(f"[{prof} {mode}] {(r.stderr or r.stdout or '').strip()[-300:]}")
     if not got:
         _rmtree(tmp, ignore_errors=True)
-        raise RuntimeError(f"download failed for {asin} ({title}): {last_err}")
+        # Every attempt's text, not just the last: license_refused looks for
+        # audible-cli's AAXC refusal wording anywhere in this message.
+        raise RuntimeError(f"download failed for {asin} ({title}): {' | '.join(errors)[-1200:]}")
 
     safe_title = re.sub(r'[<>:"/\\|?*]', "-", title).strip() or asin
     dest = out_dir / f"{safe_title}.m4b"
