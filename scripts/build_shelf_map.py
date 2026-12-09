@@ -507,12 +507,68 @@ def build_books_block(
 
 
 # ---------------------------------------------------------------------------
+# The write guard — what the pipeline step (sync_to_drive.py STEP 5.85) runs
+# ---------------------------------------------------------------------------
+#: How much smaller a new map may be than the one on disk before the pipeline
+#: refuses to write it. A shelf that answers but lists half its items (a scan
+#: in progress, a disk that went away under ABS, the Ebooks library vanishing)
+#: would otherwise publish a site with hundreds of buttons gone. A real shrink
+#: (books removed from the catalogue) is a handful at a time; anything larger
+#: is written by a person running this script by hand, without the guard.
+DEFAULT_MAX_SHRINK: float = 0.05
+
+
+def read_map(path: Path) -> Optional[Dict]:
+    """The map on disk, or None when there is none or it does not parse."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) and isinstance(payload.get("books"), dict) else None
+
+
+def decide_write(old: Optional[Dict], new: Dict, max_shrink: Optional[float]) -> Tuple[bool, str]:
+    """Should `new` replace `old`? Returns (write, reason).
+
+    ⚠️ "Unchanged" ignores generatedAt ON PURPOSE. The pipeline runs this every
+    cycle; a write on every cycle would make every run — idle ones included —
+    commit and promote a file whose only change is its time stamp.
+    """
+    if old is None:
+        return True, "no readable map on disk"
+    same = (
+        old.get("books") == new.get("books")
+        and old.get("libraryId") == new.get("libraryId")
+        and old.get("ebookLibraryId") == new.get("ebookLibraryId")
+    )
+    if same:
+        return False, "unchanged"
+    before, after = len(old.get("books") or {}), len(new.get("books") or {})
+    if max_shrink is not None and before and after < before * (1 - max_shrink):
+        return False, (
+            f"REFUSED: the map would shrink from {before} to {after} entries "
+            f"(more than {max_shrink:.0%}); the old map was kept. Check the shelf, "
+            f"then run scripts/build_shelf_map.py by hand if the shrink is real."
+        )
+    return True, f"{before} -> {after} entries"
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Build site/shelf_book_map.json from ABS.")
     ap.add_argument("--dry-run", action="store_true", help="report without writing the file")
     ap.add_argument("--verbose", action="store_true", help="print fuzzy match signals")
+    ap.add_argument(
+        "--guarded", action="store_true",
+        help="the pipeline's mode: write only when the map changed, and refuse a shrink "
+             f"of more than {DEFAULT_MAX_SHRINK:.0%} (see decide_write)",
+    )
+    ap.add_argument(
+        "--json-summary", action="store_true",
+        help="end with one 'SHELF_MAP_JSON {...}' line for the pipeline log",
+    )
     args = ap.parse_args(argv)
 
     missing = [
@@ -581,16 +637,33 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"  unmatched       : {stats['unmatched']}   <- these render NO shelf button")
     print(f"  by kind         : audio {kinds['audio']}, ebook {kinds['ebook']}, both {kinds['both']}")
 
+    write, reason = True, "unguarded run"
+    if args.guarded:
+        write, reason = decide_write(read_map(SHELF_MAP_PATH), payload, DEFAULT_MAX_SHRINK)
+
+    written = False
     if args.dry_run:
-        print(f"\n[DRY RUN] would write {len(books)} entries to {SHELF_MAP_PATH}")
+        print(f"\n[DRY RUN] would {'write' if write else 'NOT write'} {len(books)} entries "
+              f"to {SHELF_MAP_PATH} ({reason})")
+    elif not write:
+        print(f"\nNot written ({reason}): {SHELF_MAP_PATH}")
     else:
         SHELF_MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
         with SHELF_MAP_PATH.open("w", encoding="utf-8") as f:
             json.dump(payload, f, indent=1, sort_keys=False, ensure_ascii=False)
             f.write("\n")
-        print(f"\nWrote {len(books)} entries to {SHELF_MAP_PATH}")
+        written = True
+        print(f"\nWrote {len(books)} entries to {SHELF_MAP_PATH} ({reason})")
         print(f"  stamped generatedAt={payload['generatedAt']}")
 
+    if args.json_summary:
+        print("SHELF_MAP_JSON " + json.dumps({
+            "written": written,
+            "refused": reason.startswith("REFUSED"),
+            "reason": reason,
+            "entries": len(books),
+            "unmatched": stats["unmatched"],
+        }))
     return 0
 
 

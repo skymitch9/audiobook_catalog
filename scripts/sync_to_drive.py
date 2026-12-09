@@ -2017,11 +2017,24 @@ def _run_pipeline_body(
             # this path none of them ran. The detail line is still written —
             # the sweep really did run, and that is a real result.
             _run_estate_steps(mark_link_step=False)
-            # F1: the idle path never commits, but it IS the self-healing pass
-            # for a push that failed on an earlier busy run. Without this, a
-            # commit stranded local-only stays unpushed until the next NEW book
-            # arrives — days, if the library is quiet. Retry it here.
-            idle_publish_ok = _push_pending_commits()
+            # STEP 5.85 on the IDLE path, and this is the path that matters for
+            # it: a book reaches the shelf (Drive -> the shelf's own pull) a
+            # cycle or more AFTER the cycle that uploaded it, so the map gains
+            # that book on a later cycle that usually uploads nothing. When it
+            # changed, this path commits (same allowlist, same marker, so
+            # auto-promote carries it to prod) — the one idle commit there is.
+            if _run_shelf_map():
+                # ⚠️ Not the STEP 6 banner text: tests split this file on that
+                # exact string to find the BUSY path's block.
+                print("\n[STEP 5.85] The shelf links map changed: committing it...")
+                idle_publish_ok = _auto_commit_and_push()
+            else:
+                # F1: otherwise the idle path never commits, but it IS the
+                # self-healing pass for a push that failed on an earlier busy
+                # run. Without this, a commit stranded local-only stays unpushed
+                # until the next NEW book arrives — days, if the library is
+                # quiet. Retry it here.
+                idle_publish_ok = _push_pending_commits()
         else:
             idle_publish_ok = True
         print("=" * 60)
@@ -2254,6 +2267,10 @@ def _run_pipeline_body(
 
         # STEP 5.75 + 5.8 — the ebook files, then the manifest that names them.
         _sync_ebook_shelf()
+
+        # STEP 5.85 — the shelf links map, BEFORE STEP 6 so a changed map
+        # rides this cycle's commit. Ungated for the 5.7/5.8 reason above.
+        _run_shelf_map()
 
     # STEP 5.9 (the on-demand audio ingest queue for the in-browser player) was
     # RETIRED 2026-10-16 with the player — owner: "decom the listen to
@@ -3260,6 +3277,59 @@ def _run_shelf_collections() -> None:
         print(f"  [WARN] Shelf collections failed (exit {proc.returncode}): {tail[0]}")
 
 
+SHELF_MAP_SCRIPT = PROJECT_ROOT / "scripts" / "build_shelf_map.py"
+SHELF_MAP_TIMEOUT_S = 300
+
+
+def _run_shelf_map() -> bool:
+    """STEP 5.85 — rebuild site/shelf_book_map.json, the catalogue → shelf join
+    behind every "on the shelf" button. Returns True only when the file was
+    rewritten, so the caller knows there is something to commit.
+
+    Owner ask 2026-12-08 ("Yes, build it"). Until then NOTHING rebuilt the map:
+    six hand commits in its whole history (08-22 .. 12-08), and 103 catalogue
+    books had gone seven weeks without a button. It runs on BOTH paths for the
+    reason STEP 8b does, and a sharper one: the shelf pulls a new book from
+    Drive on its own schedule, so the cycle that uploads a book almost never
+    sees it on the shelf. The map catches up on a LATER cycle — usually an
+    idle one, which is why the idle path commits when this returns True.
+
+    `--guarded`: writes only when the entries changed (generatedAt alone never
+    makes a commit) and refuses a shrink of more than 5% (build_shelf_map
+    .decide_write). Soft and never raises: a failure WARNs, the old map stays,
+    and the next cycle retries."""
+    print("\n[STEP 5.85] Shelf links map (catalogue -> shelf buttons)...")
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        proc = proc_tree.run(
+            [sys.executable, str(SHELF_MAP_SCRIPT), "--guarded", "--json-summary"],
+            cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=SHELF_MAP_TIMEOUT_S,
+        )
+    except Exception as e:  # noqa: BLE001 — independent failure domain
+        print(f"  [WARN] Shelf links map did not run: {e}")
+        return False
+    summary = None
+    for line in (proc.stdout or "").splitlines():
+        if line.startswith("SHELF_MAP_JSON "):
+            try:
+                summary = json.loads(line[len("SHELF_MAP_JSON "):])
+            except ValueError:
+                summary = None
+    if proc.returncode != 0 or summary is None:
+        tail = (proc.stdout or proc.stderr or "").strip().splitlines()[-1:] or ["no output"]
+        print(f"  [WARN] Shelf links map failed (exit {proc.returncode}): {tail[0]}")
+        return False
+    if summary.get("refused"):
+        print(f"  [WARN] {summary.get('reason')}")
+        return False
+    verb = "written" if summary.get("written") else "not written"
+    print(f"  {summary.get('entries')} entries, {summary.get('unmatched')} unmatched; "
+          f"{verb} ({summary.get('reason')})")
+    return bool(summary.get("written"))
+
+
 AUTHOR_IMAGES_SCRIPT = PROJECT_ROOT / "scripts" / "set_author_images.py"
 AUTHOR_IMAGES_TIMEOUT_S = 900
 
@@ -4001,6 +4071,9 @@ def _auto_commit_and_push() -> bool:
             "site/covers_manifest.json", "site/covers-base.js",
             "site/stats.html", "site/chapters.json", "site/content_warnings.json",
             "site/additions_log.json", "site/ebooks_status.json", "author_drive_map.json",
+            # STEP 5.85 (2026-12-08). Titles + slugs only, no item ids, no
+            # authors (tests/test_shelf_map.py fences both).
+            "site/shelf_book_map.json",
         ]
         proc_tree.run(
             ["git", "add", *_ALLOWLIST],

@@ -144,6 +144,8 @@ def test_auto_commit_git_add_allowlist_unchanged(monkeypatch):
         "site/covers_manifest.json", "site/covers-base.js",
         "site/stats.html", "site/chapters.json", "site/content_warnings.json",
         "site/additions_log.json", "site/ebooks_status.json", "author_drive_map.json",
+        # STEP 5.85 (2026-12-08): the shelf links map ships by itself.
+        "site/shelf_book_map.json",
     ]
     # site/ebooks.html joined _ALLOWLIST in 23761c3 ("ship site/ebooks.html
     # like index.html"); this assertion had not been updated and was failing on

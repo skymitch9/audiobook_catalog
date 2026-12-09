@@ -32,9 +32,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from build_shelf_map import (  # noqa: E402
+    DEFAULT_MAX_SHRINK,
     book_id_from_title,
     build_books_block,
+    decide_write,
     media_kind,
+    read_map,
 )
 
 SLUG_CASES = json.loads(
@@ -281,3 +284,53 @@ def test_shipped_map_has_the_current_shape_and_a_build_stamp():
         assert slug == book_id_from_title(slug), f"key {slug!r} is not a normalised slug"
         assert entry["t"], f"{slug} has no ABS title to search for"
         assert entry["m"] in ("audio", "ebook", "both")
+
+
+# ---------------------------------------------------------------------------
+# The write guard (pipeline STEP 5.85, 2026-12-08)
+# ---------------------------------------------------------------------------
+def _map(n, lib="L1", ebook="E1", stamp="2026-12-08T00:00:00Z"):
+    return {
+        "generatedAt": stamp, "libraryId": lib, "ebookLibraryId": ebook,
+        "books": {f"book-{i}": {"t": f"Book {i}", "m": "audio"} for i in range(n)},
+    }
+
+
+def test_a_new_time_stamp_alone_is_not_a_change():
+    """The pipeline runs this every cycle; a stamp-only write would commit and
+    promote on every idle run."""
+    write, reason = decide_write(_map(100), _map(100, stamp="2026-12-09T08:00:00Z"), DEFAULT_MAX_SHRINK)
+    assert (write, reason) == (False, "unchanged")
+
+
+def test_growth_is_written():
+    write, reason = decide_write(_map(1115), _map(1218), DEFAULT_MAX_SHRINK)
+    assert write and reason == "1115 -> 1218 entries"
+
+
+def test_a_small_shrink_is_written():
+    assert decide_write(_map(100), _map(96), DEFAULT_MAX_SHRINK)[0] is True
+
+
+def test_a_large_shrink_is_refused_and_says_so():
+    write, reason = decide_write(_map(1218), _map(600), DEFAULT_MAX_SHRINK)
+    assert write is False
+    assert reason.startswith("REFUSED") and "1218 to 600" in reason
+
+
+def test_an_unguarded_caller_may_shrink():
+    assert decide_write(_map(1218), _map(600), None)[0] is True
+
+
+def test_a_changed_entry_or_library_is_a_change():
+    old, new = _map(10), _map(10)
+    new["books"]["book-3"]["m"] = "both"
+    assert decide_write(old, new, DEFAULT_MAX_SHRINK)[0] is True
+    assert decide_write(_map(10), _map(10, ebook=None), DEFAULT_MAX_SHRINK)[0] is True
+
+
+def test_no_map_on_disk_is_written(tmp_path):
+    assert read_map(tmp_path / "absent.json") is None
+    (tmp_path / "junk.json").write_text("{not json", encoding="utf-8")
+    assert read_map(tmp_path / "junk.json") is None
+    assert decide_write(None, _map(5), DEFAULT_MAX_SHRINK) == (True, "no readable map on disk")
