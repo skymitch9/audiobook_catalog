@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-09T02:35:26Z",
+ "generatedAt": "2026-12-09T08:42:27Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -617,6 +617,10 @@
   },
   "bromantasy": {
    "t": "Bromantasy",
+   "m": "audio"
+  },
+  "bronze-rank-brewer": {
+   "t": "Bronze Rank Brewer",
    "m": "audio"
   },
   "bunny-girl-evolution-1-a-monster-evolution-litrpg": {
@@ -2923,6 +2927,10 @@
    "t": "Savage Fae",
    "m": "audio"
   },
+  "savannah-a-litrpg-adventure-system-universe-book-3": {
+   "t": "Savannah: A LitRPG Adventure (System Universe, Book 3)",
+   "m": "audio"
+  },
   "save-a-horse-keep-the-cowboy-summer-lovin-collection": {
    "t": "Save a Horse, Keep the Cowboy: Summer Lovin' Collection",
    "m": "audio"
@@ -4231,6 +4239,10 @@
    "t": "The Primal Hunter 15: A LitRPG Adventure",
    "m": "audio"
   },
+  "the-primal-hunter-16-a-litrpg-adventure": {
+   "t": "The Primal Hunter 16: A LitRPG Adventure",
+   "m": "audio"
+  },
   "the-primal-hunter-2-a-litrpg-adventure": {
    "t": "The Primal Hunter 2",
    "m": "audio"
@@ -4515,6 +4527,10 @@
    "t": "Threshing Day (Wing and Claw Collection)",
    "m": "audio"
   },
+  "throne-in-the-dark": {
+   "t": "Throne in the Dark",
+   "m": "audio"
+  },
   "throne-of-glass-throne-of-glass-book-1": {
    "t": "Throne of Glass",
    "m": "audio"
@@ -4537,6 +4553,10 @@
   },
   "to-play-with-magic-the-forerunner-initiative-book-1": {
    "t": "To Play with Magic",
+   "m": "audio"
+  },
+  "torith-system-universe-book-2": {
+   "t": "Torith: System Universe, Book 2",
    "m": "audio"
   },
   "tourist-season-the-seasons-of-carnage-trilogy-book-1": {
