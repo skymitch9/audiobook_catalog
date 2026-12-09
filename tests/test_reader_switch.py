@@ -94,3 +94,16 @@ def test_no_reader_code_was_deleted() -> None:
         "site/ebook-notes.js", "site/static/pdfjs",
     ):
         assert (REPO / rel).exists(), rel
+
+
+def test_the_switch_is_TRACKED_IN_GIT_not_merely_on_disk() -> None:
+    """deploy.yml ships the COMMITTED site/ tree. An untracked reader-config.js
+    would 404 in production, which reads as OFF — and flipping it back would
+    then do nothing there."""
+    import subprocess
+
+    out = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "site/reader-config.js"],
+        cwd=REPO, capture_output=True, text=True,
+    )
+    assert out.returncode == 0, "site/reader-config.js is not tracked in git"
