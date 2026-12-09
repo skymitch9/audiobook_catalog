@@ -35,7 +35,9 @@ from build_shelf_map import (  # noqa: E402
     DEFAULT_MAX_SHRINK,
     book_id_from_title,
     build_books_block,
+    build_ebook_anchors,
     decide_write,
+    load_ebook_rows,
     media_kind,
     read_map,
 )
@@ -334,3 +336,164 @@ def test_no_map_on_disk_is_written(tmp_path):
     (tmp_path / "junk.json").write_text("{not json", encoding="utf-8")
     assert read_map(tmp_path / "junk.json") is None
     assert decide_write(None, _map(5), DEFAULT_MAX_SHRINK) == (True, "no readable map on disk")
+
+
+# ---------------------------------------------------------------------------
+# The READ join (2026-12-08): ebook manifest rows -> ebookAnchors
+# ---------------------------------------------------------------------------
+def _ebook_row(anchor, title, fmt="epub", audiobook_title=None):
+    return {"anchor": anchor, "title": title, "format": fmt, "audiobook_title": audiobook_title}
+
+
+def test_an_ebook_in_the_ebooks_library_is_anchored_as_ebook():
+    anchors, stats = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "Unsouled")],
+        [_item("e1", "Unsouled", ebook="epub")],
+        [],
+        {},
+    )
+    assert anchors == {"b-000000000001": "ebook"}
+    assert stats == {"rows": 1, "ebook": 1, "audio": 0, "none": 0}
+
+
+def test_the_map_carries_NO_title_and_NO_item_id():
+    """🔴 shelf_book_map.json is PUBLIC and ebook titles stay off public pages,
+    so the Read join publishes the opaque anchor and nothing else."""
+    anchors, _ = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "A Secret Ebook Title")],
+        [_item("item-uuid-1", "A Secret Ebook Title", ebook="epub")],
+        [],
+        {},
+    )
+    blob = json.dumps(anchors)
+    assert "Secret" not in blob and "secret" not in blob
+    assert "item-uuid-1" not in blob
+
+
+def test_slug_equal_but_not_string_equal_is_NOT_anchored():
+    """The page searches by the row's OWN title, so only a title that equals
+    the ABS title (case-folded) is a guaranteed hit. A slug-only match would
+    risk a link into an empty search — constraint 3."""
+    anchors, stats = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "Under Ashen Skies- MM")],
+        [_item("e1", "Under Ashen Skies - MM", ebook="epub")],
+        [],
+        {},
+    )
+    assert anchors == {}
+    assert stats["none"] == 1
+
+
+def test_case_and_spacing_differences_still_anchor():
+    anchors, _ = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "the  way of KINGS")],
+        [_item("e1", "The Way of Kings", ebook="epub")],
+        [],
+        {},
+    )
+    assert anchors == {"b-000000000001": "ebook"}
+
+
+def test_a_different_format_or_a_missing_husk_is_not_a_readable_copy():
+    anchors, _ = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "Dreamer", fmt="pdf"),
+         _ebook_row("b-000000000002", "Bloodline")],
+        [_item("e1", "Dreamer", ebook="epub"),
+         _item("e2", "Bloodline", ebook="epub", missing=True)],
+        [],
+        {},
+    )
+    assert anchors == {}
+
+
+def test_a_companion_pdf_riding_an_audiobook_is_anchored_as_audio():
+    """Measured 2026-12-08: 26 PDFs exist on the shelf only as the ebook of an
+    AUDIO-library item; that item's page has a Read button."""
+    books = {"mistborn-the-final-empire": {"t": "Mistborn: The Final Empire", "m": "both"}}
+    anchors, stats = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "mistborn_map", fmt="pdf",
+                    audiobook_title="Mistborn: The Final Empire")],
+        [],
+        [_item("a1", "Mistborn: The Final Empire", tracks=40, ebook="pdf")],
+        books,
+    )
+    assert anchors == {"b-000000000001": "audio"}
+    assert stats["audio"] == 1
+
+
+def test_an_audiobook_WITHOUT_the_file_gives_no_read_link():
+    """An audio-only hit must never become Read: its page has no Read button."""
+    books = {"unsouled": {"t": "Unsouled", "m": "audio"}}
+    anchors, stats = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "Unsouled extras", fmt="pdf", audiobook_title="Unsouled")],
+        [],
+        [_item("a1", "Unsouled", tracks=10)],
+        books,
+    )
+    assert anchors == {}
+    assert stats["none"] == 1
+
+
+def test_the_ebooks_library_wins_over_a_riding_copy():
+    books = {"dreamer": {"t": "Dreamer", "m": "both"}}
+    anchors, _ = build_ebook_anchors(
+        [_ebook_row("b-000000000001", "Dreamer", audiobook_title="Dreamer")],
+        [_item("e1", "Dreamer", ebook="epub")],
+        [_item("a1", "Dreamer", tracks=3, ebook="epub")],
+        books,
+    )
+    assert anchors == {"b-000000000001": "ebook"}
+
+
+def test_junk_rows_are_skipped_not_fatal():
+    anchors, stats = build_ebook_anchors(
+        [None, {}, {"anchor": "b-1"}, _ebook_row("", "No anchor")],
+        [_item("e1", "No anchor", ebook="epub")],
+        [],
+        {},
+    )
+    assert anchors == {} and stats["rows"] == 0
+
+
+def test_an_unreadable_manifest_is_None_not_empty(tmp_path):
+    """None makes main() carry the previous anchors forward; an empty list
+    would publish a map with every Read link gone."""
+    assert load_ebook_rows(tmp_path / "absent.json") is None
+    (tmp_path / "junk.json").write_text("{not json", encoding="utf-8")
+    assert load_ebook_rows(tmp_path / "junk.json") is None
+    (tmp_path / "ok.json").write_text(json.dumps({"ebooks": [{"anchor": "b-1"}]}), encoding="utf-8")
+    assert load_ebook_rows(tmp_path / "ok.json") == [{"anchor": "b-1"}]
+
+
+def _anchored(n_books, n_anchors):
+    m = _map(n_books)
+    m["ebookAnchors"] = {f"b-{i:012x}": "ebook" for i in range(n_anchors)}
+    return m
+
+
+def test_new_read_links_alone_are_a_change():
+    """⚠️ Without this the guarded pipeline run calls the first anchored map
+    "unchanged" and never ships it."""
+    write, reason = decide_write(_map(100), _anchored(100, 200), DEFAULT_MAX_SHRINK)
+    assert write is True
+    assert "0 -> 200 ebook read links" in reason
+
+
+def test_unchanged_read_links_are_not_a_change():
+    assert decide_write(_anchored(100, 200), _anchored(100, 200), DEFAULT_MAX_SHRINK) == (False, "unchanged")
+
+
+def test_a_large_shrink_of_read_links_is_refused():
+    write, reason = decide_write(_anchored(100, 200), _anchored(100, 10), DEFAULT_MAX_SHRINK)
+    assert write is False
+    assert reason.startswith("REFUSED") and "200 to 10" in reason
+
+
+@pytest.mark.skipif(not SHELF_MAP.exists(), reason="shelf_book_map.json not generated here")
+def test_shipped_read_links_are_anchors_only():
+    """The public file's Read block must be opaque anchors and a place name —
+    never a title, never an item id."""
+    payload = json.loads(SHELF_MAP.read_text(encoding="utf-8"))
+    for anchor, where in (payload.get("ebookAnchors") or {}).items():
+        assert re.fullmatch(r"b-[0-9a-f]{12}", anchor), anchor
+        assert where in ("ebook", "audio")

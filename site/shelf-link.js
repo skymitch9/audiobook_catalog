@@ -5,8 +5,9 @@
  * on every book") says it in as many words: *"Do not duplicate the join. The
  * reader-port item needs the same mapping. One canonical implementation, used
  * by both, or they will drift and disagree about which book is which."*
- * Today that is the book modal on `index.html` and the card on `ebooks.html`;
- * next it is the EPUB/PDF reader port. If you are about to write
+ * Today that is the book modal on `index.html` and the card on `ebooks.html`,
+ * including the card's Read action since the reader port (2026-12-08,
+ * `shelfReadLinkFor` at the bottom of this file). If you are about to write
  * `shelf.heygabi.ai` into another file, import from here instead.
  *
  * ── THE THREE RECORDED CONSTRAINTS THIS FILE EXISTS TO HONOUR ──────────────
@@ -108,7 +109,11 @@ export function shelfSearchUrl(query, libraryId) {
  *
  *   legacy (shipped through 2026-09-02):  { "<slug>": "<abs-uuid>" }
  *   current:  { generatedAt, libraryId, ebookLibraryId, books: {
- *                "<slug>": { "t": "<ABS title>", "m": "audio"|"ebook"|"both" } } }
+ *                "<slug>": { "t": "<ABS title>", "m": "audio"|"ebook"|"both" } },
+ *              ebookAnchors: { "<ebook manifest anchor>": "ebook"|"audio" } }
+ *
+ * `ebookAnchors` (2026-12-08) is optional: a map built before it existed has
+ * none, and every ebook then simply gets no shelf Read link (constraint 3).
  *
  * A browser holding a cached copy of the legacy file must not lose its shelf
  * buttons the moment this module ships — the two deploy independently. From a
@@ -118,7 +123,8 @@ export function shelfSearchUrl(query, libraryId) {
  *
  * @param {any} raw parsed JSON, or null/undefined
  * @returns {{generatedAt: string|null, libraryId: string, ebookLibraryId: string|null,
- *            books: Object<string, {t: string|null, m: string}>}}
+ *            books: Object<string, {t: string|null, m: string}>,
+ *            ebookAnchors: Object<string, 'ebook'|'audio'>}}
  */
 export function normalizeShelfMap(raw) {
   const empty = {
@@ -126,6 +132,7 @@ export function normalizeShelfMap(raw) {
     libraryId: AUDIO_LIBRARY_ID,
     ebookLibraryId: EBOOK_LIBRARY_ID,
     books: {},
+    ebookAnchors: {},
   };
   if (!raw || typeof raw !== 'object') return empty;
 
@@ -151,6 +158,7 @@ export function normalizeShelfMap(raw) {
       ebookLibraryId: typeof raw.ebookLibraryId === 'string' && raw.ebookLibraryId
         ? raw.ebookLibraryId : EBOOK_LIBRARY_ID,
       books,
+      ebookAnchors: normalizeEbookAnchors(raw.ebookAnchors),
     };
   }
 
@@ -164,6 +172,20 @@ export function normalizeShelfMap(raw) {
     }
   }
   return { ...empty, books };
+}
+
+/**
+ * Keep only well-formed `anchor -> 'ebook'|'audio'` pairs. Anything else is
+ * dropped, not guessed at, so a junk value can never become a link.
+ */
+function normalizeEbookAnchors(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const anchor of Object.keys(raw)) {
+    const where = raw[anchor];
+    if (anchor && (where === 'ebook' || where === 'audio')) out[anchor] = where;
+  }
+  return out;
 }
 
 /**
@@ -216,5 +238,79 @@ export function shelfLinkFor(title, map) {
     title: 'Opens Audiobookshelf in a new tab — ' + ACCESS_NOTE,
     media: entry.m,
     query,
+  };
+}
+
+/**
+ * The READ join (2026-12-08): one row of the GATED ebook manifest → the
+ * Audiobookshelf search that holds a READABLE copy of that file.
+ *
+ * Owner, 2026-12-08: *"yes, move them all to the shelf and turn off our built
+ * in reader"*. Every ebook "Read" uses this while `site/reader-config.js` has
+ * the built-in reader off.
+ *
+ * ⚠️ WHY NOT `shelfLinkFor`. That join answers "is this BOOK on the shelf",
+ * and for a book held as audio + epub it searches the AUDIO library, which
+ * finds the audiobook, whose page has no Read button. Measured 2026-12-08:
+ * 45 of the 50 EPUBs it linked would have landed there. Reading needs "where
+ * is THIS FILE readable", which only the map's `ebookAnchors` says:
+ *
+ *   'ebook' — the file is its own item in the Ebooks library, under exactly
+ *             this row's title (scripts/build_shelf_map.py checks the titles
+ *             are equal before it publishes the anchor). Searched by the
+ *             row's own title, which arrives through the gated manifest.
+ *   'audio' — the file rides on an audiobook item as that item's ebook (the
+ *             companion PDFs). Searched in the Audio library by the map's ABS
+ *             title for the row's `audiobook_title`; that item's page has a
+ *             Read button because it carries the file.
+ *   absent  — null. Constraint 3: no counterpart, no link.
+ *
+ * ⚠️ WHY ANCHORS AND NOT TITLES. shelf_book_map.json is PUBLIC (tracked in a
+ * public repo, served without a sign-in) and ebook titles stay off public
+ * pages, which is why site/ebooks.json is gitignored. The anchor is an opaque
+ * hash of the file's path (`ebook_anchor` in build_ebook_manifest.py), so the
+ * public file says only "this hash is on the shelf". The TITLE the search
+ * needs comes from the gated manifest row the caller already holds.
+ *
+ * ⚠️ ABS 2.37.1 HAS NO READER URL. Its e-reader is an overlay the item page
+ * opens with a Vuex commit (`showEReader`), with no route and no query
+ * parameter, and item ids are not stable (constraint 1). So the link is the
+ * search, and the reader presses the book, then Read.
+ *
+ * @param {{anchor?: string, title?: string, audiobook_title?: string}} book
+ *        one row of the gated ebook manifest
+ * @param {object} map the value returned by {@link normalizeShelfMap}
+ * @returns {null | {href: string, label: string, note: string, title: string,
+ *                   media: string, query: string, library: 'ebook'|'audio'}}
+ */
+export function shelfReadLinkFor(book, map) {
+  if (!book || !book.anchor || !map || !map.ebookAnchors) return null;
+  const where = map.ebookAnchors[book.anchor];
+
+  let query = null;
+  let lib = null;
+  if (where === 'ebook') {
+    // No Ebooks library id means nowhere to search. Refuse rather than fall
+    // back to the Audio library, which does not hold the file.
+    lib = map.ebookLibraryId || null;
+    query = book.title || null;
+  } else if (where === 'audio') {
+    const entry = map.books && map.books[bookIdFromTitle(book.audiobook_title || '')];
+    if (entry) {
+      lib = map.libraryId;
+      query = entry.t || book.audiobook_title;
+    }
+  }
+  if (!query || !lib) return null;
+
+  return {
+    href: shelfSearchUrl(query, lib),
+    label: SHELF_LABELS.ebook,
+    note: ACCESS_NOTE,
+    // ⚠️ Constraint 2, as on every other link this module makes.
+    title: 'Opens Audiobookshelf in a new tab — ' + ACCESS_NOTE,
+    media: 'ebook',
+    query,
+    library: where,
   };
 }

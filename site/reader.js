@@ -1563,21 +1563,37 @@ wireGlobalFailureReporting();
 // first. The address bar already carries `?b=`, so the same book comes back.
 faultRetryEl?.addEventListener('click', () => window.location.reload());
 
-try {
-  app = initializeApp(FIREBASE_CONFIG);
-  db = getFirestore(app);
-  mountAccountModal(db, app, el('identity-bar'));
-} catch (e) {
-  console.warn('[reader] identity failed to initialise:', e);
+// ⚠️ THE BUILT-IN READER SWITCH (owner, 2026-12-08: "turn off our built in
+// reader. dont delete any code yet"). site/reader-config.js, loaded in <head>,
+// sets it; strict `=== true`, so a missing file reads as OFF. While OFF this
+// page signs nobody in, fetches no manifest and opens no book: it says where
+// reading went and offers the way back to the ebooks page. Nothing else in
+// this file changed, so flipping the switch back restores the reader whole.
+const READER_OFF = window.ESTATE_BUILT_IN_READER !== true;
+
+if (READER_OFF) {
   closed(
-    'The reader could not check your sign-in',
-    'Sign-in did not load, so the reader cannot tell who you are. This is a loading problem on our side, not a decision about you — try a refresh, and if it keeps happening tell Mitch.',
+    'Books open in Audiobookshelf now',
+    'This reader is switched off. Go back to the ebooks page and press “Read on the shelf” on the book; it opens in Audiobookshelf in a new tab.',
   );
+} else {
+  try {
+    app = initializeApp(FIREBASE_CONFIG);
+    db = getFirestore(app);
+    mountAccountModal(db, app, el('identity-bar'));
+  } catch (e) {
+    console.warn('[reader] identity failed to initialise:', e);
+    closed(
+      'The reader could not check your sign-in',
+      'Sign-in did not load, so the reader cannot tell who you are. This is a loading problem on our side, not a decision about you — try a refresh, and if it keeps happening tell Mitch.',
+    );
+  }
 }
 
 // A blocked or very slow gstatic must not leave "Checking your sign-in…" on
-// screen forever — the shelf's backstop, ported.
-let resolved = false;
+// screen forever — the shelf's backstop, ported. (Pre-resolved while the
+// reader is off: there is no sign-in to wait for.)
+let resolved = READER_OFF;
 const backstop = setTimeout(() => {
   if (resolved) return;
   resolved = true;
@@ -1653,4 +1669,4 @@ async function boot() {
   await openBook(anchor);
 }
 
-handleRedirectResult(app).catch(() => {}).then(boot);
+if (!READER_OFF) handleRedirectResult(app).catch(() => {}).then(boot);

@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs';
 import {
   SHELF_ORIGIN, SHELF_APP, AUDIO_LIBRARY_ID, ACCESS_NOTE,
   bookIdFromTitle, shelfSearchUrl, normalizeShelfMap, shelfLinkFor,
-  SHELF_LABELS, shelfLabelFor,
+  SHELF_LABELS, shelfLabelFor, shelfReadLinkFor,
 } from '../shelf-link.js';
 
 /** Shared with pytest — see tests/fixtures/slug_cases.json's own header. */
@@ -229,4 +229,94 @@ describe('the slug is the estate-wide one, not a fourth copy of it', () => {
       expect(bookIdFromTitle(title)).toBe(slug);
     },
   );
+});
+
+// ── The READ join (2026-12-08, the reader port) ────────────────────────────
+// Owner: "move them all to the shelf and turn off our built in reader".
+describe('shelfReadLinkFor — where an ebook FILE is readable on the shelf', () => {
+  const EBOOKS_LIB = '340b8d35-6f4f-4551-9912-66dd3b58956b';
+  const RAW = {
+    generatedAt: '2026-12-08T00:00:00Z',
+    libraryId: AUDIO_LIBRARY_ID,
+    ebookLibraryId: EBOOKS_LIB,
+    books: {
+      'isles-of-the-emberdark': { t: 'Isles of the Emberdark', m: 'both' },
+      'mistborn-the-final-empire': { t: 'Mistborn: The Final Empire', m: 'both' },
+    },
+    ebookAnchors: {
+      'b-000000000001': 'ebook',
+      'b-000000000002': 'audio',
+      'b-000000000003': 'bogus',
+    },
+  };
+  const map = normalizeShelfMap(RAW);
+
+  it('searches the EBOOKS library by the row\'s own title, in a new tab, naming the sign-in', () => {
+    const link = shelfReadLinkFor(
+      { anchor: 'b-000000000001', title: 'Isles of the Emberdark', audiobook_title: 'Isles of the Emberdark' },
+      map,
+    );
+    expect(link.href).toBe(shelfSearchUrl('Isles of the Emberdark', EBOOKS_LIB));
+    expect(link.library).toBe('ebook');
+    expect(link.label).toBe(SHELF_LABELS.ebook);
+    expect(link.title).toContain(ACCESS_NOTE);
+    expect(link.title).toContain('new tab');
+  });
+
+  it('never sends an audio+epub book to the AUDIO library (the shelfLinkFor trap)', () => {
+    // shelfLinkFor answers "is the BOOK here" and, for m:'both', searches the
+    // Audio library, whose item has no Read button. The read join must not.
+    const read = shelfReadLinkFor({ anchor: 'b-000000000001', title: 'Isles of the Emberdark' }, map);
+    expect(read.href).toContain(encodeURIComponent(EBOOKS_LIB));
+    expect(read.href).not.toContain(encodeURIComponent(AUDIO_LIBRARY_ID));
+  });
+
+  it('sends a companion PDF to the audiobook item that carries it, by its ABS title', () => {
+    const link = shelfReadLinkFor(
+      { anchor: 'b-000000000002', title: 'mistborn_map', audiobook_title: 'Mistborn: The Final Empire' },
+      map,
+    );
+    expect(link.href).toBe(shelfSearchUrl('Mistborn: The Final Empire', AUDIO_LIBRARY_ID));
+    expect(link.library).toBe('audio');
+  });
+
+  it('returns null — no link — for an anchor the shelf does not hold (constraint 3)', () => {
+    expect(shelfReadLinkFor({ anchor: 'b-ffffffffffff', title: 'Not There' }, map)).toBeNull();
+    expect(shelfReadLinkFor({ anchor: 'b-000000000003', title: 'Junk value' }, map)).toBeNull();
+    expect(shelfReadLinkFor({ title: 'No anchor' }, map)).toBeNull();
+    expect(shelfReadLinkFor(null, map)).toBeNull();
+    expect(shelfReadLinkFor({ anchor: 'b-000000000001', title: 'x' }, null)).toBeNull();
+  });
+
+  it('returns null for an "audio" anchor whose audiobook has no map entry', () => {
+    expect(shelfReadLinkFor(
+      { anchor: 'b-000000000002', title: 'x', audiobook_title: 'Some Other Book' }, map,
+    )).toBeNull();
+  });
+
+  it('refuses an "ebook" anchor when the map names no Ebooks library, rather than searching Audio', () => {
+    const noLib = normalizeShelfMap({ ...RAW, ebookLibraryId: null });
+    expect(shelfReadLinkFor({ anchor: 'b-000000000001', title: 'Isles of the Emberdark' }, noLib)).toBeNull();
+  });
+
+  it('never emits an /item/ link (constraint 1)', () => {
+    for (const anchor of Object.keys(RAW.ebookAnchors)) {
+      const link = shelfReadLinkFor(
+        { anchor, title: 'T', audiobook_title: 'Mistborn: The Final Empire' }, map,
+      );
+      if (link) expect(link.href).not.toContain('/item/');
+    }
+  });
+
+  it('a map with no ebookAnchors (older build, or the legacy shape) links nothing', () => {
+    expect(normalizeShelfMap(CURRENT).ebookAnchors).toEqual({});
+    expect(normalizeShelfMap(LEGACY).ebookAnchors).toEqual({});
+    expect(normalizeShelfMap(null).ebookAnchors).toEqual({});
+    expect(shelfReadLinkFor({ anchor: 'b-000000000001', title: 'Unsouled' }, normalizeShelfMap(CURRENT))).toBeNull();
+  });
+
+  it('keeps only well-formed anchor values', () => {
+    expect(map.ebookAnchors).toEqual({ 'b-000000000001': 'ebook', 'b-000000000002': 'audio' });
+    expect(normalizeShelfMap({ ...RAW, ebookAnchors: ['b-1'] }).ebookAnchors).toEqual({});
+  });
 });

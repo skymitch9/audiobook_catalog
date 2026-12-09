@@ -30,8 +30,23 @@ OUTPUT SHAPE
       "generatedAt":    "2026-09-02T18:00:00Z",   <- staleness is visible
       "libraryId":      "<Audio library id>",
       "ebookLibraryId": "<Ebooks library id>" | null,
-      "books": { "<catalog slug>": { "t": "<ABS title>", "m": "audio"|"ebook"|"both" } }
+      "books": { "<catalog slug>": { "t": "<ABS title>", "m": "audio"|"ebook"|"both" } },
+      "ebookAnchors": { "<ebook manifest anchor>": "ebook"|"audio" }
     }
+
+`ebookAnchors` (2026-12-08, the reader port: owner, "move them all to the
+shelf and turn off our built in reader") says, for each row of the GATED
+ebook manifest `site/ebooks.json`, where that FILE is readable on the shelf:
+'ebook' = its own item in the Ebooks library under the same title, 'audio' =
+riding on an audiobook item as that item's ebook. `shelfReadLinkFor` in
+`site/shelf-link.js` turns it into the card's Read link.
+
+🔴 IT IS KEYED ON THE ANCHOR, NEVER THE TITLE, ON PURPOSE. This file is
+tracked in a PUBLIC repo and served without a sign-in, and ebook titles stay
+off public pages (the reason `site/ebooks.json` is gitignored). The anchor is
+`ebook_anchor()`'s opaque path hash, so the public file names no ebook; the
+page takes the title from the gated manifest it already holds. Do not
+"simplify" this into title keys.
 
 ⚠️ `site/shelf-link.js` also reads the OLD flat shape, so the two deploy
 independently and a cached browser does not lose its buttons.
@@ -80,6 +95,9 @@ import requests
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 CATALOG_CSV: Path = PROJECT_ROOT / "site" / "catalog.csv"
 SHELF_MAP_PATH: Path = PROJECT_ROOT / "site" / "shelf_book_map.json"
+#: The GATED ebook manifest (gitignored). The pipeline's STEP 1b rebuilds it
+#: before STEP 5.85 runs this script, so it is current when read here.
+EBOOK_MANIFEST_PATH: Path = PROJECT_ROOT / "site" / "ebooks.json"
 
 ABS_BASE_URL: str = os.getenv("ABS_BASE_URL", "")
 ABS_USERNAME: str = os.getenv("ABS_USERNAME", "")
@@ -507,6 +525,109 @@ def build_books_block(
 
 
 # ---------------------------------------------------------------------------
+# The READ join: ebook manifest rows -> where each FILE is readable on the shelf
+# ---------------------------------------------------------------------------
+def load_ebook_rows(path: Path) -> Optional[List[Dict]]:
+    """The gated manifest's rows, or None when it is missing or unreadable.
+
+    None is NOT "no ebooks": main() then carries the previous anchors forward
+    rather than publishing a map with every Read link gone.
+    """
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    rows = payload.get("ebooks") if isinstance(payload, dict) else None
+    return rows if isinstance(rows, list) else None
+
+
+def _title_key(title: str) -> str:
+    """Case-folded, whitespace-collapsed: the EQUALITY the search relies on."""
+    return " ".join((title or "").split()).casefold()
+
+
+def _ebook_format(abs_item: Dict) -> str:
+    return str(((abs_item.get("media") or {}).get("ebookFormat")) or "").lower()
+
+
+def build_ebook_anchors(
+    ebook_rows: List[Dict],
+    ebook_items: List[Dict],
+    audio_items: List[Dict],
+    books: Dict[str, Dict[str, str]],
+) -> Tuple[Dict[str, str], Dict[str, int]]:
+    """Return ({anchor: 'ebook'|'audio'}, stats) for the manifest's rows.
+
+    'ebook' — a real item in the EBOOKS library whose title equals the row's
+    own title (case-folded) and whose ebook format matches the file. The
+    page searches that library by the row's title, so the equality is the
+    guarantee that the search is not empty (constraint 3 in shelf-link.js).
+    Slug-equal is the join key, as everywhere else in this file; the stricter
+    string equality is the publish condition. Measured 2026-12-08: 206 of 206
+    ebook-library matches were string-equal.
+
+    'audio' — otherwise, the row's `audiobook_title` resolves to a `books`
+    entry and a real AUDIO-library item under that entry's ABS title carries
+    an ebook of the file's format (the companion PDFs: 26 on 2026-12-08). The
+    page searches the Audio library by that ABS title, and that item's page
+    has a Read button because ABS shows one whenever `media.ebookFile` is set.
+
+    No match: no anchor, so the card shows no shelf Read link.
+
+    ⚠️ Title-keyed on both sides, never an ABS item id (constraint 1), and the
+    output carries no title at all (see the header: the map is public).
+    """
+    ebooks_by_slug: Dict[str, List[Dict]] = {}
+    for item in ebook_items:
+        if is_missing(item):
+            continue
+        slug = book_id_from_title(abs_title_of(item))
+        if slug:
+            ebooks_by_slug.setdefault(slug, []).append(item)
+
+    audio_by_slug: Dict[str, List[Dict]] = {}
+    for item in audio_items:
+        if is_missing(item) or not _ebook_format(item):
+            continue
+        slug = book_id_from_title(abs_title_of(item))
+        if slug:
+            audio_by_slug.setdefault(slug, []).append(item)
+
+    anchors: Dict[str, str] = {}
+    stats: Dict[str, int] = {"rows": 0, "ebook": 0, "audio": 0, "none": 0}
+    for row in ebook_rows:
+        if not isinstance(row, dict):
+            continue
+        anchor = row.get("anchor")
+        title = (row.get("title") or "").strip()
+        fmt = str(row.get("format") or "").lower()
+        if not anchor or not fmt:
+            continue
+        stats["rows"] += 1
+
+        where = None
+        for item in ebooks_by_slug.get(book_id_from_title(title), []):
+            if _ebook_format(item) == fmt and _title_key(abs_title_of(item)) == _title_key(title):
+                where = "ebook"
+                break
+
+        if where is None and row.get("audiobook_title"):
+            entry = books.get(book_id_from_title(row["audiobook_title"]))
+            if entry and entry.get("t"):
+                for item in audio_by_slug.get(book_id_from_title(entry["t"]), []):
+                    if _ebook_format(item) == fmt:
+                        where = "audio"
+                        break
+
+        if where is None:
+            stats["none"] += 1
+        else:
+            anchors[str(anchor)] = where
+            stats[where] += 1
+    return anchors, stats
+
+
+# ---------------------------------------------------------------------------
 # The write guard — what the pipeline step (sync_to_drive.py STEP 5.85) runs
 # ---------------------------------------------------------------------------
 #: How much smaller a new map may be than the one on disk before the pipeline
@@ -536,10 +657,14 @@ def decide_write(old: Optional[Dict], new: Dict, max_shrink: Optional[float]) ->
     """
     if old is None:
         return True, "no readable map on disk"
+    # ⚠️ ebookAnchors is part of "changed" (2026-12-08). Leave it out and the
+    # pipeline's guarded run calls a map whose only news is the Read links
+    # "unchanged", and never ships them.
     same = (
         old.get("books") == new.get("books")
         and old.get("libraryId") == new.get("libraryId")
         and old.get("ebookLibraryId") == new.get("ebookLibraryId")
+        and (old.get("ebookAnchors") or {}) == (new.get("ebookAnchors") or {})
     )
     if same:
         return False, "unchanged"
@@ -550,7 +675,21 @@ def decide_write(old: Optional[Dict], new: Dict, max_shrink: Optional[float]) ->
             f"(more than {max_shrink:.0%}); the old map was kept. Check the shelf, "
             f"then run scripts/build_shelf_map.py by hand if the shrink is real."
         )
-    return True, f"{before} -> {after} entries"
+    # The same guard for the Read links: an Ebooks library that answers empty
+    # mid-scan would otherwise take every ebook's Read away in one cycle.
+    a_before = len(old.get("ebookAnchors") or {})
+    a_after = len(new.get("ebookAnchors") or {})
+    if max_shrink is not None and a_before and a_after < a_before * (1 - max_shrink):
+        return False, (
+            f"REFUSED: the ebook Read links would shrink from {a_before} to {a_after} "
+            f"(more than {max_shrink:.0%}); the old map was kept. Check the Ebooks "
+            f"library and site/ebooks.json, then run scripts/build_shelf_map.py by "
+            f"hand if the shrink is real."
+        )
+    reason = f"{before} -> {after} entries"
+    if a_before != a_after:
+        reason += f", {a_before} -> {a_after} ebook read links"
+    return True, reason
 
 
 # ---------------------------------------------------------------------------
@@ -568,6 +707,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument(
         "--json-summary", action="store_true",
         help="end with one 'SHELF_MAP_JSON {...}' line for the pipeline log",
+    )
+    ap.add_argument(
+        "--ebooks-manifest", type=Path, default=EBOOK_MANIFEST_PATH,
+        help="the gated ebook manifest to build the Read links from "
+             "(default: site/ebooks.json)",
     )
     args = ap.parse_args(argv)
 
@@ -619,12 +763,25 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     books, stats = build_books_block(catalog_rows, audio_items, ebook_items, args.verbose)
 
+    # --- the Read links (2026-12-08) ----------------------------------------
+    ebook_rows = load_ebook_rows(args.ebooks_manifest)
+    if ebook_rows is None:
+        # ⚠️ A NAMED carry-forward, never a silent drop: a missing manifest is
+        # a fault on this machine, not "the shelf has no ebooks".
+        anchors = dict((read_map(SHELF_MAP_PATH) or {}).get("ebookAnchors") or {})
+        anchor_stats = {"rows": 0, "ebook": 0, "audio": 0, "none": 0}
+        print(f"[WARN] ebook manifest unreadable ({args.ebooks_manifest}) — "
+              f"keeping the previous map's {len(anchors)} ebook read links")
+    else:
+        anchors, anchor_stats = build_ebook_anchors(ebook_rows, ebook_items, audio_items, books)
+
     now = _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0)
     payload = {
         "generatedAt": now.isoformat().replace("+00:00", "Z"),
         "libraryId": ABS_LIBRARY_ID,
         "ebookLibraryId": ABS_EBOOK_LIBRARY_ID or None,
         "books": dict(sorted(books.items())),
+        "ebookAnchors": dict(sorted(anchors.items())),
     }
 
     kinds: Dict[str, int] = {"audio": 0, "ebook": 0, "both": 0}
@@ -636,6 +793,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"  matched         : {len(books)}  (exact {stats['exact']}, fuzzy {stats['fuzzy']})")
     print(f"  unmatched       : {stats['unmatched']}   <- these render NO shelf button")
     print(f"  by kind         : audio {kinds['audio']}, ebook {kinds['ebook']}, both {kinds['both']}")
+    print(f"  ebook read links: {len(anchors)} of {anchor_stats['rows']} manifest rows "
+          f"(Ebooks library {anchor_stats['ebook']}, riding an audiobook {anchor_stats['audio']}); "
+          f"{anchor_stats['none']} unlinked   <- these render NO Read action while the built-in reader is off")
 
     write, reason = True, "unguarded run"
     if args.guarded:
@@ -663,6 +823,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             "reason": reason,
             "entries": len(books),
             "unmatched": stats["unmatched"],
+            "ebook_read_links": len(anchors),
+            "ebook_unlinked": anchor_stats["none"],
         }))
     return 0
 

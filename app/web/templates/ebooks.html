@@ -29,6 +29,9 @@
   palette is right even if scripts never run.
 -->
 <script src="static/js/theme.js"></script>
+<!-- The built-in reader switch (2026-12-08). It sets window.ESTATE_BUILT_IN_READER;
+     its header says what each setting does and how to flip it back. -->
+<script src="reader-config.js"></script>
 <title>Ebooks — The Household Shelf</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%239d4a1c'/%3E%3Cpath d='M32 18c-4.5-3.4-10.5-4.6-17-4.6v32c6.5 0 12.5 1.2 17 4.6 4.5-3.4 10.5-4.6 17-4.6v-32c-6.5 0-12.5 1.2-17 4.6z' fill='%23f6f1e6'/%3E%3Cpath d='M32 18v32' stroke='%239d4a1c' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
 <!--
@@ -726,6 +729,24 @@ h1 .tail{color:var(--accent)}
         || (b.title ? shelfJoin(b.title) : null);
   }
 
+  // ── THE BUILT-IN READER SWITCH (owner, 2026-12-08) ───────────────────────
+  // site/reader-config.js, loaded in <head>. OFF: Read opens the book in
+  // Audiobookshelf in a new tab, through `shelfReadLinkFor` in
+  // site/shelf-link.js, registered below the same way as `shelfJoin`. A book
+  // the shelf cannot open gets NO Read action — never a link into an empty
+  // search, never a link to the switched-off /read. ON: exactly the card this
+  // page drew before the switch existed.
+  //
+  // ⚠️ Strict `=== true`: a reader-config.js that failed to load reads as
+  // OFF, which is the current setting, never as a half-on state.
+  var builtInReader = window.ESTATE_BUILT_IN_READER === true;
+  var shelfReader = null;
+
+  /** The shelf's READ link for this ebook file, or null. */
+  function shelfReadLinkForBook(b) {
+    return shelfReader ? shelfReader(b) : null;
+  }
+
   // The reading card's one extension point. The AUTH module below registers a
   // function here (window.ebooksShelf.onCard) and openCard hands it the book
   // plus an empty slot; this script never learns what goes in it.
@@ -1150,7 +1171,18 @@ h1 .tail{color:var(--accent)}
     // read.html header spells out.
     var fmt = String(b.format || '').toLowerCase();
     var read = '';
-    if ((fmt === 'pdf' || fmt === 'epub') && b.anchor) {
+    if (!builtInReader) {
+      // The built-in reader is OFF (site/reader-config.js): Read is the shelf,
+      // in a new tab, or nothing. ⚠️ The "nothing" is a placeholder, not a
+      // decision: what a book the shelf cannot open should show is the
+      // owner's call (2026-12-08), and no Read action is the one rendering
+      // that is neither a dead link nor a broken button.
+      var readLink = (fmt === 'pdf' || fmt === 'epub') && b.anchor ? shelfReadLinkForBook(b) : null;
+      if (readLink) {
+        read = '<a class="eb-read" href="' + esc(readLink.href) + '" target="_blank"' +
+          ' rel="noopener" title="' + esc(readLink.title) + '">' + esc(readLink.label) + ' &#x2197;</a>';
+      }
+    } else if ((fmt === 'pdf' || fmt === 'epub') && b.anchor) {
       var shelfLink = shelfLinkForBook(b);
       if (shelfLink) {
         // ⚠️ The title attribute is where the Cloudflare Access warning lands
@@ -1333,6 +1365,16 @@ h1 .tail{color:var(--accent)}
       // Shelf button appears on this load rather than the next one.
       if (shelfJoin && allBooks.length) render();
     },
+    /**
+     * Register the shelf's READ join (site/shelf-link.js `shelfReadLinkFor`,
+     * 2026-12-08): `fn(book)` returns the link object or null. Same seam
+     * shape as `useShelfJoin`, for the same reason. Used only while the
+     * built-in reader is off; until it registers, no card draws a Read action.
+     */
+    useShelfReader: function (fn) {
+      shelfReader = typeof fn === 'function' ? fn : null;
+      if (shelfReader && allBooks.length) render();
+    },
     /** The honest failure state for a reader who IS allowed in. */
     failed: function (sentence) {
       listEl.innerHTML = '<div class="load-error">' + sentence + '</div>';
@@ -1456,7 +1498,7 @@ h1 .tail{color:var(--accent)}
   // page, the audiobook modal, and the reader port after them. See its header
   // for the three constraints it enforces (no item ids, name the Access
   // sign-in, no link without a real counterpart).
-  import { normalizeShelfMap, shelfLinkFor } from './shelf-link.js';
+  import { normalizeShelfMap, shelfLinkFor, shelfReadLinkFor } from './shelf-link.js';
   // ⚠️ CURTAIN, NOT LOCK. That module's header carries the whole argument; this
   // page takes no view of its own. The books stay gated by the estate's
   // `vis_ebooks` grant, server-side, on the manifest and on every range — on
@@ -1563,6 +1605,11 @@ h1 .tail{color:var(--accent)}
     .then((r) => (r.ok ? r.json() : null))
     .then((raw) => {
       const map = normalizeShelfMap(raw);
+      // The READ join first, and on its own test: it keys on the map's
+      // `ebookAnchors`, which can exist while `books` is empty and vice versa.
+      if (Object.keys(map.ebookAnchors).length) {
+        window.ebooksShelf.useShelfReader((book) => shelfReadLinkFor(book, map));
+      }
       if (!Object.keys(map.books).length) return;
       window.ebooksShelf.useShelfJoin((title) => shelfLinkFor(title, map));
     })
