@@ -1,10 +1,14 @@
 {
- "generatedAt": "2026-10-16T18:09:22Z",
+ "generatedAt": "2026-12-09T00:32:40Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
   "1-lifesteal-a-litrpg-adventure": {
    "t": "1% Lifesteal",
+   "m": "audio"
+  },
+  "1-lifesteal-volume-4-a-litrpg-adventure": {
+   "t": "1% Lifesteal, Volume 4: A LitRPG Adventure",
    "m": "audio"
   },
   "10-things-i-hate-about-christmas": {
@@ -95,12 +99,24 @@
    "t": "A Universe from Nothing",
    "m": "audio"
   },
+  "a-very-good-bad-idea": {
+   "t": "A Very Good Bad Idea",
+   "m": "audio"
+  },
   "a-vow-in-vengeance": {
    "t": "A Vow in Vengeance",
    "m": "audio"
   },
   "a-war-in-the-depths-a-progression-fantasy-litrpg-newly-summoned-demoness-book-2": {
    "t": "A War in the Depths: A Progression Fantasy LitRPG",
+   "m": "audio"
+  },
+  "ab-blaster": {
+   "t": "Ab Blaster",
+   "m": "audio"
+  },
+  "abandon-hope-cutters-notch-book-1": {
+   "t": "Abandon Hope: Cutters Notch, Book 1",
    "m": "audio"
   },
   "accidentally-yours-the-improbable-meet-cute-second-chances": {
@@ -119,6 +135,10 @@
    "t": "Acme",
    "m": "audio"
   },
+  "across-the-vanishing-sky-starlight-grove-book-1-unabridged": {
+   "t": "Across the Vanishing Sky (Unabridged)",
+   "m": "audio"
+  },
   "adapt-a-touch-of-power-book-2": {
    "t": "Adapt",
    "m": "audio"
@@ -135,12 +155,20 @@
    "t": "After Anatevka: Live",
    "m": "audio"
   },
+  "air-awakens-the-complete-series": {
+   "t": "Air Awakens: The Complete Series",
+   "m": "audio"
+  },
   "alchemised": {
    "t": "Alchemised",
    "m": "both"
   },
   "alchemy-and-a-cup-of-tea-tomes-tea-book-4": {
    "t": "Alchemy and a Cup of Tea",
+   "m": "audio"
+  },
+  "all-she-wants-for-christmas-a-simmering-story-of-obsession-unabridged": {
+   "t": "All She Wants for Christmas (Unabridged)",
    "m": "audio"
   },
   "all-systems-red": {
@@ -267,6 +295,10 @@
    "t": "Arcanum Unbounded: The Cosmere Collection",
    "m": "audio"
   },
+  "archmage-s-ire-the-wandering-inn-book-18": {
+   "t": "Archmage's Ire: The Wandering Inn, Book 18",
+   "m": "audio"
+  },
   "armada-a-novel": {
    "t": "Armada",
    "m": "audio"
@@ -279,12 +311,20 @@
    "t": "Arrowood",
    "m": "audio"
   },
+  "arsenal-a-divine-dungeon-series-artorian-s-archives-book-4": {
+   "t": "Arsenal: A Divine Dungeon Series: Artorian's Archives, Book 4",
+   "m": "audio"
+  },
   "artemis": {
    "t": "Artemis",
    "m": "audio"
   },
   "ascend-online-ascend-online-book-1": {
    "t": "Ascend Online",
+   "m": "audio"
+  },
+  "ascendant-a-litrpg-adventure-tower-of-somnus-book-6": {
+   "t": "Ascendant: A LitRPG Adventure (Tower of Somnus, Book 6)",
    "m": "audio"
   },
   "astrophysics-for-people-in-a-hurry": {
@@ -355,6 +395,10 @@
    "t": "Awaken Online: Retribution",
    "m": "audio"
   },
+  "awakening-horde-shieldwall-academy-book-1-unabridged": {
+   "t": "Awakening Horde (Unabridged)",
+   "m": "audio"
+  },
   "axe-druid-omnibus-books-1-3": {
    "t": "Axe Druid Omnibus: Books 1-3",
    "m": "audio"
@@ -375,6 +419,10 @@
    "t": "Azarinth Healer: Book One",
    "m": "audio"
   },
+  "azarinth-healer-book-seven-a-litrpg-adventure": {
+   "t": "Azarinth Healer Book Seven: A LitRPG Adventure",
+   "m": "audio"
+  },
   "azarinth-healer-book-six-a-litrpg-adventure": {
    "t": "Azarinth Healer, Book Six",
    "m": "audio"
@@ -385,6 +433,10 @@
   },
   "azarinth-healer-book-two": {
    "t": "Azarinth Healer: Book Two",
+   "m": "audio"
+  },
+  "bad-in-bed": {
+   "t": "Bad in Bed",
    "m": "audio"
   },
   "battle-at-avenger-s-tower-marvel-s-avengers-age-of-ultron": {
@@ -401,6 +453,10 @@
   },
   "battlefield-reclaimer-guardian-of-aster-fall-book-1": {
    "t": "Battlefield Reclaimer",
+   "m": "audio"
+  },
+  "battleforged-survivor-battleforged-book-1-unabridged": {
+   "t": "Battleforged: Survivor (Unabridged)",
    "m": "audio"
   },
   "beast-x-beauty-damsels-of-distress-book-3": {
@@ -445,6 +501,10 @@
   },
   "bibliomancer-wolfman-warlock-book-1": {
    "t": "Bibliomancer",
+   "m": "audio"
+  },
+  "big-nick-energy-a-season-of-revenge-series-standalone": {
+   "t": "Big Nick Energy: A Season of Revenge Series Standalone",
    "m": "audio"
   },
   "binding": {
@@ -499,6 +559,10 @@
    "t": "Bog Standard Isekai: Scarred",
    "m": "audio"
   },
+  "bog-standard-isekai-warbound-a-litrpg-isekai-adventure": {
+   "t": "Bog Standard Isekai: Warbound: A LitRPG Isekai Adventure",
+   "m": "both"
+  },
   "bonded-summoner-omnibus-books-1-3-a-summoner-fantasy-litrpg": {
    "t": "Bonded Summoner Omnibus: Books 1-3",
    "m": "audio"
@@ -521,6 +585,10 @@
   },
   "bound": {
    "t": "Bound",
+   "m": "audio"
+  },
+  "bram-stoker-s-dracula": {
+   "t": "Bram Stoker's Dracula",
    "m": "audio"
   },
   "branded-master-of-all-book-1": {
@@ -603,6 +671,10 @@
    "t": "Cars: Tractor Trouble",
    "m": "audio"
   },
+  "catching-fire-the-hunger-games-book-2": {
+   "t": "Hunger Games Audiobook Box Set: The Hunger Games, Catching Fire, Mockingjay, The Ballad of Songbirds and Snakes",
+   "m": "audio"
+  },
   "catgirl-doctor-the-complete-omnibus-catgirl-doctor-books-1-3": {
    "t": "Catgirl Doctor: The Complete Omnibus",
    "m": "audio"
@@ -627,6 +699,10 @@
    "t": "Chimera Summoner",
    "m": "audio"
   },
+  "christmas-staycation": {
+   "t": "Christmas Staycation",
+   "m": "both"
+  },
   "chrysalis-books-1-3-part-1-a-litrpg-adventure-box-set": {
    "t": "Chrysalis, Books 1-3: A LitRPG Adventure Box Set",
    "m": "audio"
@@ -635,8 +711,16 @@
    "t": "Cinder X Bella",
    "m": "audio"
   },
+  "circe": {
+   "t": "Circe",
+   "m": "audio"
+  },
   "city-of-light-wings-of-justice": {
    "t": "City of Light: Wings of Justice",
+   "m": "audio"
+  },
+  "click-clack-the-rattlebag-a-free-short-story-written-and-performed-by-neil-gaiman": {
+   "t": "Click-Clack the Rattlebag: A Free Short Story Written and Performed by Neil Gaiman",
    "m": "audio"
   },
   "code-name-h-l-ne-a-novel": {
@@ -685,6 +769,10 @@
   },
   "crown-of-midnight-throne-of-glass-book-2": {
    "t": "Crown of Midnight",
+   "m": "audio"
+  },
+  "crown-of-shadows-court-of-midnight-and-deception-book-1-unabridged": {
+   "t": "Crown of Shadows (Unabridged)",
    "m": "audio"
   },
   "cul-de-sac-carnage-discount-dan-s-backroom-bargains-book-2": {
@@ -759,6 +847,10 @@
    "t": "Dead Witch Walking",
    "m": "audio"
   },
+  "deadlock": {
+   "t": "Deadlock",
+   "m": "audio"
+  },
   "dear-wife-a-novel": {
    "t": "Dear Wife",
    "m": "audio"
@@ -795,6 +887,10 @@
    "t": "Deathtrap",
    "m": "audio"
   },
+  "defiance-of-the-fall-17-a-litrpg-adventure": {
+   "t": "Defiance of the Fall 17: A LitRPG Adventure",
+   "m": "audio"
+  },
   "defiance-of-the-fall-a-litrpg-adventure": {
    "t": "Defiance of the Fall",
    "m": "audio"
@@ -817,6 +913,10 @@
   },
   "demonic-devourer-demonic-devourer-book-1": {
    "t": "Demonic Devourer",
+   "m": "audio"
+  },
+  "destiny-child-of-the-sky": {
+   "t": "Destiny (Unabridged)",
    "m": "audio"
   },
   "didn-t-i-say-to-make-my-abilities-average-in-the-next-life-vol-1-light-novel": {
@@ -859,6 +959,10 @@
    "t": "Disney Pixar Cars: Hitting the Speedway",
    "m": "audio"
   },
+  "disney-pixar-toy-story-moon-menace-unabridged": {
+   "t": "Disney Pixar Toy Story: Moon Menace (Unabridged)",
+   "m": "audio"
+  },
   "disney-princess-tiana-and-her-loyal-friend": {
    "t": "Disney Princess: Tiana and Her Loyal Friend",
    "m": "audio"
@@ -869,6 +973,10 @@
   },
   "disney-villains-jaffar-fortune-teller-fiasco": {
    "t": "Disney Villains: Jaffar: Fortune Teller Fiasco",
+   "m": "audio"
+  },
+  "disney-winnie-the-pooh-and-the-ever-so-frightening-dus-torr-unabridged": {
+   "t": "Disney: Winnie the Pooh and the Ever So Frightening Dus-Torr (Unabridged)",
    "m": "audio"
   },
   "dissonance-a-litrpg-adventure-unbound-book-1": {
@@ -903,6 +1011,22 @@
    "t": "Dracula (AmazonClassics Edition)",
    "m": "both"
   },
+  "dragon-blood": {
+   "t": "Dragon Blood",
+   "m": "audio"
+  },
+  "dragon-forged": {
+   "t": "Dragon Forged",
+   "m": "audio"
+  },
+  "dragon-heart": {
+   "t": "Dragon Heart",
+   "m": "audio"
+  },
+  "dragon-mind": {
+   "t": "Dragon Mind",
+   "m": "audio"
+  },
   "dragon-s-justice": {
    "t": "Dragon's Justice",
    "m": "audio"
@@ -911,8 +1035,20 @@
    "t": "Dragon Seed",
    "m": "audio"
   },
+  "dragon-skin": {
+   "t": "Dragon Skin",
+   "m": "audio"
+  },
   "dragon-slayer-book-1": {
    "t": "Dragon Slayer Book 1",
+   "m": "audio"
+  },
+  "dragon-touched": {
+   "t": "Dragon Touched",
+   "m": "audio"
+  },
+  "dragonfall-dragon-scales-book-1": {
+   "t": "Dragonfall: Dragon Scales, Book 1",
    "m": "audio"
   },
   "dragons-heists-and-other-retirement-plans-hornsboggle-dodge-book-1": {
@@ -1007,6 +1143,10 @@
    "t": "Eight: Undaunted",
    "m": "audio"
   },
+  "einstein-s-dreams": {
+   "t": "Einstein's Dreams",
+   "m": "audio"
+  },
   "elantris": {
    "t": "Elantris",
    "m": "audio"
@@ -1031,12 +1171,20 @@
    "t": "Elevation of Mana: A Progression Fantasy",
    "m": "audio"
   },
+  "emberclaw-dragon-scales-book-2": {
+   "t": "Emberclaw: Dragon Scales, Book 2",
+   "m": "audio"
+  },
   "emily-wilde-s-encyclopaedia-of-faeries-book-one-of-the-emily-wilde-series": {
    "t": "Emily Wilde's Encyclopaedia of Faeries",
    "m": "audio"
   },
   "emily-wilde-s-map-of-the-otherlands-book-2-of-the-emily-wilde-series": {
    "t": "Emily Wilde's Map of the Otherlands",
+   "m": "audio"
+  },
+  "emma-an-audible-original-drama": {
+   "t": "Emma",
    "m": "audio"
   },
   "empire-of-silence-sun-eater-book-1": {
@@ -1083,6 +1231,10 @@
    "t": "Every Word You Cannot Say",
    "m": "audio"
   },
+  "everyday-meditation": {
+   "t": "Everyday Meditation",
+   "m": "audio"
+  },
   "everyone-in-my-family-has-killed-someone-a-novel": {
    "t": "Everyone in My Family Has Killed Someone",
    "m": "audio"
@@ -1093,6 +1245,10 @@
   },
   "evolution-arcane-pathfinder-book-3": {
    "t": "Evolution",
+   "m": "audio"
+  },
+  "exoplanet": {
+   "t": "Exoplanet",
    "m": "audio"
   },
   "eye-of-the-tiger-a-paranormal-space-opera-adventure-star-justice-book-1": {
@@ -1107,6 +1263,10 @@
    "t": "Fae and Fare",
    "m": "both"
   },
+  "failure-frame-i-became-the-strongest-and-annihilated-everything-with-low-level-spells-vol-1-light-novel": {
+   "t": "Failure Frame: I Became the Strongest and Annihilated Everything with Low-Level Spells, Vol. 1: Light Novel",
+   "m": "audio"
+  },
   "fairy-tale": {
    "t": "Fairy Tale",
    "m": "audio"
@@ -1117,6 +1277,10 @@
   },
   "fall-i-want-a-cozy-creek-collection-standalone": {
    "t": "Fall I Want: A Cozy Creek Collection Standalone",
+   "m": "audio"
+  },
+  "fall-into-you-seasons-of-love-book-1": {
+   "t": "Fall into You: Seasons of Love, Book 1",
    "m": "audio"
   },
   "fall-shook-up-a-cozy-creek-collection-standalone": {
@@ -1145,6 +1309,10 @@
   },
   "fermentation-a-fantasy-litrpg-adventure-battle-mage-farmer-book-4": {
    "t": "Fermentation",
+   "m": "audio"
+  },
+  "find-your-bliss-7-days-to-bliss": {
+   "t": "Find Your Bliss: 7 Days to Bliss",
    "m": "audio"
   },
   "finding-dory-disney-classic-stories": {
@@ -1213,6 +1381,10 @@
   },
   "free-the-darkness-king-s-dark-tidings-book-1": {
    "t": "Free the Darkness",
+   "m": "audio"
+  },
+  "free-the-legend-of-drizzt-the-collected-stories": {
+   "t": "Free: The Legend of Drizzt: The Collected Stories (Unabridged)",
    "m": "audio"
   },
   "friends-and-foes-marvel-s-avengers-age-of-ultron": {
@@ -1407,6 +1579,10 @@
    "t": "Gun Blade",
    "m": "audio"
   },
+  "half-marathon-training-part-1-build-up-your-pace-endurance": {
+   "t": "Half Marathon Training Part 1: Build Up Your Pace + Endurance",
+   "m": "audio"
+  },
   "happy-jack-and-the-scary-ass-book-of-doom-shadows-over-earth-that-was-book-1": {
    "t": "Happy Jack and the Scary-Ass Book of Doom: Shadows Over Earth-That-Was, Book 1",
    "m": "audio"
@@ -1567,6 +1743,10 @@
    "t": "Hide and Seek",
    "m": "audio"
   },
+  "his-tesoro-empire-of-royals-book-1-unabridged": {
+   "t": "His Tesoro (Unabridged)",
+   "m": "audio"
+  },
   "home-invasion-the-survivalist-series-book-8": {
    "t": "Home Invasion",
    "m": "audio"
@@ -1667,6 +1847,10 @@
    "t": "Impulse",
    "m": "audio"
   },
+  "in-another-world-i-must-defeat-the-demon-king-in-another-world-book-1": {
+   "t": "In Another World, I Must Defeat the Demon King: In Another World..., Book 1",
+   "m": "audio"
+  },
   "in-another-world-with-my-smartphone-volume-1-in-another-world-with-my-smartphone-book-1-unabridged": {
    "t": "In Another World with My Smartphone: Volume 1 (Unabridged)",
    "m": "audio"
@@ -1751,6 +1935,14 @@
    "t": "King of Duels",
    "m": "audio"
   },
+  "king-of-wrath-kings-of-sin": {
+   "t": "King of Wrath: Kings of Sin",
+   "m": "audio"
+  },
+  "kingdom-of-claw-the-ashen-series-book-2": {
+   "t": "Kingdom of Claw: The Ashen Series, Book 2",
+   "m": "audio"
+  },
   "kiosk-kingdom-discount-dan-s-backroom-bargains-book-3": {
    "t": "Kiosk Kingdom: Discount Dan’s Backroom Bargains, Book 3",
    "m": "audio"
@@ -1765,6 +1957,10 @@
   },
   "lady-february-a-litrpg-cultivation-saga-year-of-the-sword-book-2": {
    "t": "Lady February",
+   "m": "audio"
+  },
+  "lady-of-fire-the-wandering-inn-book-17": {
+   "t": "Lady of Fire: The Wandering Inn, Book 17",
    "m": "audio"
   },
   "legacy-of-the-fallen-ascend-online-book-2": {
@@ -1787,8 +1983,16 @@
    "t": "Lessons in Chemistry",
    "m": "audio"
   },
+  "letters-from-camp": {
+   "t": "Letters From Camp",
+   "m": "audio"
+  },
   "leviathan-wakes": {
    "t": "Leviathan Wakes",
+   "m": "audio"
+  },
+  "libriohexer-wolfman-warlock-book-2": {
+   "t": "Libriohexer: Wolfman Warlock, Book 2",
    "m": "audio"
   },
   "lichbane-a-deckbuilding-litrpg-goblin-summoner-book-2": {
@@ -1855,6 +2059,10 @@
    "t": "Local Woman Missing",
    "m": "audio"
   },
+  "loner-life-in-another-world-vol-1-light-novel-unabridged": {
+   "t": "Loner Life in Another World, Vol. 1 (Unabridged)",
+   "m": "audio"
+  },
   "lord-january-a-litrpg-cultivation-saga-year-of-the-sword-book-1": {
    "t": "Lord January",
    "m": "audio"
@@ -1879,6 +2087,10 @@
    "t": "Love & Other Killers",
    "m": "audio"
   },
+  "lovers-liars": {
+   "t": "Lovers & Liars",
+   "m": "audio"
+  },
   "lucky-suit": {
    "t": "Lucky Suit",
    "m": "audio"
@@ -1899,6 +2111,10 @@
    "t": "Millennial Mage",
    "m": "audio"
   },
+  "mage-tank-a-litrpg-adventure": {
+   "t": "Mage Tank: A LitRPG Adventure",
+   "m": "audio"
+  },
   "mageling": {
    "t": "Millennial Mage",
    "m": "audio"
@@ -1909,6 +2125,10 @@
   },
   "magician-apprentice-riftwar-book-1": {
    "t": "Magician: Apprentice: Riftwar, Book 1",
+   "m": "audio"
+  },
+  "magus-reborn-unabridged": {
+   "t": "Magus Reborn (Unabridged)",
    "m": "audio"
   },
   "making-friends-apocalypse-parenting-book-2": {
@@ -1947,6 +2167,10 @@
    "t": "Maybe You Should Talk to Someone",
    "m": "audio"
   },
+  "meetings-with-the-minotaur-love-at-labyrinth-solutions-book-1-unabridged": {
+   "t": "Meetings with the Minotaur (Unabridged)",
+   "m": "audio"
+  },
   "melody-of-mana-2-a-progression-fantasy": {
    "t": "Melody of Mana 2",
    "m": "both"
@@ -1973,6 +2197,10 @@
   },
   "memoirs-aren-t-fairytales-a-story-of-addiction": {
    "t": "Memoirs Aren't Fairytales",
+   "m": "audio"
+  },
+  "mender-magic-tales-of-simple-magic-book-1-unabridged": {
+   "t": "Mender Magic (Unabridged)",
    "m": "audio"
   },
   "merry-christmas-you-filthy-animal": {
@@ -2075,6 +2303,10 @@
    "t": "Morgana",
    "m": "audio"
   },
+  "morning-meditations-for-daily-magic": {
+   "t": "Morning Meditations for Daily Magic",
+   "m": "audio"
+  },
   "morningwood-everybody-loves-large-chests-vol-1": {
    "t": "Morningwood: Everybody Loves Large Chests (Vol.1)",
    "m": "audio"
@@ -2089,6 +2321,10 @@
   },
   "mother-of-learning-arc-1-mother-of-learning-book-1-unabridged": {
    "t": "Mother of Learning Arc 1 (Unabridged)",
+   "m": "audio"
+  },
+  "mount-weather-zombie-rules-series-book-5": {
+   "t": "Mount Weather: Zombie Rules Series, Book 5",
    "m": "audio"
   },
   "murder-medic-1-a-demonic-healer-litrpg": {
@@ -2109,6 +2345,10 @@
   },
   "my-heart-and-other-black-holes": {
    "t": "My Heart and Other Black Holes",
+   "m": "audio"
+  },
+  "my-husband-s-wife-a-novel": {
+   "t": "My Husband's Wife: A Novel",
    "m": "audio"
   },
   "my-quiet-blacksmith-life-in-another-world-volume-1-my-quiet-blacksmith-life-in-another-world-book-1": {
@@ -2171,6 +2411,10 @@
    "t": "New Life as a Max Level Archmage",
    "m": "audio"
   },
+  "new-life-as-a-max-level-archmage-2-an-op-mc-litrpg-adventure": {
+   "t": "New Life as a Max Level Archmage 2: An OP MC LitRPG Adventure",
+   "m": "audio"
+  },
   "noble-solutions-binding-words-book-7": {
    "t": "Noble Solutions",
    "m": "audio"
@@ -2198,6 +2442,10 @@
   "of-gods-and-dragons-beneath-the-dragoneye-moons-book-16": {
    "t": "Of Gods and Dragons",
    "m": "both"
+  },
+  "of-slicing-men-the-good-guys-book-14": {
+   "t": "Of Slicing Men: The Good Guys, Book 14",
+   "m": "audio"
   },
   "off-to-be-the-wizard-magic-2-0-book-1": {
    "t": "Off to Be the Wizard",
@@ -2247,12 +2495,20 @@
    "t": "Our Little Lies",
    "m": "audio"
   },
+  "out-law-a-dresden-files-novella-dresden-files-book-18-5": {
+   "t": "Out Law: A Dresden Files Novella: Dresden Files, Book 18.5",
+   "m": "audio"
+  },
   "overdue-a-magical-library-litrpg-adventure-library-system-reset-book-1": {
    "t": "Overdue: A Magical Library LitRPG Adventure",
    "m": "audio"
   },
   "overlord-vol-1-the-undead-king": {
    "t": "Overlord, Vol. 1",
+   "m": "audio"
+  },
+  "overpowered-level-1-mage-op-mc-cozy-slice-of-life-litrpg": {
+   "t": "Overpowered Level 1 Mage: OP MC Cozy Slice of Life Litrpg",
    "m": "audio"
   },
   "panther-patience-spidey-and-his-amazing-friends": {
@@ -2307,6 +2563,10 @@
    "t": "Portal to Nova Roma",
    "m": "audio"
   },
+  "portal-to-nova-roma-empire": {
+   "t": "Portal to Nova Roma: Empire",
+   "m": "audio"
+  },
   "portal-to-nova-roma-paris": {
    "t": "Portal to Nova Roma: Paris",
    "m": "audio"
@@ -2333,6 +2593,10 @@
   },
   "prey": {
    "t": "Prey",
+   "m": "audio"
+  },
+  "prey-for-me": {
+   "t": "Prey for Me",
    "m": "audio"
   },
   "pride-and-prejudice": {
@@ -2365,6 +2629,10 @@
   },
   "queen-of-shadows": {
    "t": "Queen of Shadows",
+   "m": "audio"
+  },
+  "queen-s-kestrel-1-unabridged": {
+   "t": "Queen's Kestrel 1 (Unabridged)",
    "m": "audio"
   },
   "quicksilver-the-fae-alchemy-series-book-1": {
@@ -2443,6 +2711,10 @@
    "t": "Reincarnated as a Sword (Light Novel), Vol. 14",
    "m": "audio"
   },
+  "reincarnated-as-a-sword-light-novel-vol-19": {
+   "t": "Reincarnated as a Sword (Light Novel) Vol. 19",
+   "m": "audio"
+  },
   "reincarnated-as-a-sword-light-novel-vol-2": {
    "t": "Reincarnated as a Sword (Light Novel), Vol. 2",
    "m": "audio"
@@ -2507,6 +2779,10 @@
    "t": "Reincarnation",
    "m": "audio"
   },
+  "rejected-shadow-beast-shifters-book-1-unabridged": {
+   "t": "Rejected (Unabridged)",
+   "m": "both"
+  },
   "remnant": {
    "t": "Remnant",
    "m": "audio"
@@ -2523,8 +2799,16 @@
    "t": "Renegades",
    "m": "audio"
   },
+  "requiem-for-the-sun": {
+   "t": "Requiem for the Sun (Unabridged)",
+   "m": "audio"
+  },
   "reset": {
    "t": "Reset",
+   "m": "audio"
+  },
+  "reset-your-day-meditations": {
+   "t": "Reset Your Day Meditations",
    "m": "audio"
   },
   "resistance-welcome-to-the-multiverse-book-4": {
@@ -2559,6 +2843,10 @@
    "t": "Rickshaw Riot: A LitRPG Adventure Series",
    "m": "audio"
   },
+  "riftborne": {
+   "t": "Riftborne",
+   "m": "audio"
+  },
   "right-of-retribution": {
    "t": "Right of Retribution",
    "m": "audio"
@@ -2581,6 +2869,10 @@
   },
   "rise-of-the-living-forge-a-litrpg-adventure": {
    "t": "Rise of the Living Forge",
+   "m": "audio"
+  },
+  "rise-shine-yoga-flows": {
+   "t": "Rise & Shine Yoga Flows",
    "m": "audio"
   },
   "ritualist-completionist-chronicles-book-1": {
@@ -2619,6 +2911,14 @@
    "t": "Ruthless",
    "m": "audio"
   },
+  "saintess-summons-skeletons-5-a-holy-necromancy-litrpg": {
+   "t": "Saintess Summons Skeletons 5: A Holy Necromancy LitRPG",
+   "m": "both"
+  },
+  "saintess-summons-skeletons-book-1-a-holy-necromancy-litrpg": {
+   "t": "Saintess Summons Skeletons: Book 1: A Holy Necromancy LitRPG",
+   "m": "audio"
+  },
   "savage-fae-ruthless-boys-of-the-zodiac-book-2": {
    "t": "Savage Fae",
    "m": "audio"
@@ -2641,6 +2941,10 @@
   },
   "sense-a-fantasy-litrpg-saga-a-touch-of-power-book-3": {
    "t": "Sense (A Fantasy LitRPG Saga)",
+   "m": "audio"
+  },
+  "sense-and-sensibility-unabridged": {
+   "t": "Sense and Sensibility (Unabridged)",
    "m": "audio"
   },
   "separation-a-fantasy-litrpg-adventure-battle-mage-farmer-book-7": {
@@ -2719,6 +3023,10 @@
    "t": "Silent Child",
    "m": "audio"
   },
+  "silver-rank-brewer-a-litrpg-fantasy-adventure-hawkin-s-magic-beers-book-2": {
+   "t": "Silver Rank Brewer: A LitRPG Fantasy Adventure (Hawkin's Magic Beers, Book 2)",
+   "m": "audio"
+  },
   "siphon-a-touch-of-power-book-1": {
    "t": "Siphon",
    "m": "audio"
@@ -2729,6 +3037,10 @@
   },
   "six-of-crows": {
    "t": "Six of Crows",
+   "m": "audio"
+  },
+  "skeleton-knight-in-another-world-light-novel-vol-9": {
+   "t": "Skeleton Knight in Another World (Light Novel) Vol. 9",
    "m": "audio"
   },
   "skeleton-knight-in-another-world-vol-1-light-novel": {
@@ -2759,6 +3071,10 @@
    "t": "Skeleton Knight in Another World, Vol. 7: Light Novel",
    "m": "audio"
   },
+  "skeleton-knight-in-another-world-vol-8-light-novel": {
+   "t": "Skeleton Knight in Another World, Vol. 8: Light Novel",
+   "m": "audio"
+  },
   "skin-game-a-novel-of-the-dresden-files-book-15": {
    "t": "Skin Game",
    "m": "audio"
@@ -2769,6 +3085,10 @@
   },
   "slaying-the-vampire-conqueror-a-crowns-of-nyaxia-standalone": {
    "t": "Slaying the Vampire Conqueror",
+   "m": "audio"
+  },
+  "sleep-yourself-smart-kids": {
+   "t": "Sleep Yourself Smart Kids",
    "m": "audio"
   },
   "small-favor-the-dresden-files-book-10": {
@@ -2805,6 +3125,10 @@
   },
   "song-of-silver-flame-like-night-song-of-silver-flame-like-night-book-1": {
    "t": "Song of Silver, Flame Like Night",
+   "m": "audio"
+  },
+  "sos-hotel-for-a-supernaturally-safe-stay-sos-hotel-book-1-unabridged": {
+   "t": "SOS Hotel: For a Supernaturally Safe Stay! (Unabridged)",
    "m": "audio"
   },
   "soul-gem-collector": {
@@ -2953,6 +3277,10 @@
   },
   "starry-messenger-cosmic-perspectives-on-civilization": {
    "t": "Starry Messenger",
+   "m": "audio"
+  },
+  "starside-a-novel": {
+   "t": "Starside: A Novel",
    "m": "audio"
   },
   "starsight": {
@@ -3159,6 +3487,14 @@
    "t": "Sylvanas (World of Warcraft)",
    "m": "audio"
   },
+  "system-change-a-litrpg-adventure-system-universe-book-1": {
+   "t": "System Change: A LitRPG Adventure: System Universe, Book 1",
+   "m": "audio"
+  },
+  "system-clash-a-litrpg-adventure-system-universe-book-8": {
+   "t": "System Clash: A LitRPG Adventure (System Universe, Book 8)",
+   "m": "audio"
+  },
   "system-overclocked-2-system-overclocked-book-2": {
    "t": "System Overclocked 2",
    "m": "audio"
@@ -3243,6 +3579,10 @@
    "t": "The Adventures of Amina al-Sirafi",
    "m": "both"
   },
+  "the-affinity-collector-3-a-fantasy-isekai-litrpg-series-octaeteris-cycle": {
+   "t": "The Affinity Collector 3: A Fantasy Isekai LitRPG Series (Octaeteris Cycle)",
+   "m": "audio"
+  },
   "the-alchemist-the-alchemist-book-1-unabridged": {
    "t": "The Alchemist (Unabridged)",
    "m": "audio"
@@ -3269,6 +3609,10 @@
   },
   "the-axe-falls-the-axe-falls-series-book-1": {
    "t": "The Axe Falls",
+   "m": "audio"
+  },
+  "the-bad-date-before-christmas": {
+   "t": "The Bad Date Before Christmas",
    "m": "audio"
   },
   "the-ballad-of-songbirds-and-snakes-a-hunger-games-novel": {
@@ -3299,12 +3643,20 @@
    "t": "The Bound Demon",
    "m": "audio"
   },
+  "the-bright-side-of-christmas-holly-ridge-book-1-unabridged": {
+   "t": "The Bright Side of Christmas (Unabridged)",
+   "m": "audio"
+  },
   "the-bullet-that-missed-a-thursday-murder-club-mystery-book-3": {
    "t": "The Bullet That Missed",
    "m": "audio"
   },
   "the-butcher-s-masquerade-dungeon-crawler-carl-book-5": {
    "t": "The Butcher's Masquerade",
+   "m": "audio"
+  },
+  "the-caged-dragon-cycle-of-dragons-series-book-1-unabridged": {
+   "t": "The Caged Dragon: Cycle of Dragons Series, Book 1 (Unabridged)",
    "m": "audio"
   },
   "the-captain-the-last-horizon-book-1": {
@@ -3457,6 +3809,10 @@
   },
   "the-eminence-in-shadow-vol-5": {
    "t": "The Eminence in Shadow, Vol. 5",
+   "m": "audio"
+  },
+  "the-eminence-in-shadow-vol-6": {
+   "t": "The Eminence in Shadow, Vol. 6",
    "m": "audio"
   },
   "the-emperor-s-blades-chronicle-of-the-unhewn-throne-book-1": {
@@ -3651,6 +4007,10 @@
    "t": "The Heavenly Serpent",
    "m": "audio"
   },
+  "the-hedge-wizard-a-litrpg-progression-fantasy-adventure-the-hedge-wizard-book-1-unabridged": {
+   "t": "The Hedge Wizard (Unabridged)",
+   "m": "audio"
+  },
   "the-hero-of-ages-mistborn-book-3": {
    "t": "The Hero of Ages",
    "m": "audio"
@@ -3667,8 +4027,16 @@
    "t": "The Hobbit",
    "m": "audio"
   },
+  "the-holiday-book-club": {
+   "t": "The Holiday Book Club",
+   "m": "audio"
+  },
   "the-hope-of-elantris": {
    "t": "The Hope of Elantris",
+   "m": "audio"
+  },
+  "the-hopeless-romantic-s-guide-to-enchantment": {
+   "t": "The Hopeless Romantic’s Guide to Enchantment",
    "m": "audio"
   },
   "the-house-of-hades-the-heroes-of-olympus-book-4": {
@@ -3677,6 +4045,10 @@
   },
   "the-house-witch-a-humorous-romantic-fantasy-the-house-witch-book-1": {
    "t": "The House Witch: A Humorous Romantic Fantasy",
+   "m": "audio"
+  },
+  "the-hunger-games-hunger-games-book-one": {
+   "t": "Hunger Games Audiobook Box Set: The Hunger Games, Catching Fire, Mockingjay, The Ballad of Songbirds and Snakes",
    "m": "audio"
   },
   "the-immortal-life-of-henrietta-lacks": {
@@ -3799,6 +4171,10 @@
    "t": "The Mystery of Alice",
    "m": "audio"
   },
+  "the-name-of-the-wind": {
+   "t": "The Name of the Wind",
+   "m": "audio"
+  },
   "the-new-husband-a-novel": {
    "t": "The New Husband",
    "m": "audio"
@@ -3889,6 +4265,10 @@
   },
   "the-priory-of-the-orange-tree": {
    "t": "The Priory of the Orange Tree",
+   "m": "audio"
+  },
+  "the-pursuit-of-healthiness-with-blake-griffin": {
+   "t": "The Pursuit of Healthiness with Blake Griffin",
    "m": "audio"
   },
   "the-queen-aretha-franklin": {
@@ -4023,6 +4403,10 @@
    "t": "The Trapped Mind Project",
    "m": "audio"
   },
+  "the-true-confessions-of-first-lady-freeman-a-novel": {
+   "t": "The True Confessions of First Lady Freeman: A Novel",
+   "m": "audio"
+  },
   "the-turn-of-the-key": {
    "t": "The Turn of the Key",
    "m": "audio"
@@ -4053,6 +4437,10 @@
   },
   "the-weakest-tamer-began-a-journey-to-pick-up-trash-vol-1": {
    "t": "The Weakest Tamer Began a Journey to Pick Up Trash, Vol. 1",
+   "m": "audio"
+  },
+  "the-wedding-date-disaster-the-double-dilemma-series-book-1-unabridged": {
+   "t": "The Wedding Date Disaster  (Unabridged)",
    "m": "audio"
   },
   "the-well-of-ascension-mistborn-book-2": {
@@ -4143,6 +4531,10 @@
    "t": "Time to Play",
    "m": "audio"
   },
+  "titan-mage-box-set": {
+   "t": "Titan Mage Box Set",
+   "m": "audio"
+  },
   "to-play-with-magic-the-forerunner-initiative-book-1": {
    "t": "To Play with Magic",
    "m": "audio"
@@ -4227,12 +4619,24 @@
    "t": "Completionist Chronicles",
    "m": "both"
   },
+  "unwanted-men-and-monsters-book-1-unabridged": {
+   "t": "Unwanted (Unabridged)",
+   "m": "audio"
+  },
   "valentine-s-slay-the-improbable-meet-cute-second-chances": {
    "t": "Valentine's Slay",
    "m": "audio"
   },
+  "veil-of-web-and-ruin-a-dark-enemies-to-lovers-fantasy-romance-prequel-story": {
+   "t": "Veil of Web and Ruin: A Dark Enemies to Lovers Fantasy Romance Prequel Story",
+   "m": "audio"
+  },
   "vicious-fae-ruthless-boys-of-the-zodiac-book-3": {
    "t": "Vicious Fae",
+   "m": "audio"
+  },
+  "vigil-s-justice-vigil-bound-book-1-unabridged": {
+   "t": "Vigil's Justice (Unabridged)",
    "m": "audio"
   },
   "vigilance-a-litrpg-adventure-fallen-lands-book-1": {
@@ -4251,8 +4655,16 @@
    "t": "Vortena: Everybody Loves Large Chests, Volume 3",
    "m": "audio"
   },
+  "wait-with-me-unabridged": {
+   "t": "Wait with Me (Unabridged)",
+   "m": "audio"
+  },
   "wake-the-dead-a-goblin-summoner-universe-novel": {
    "t": "Wake the Dead",
+   "m": "audio"
+  },
+  "walk-to-run-one-mile": {
+   "t": "Walk to Run One Mile",
    "m": "audio"
   },
   "wally-roux-quantum-mechanic": {
