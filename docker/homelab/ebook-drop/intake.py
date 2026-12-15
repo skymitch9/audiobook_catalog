@@ -2,7 +2,8 @@
 """Ebook drop intake — the mapped drive's other half (owner order 2026-12-15:
 "Build mapped drive" for "ebooks … that need to be renamed and sorted").
 
-Runs on docker1 as root from ebook-drop-intake.timer (every 2 min). Deployed to
+Runs on docker1 as root from ebook-drop-intake.timer (daily 00:00 Phoenix; owner
+2026-12-15: Kindle ebooks come monthly or less). Deployed to
 /srv/audiobooks/bin/ebook_drop_intake.py; source of truth is this file in git.
 
 What it does with each file at the TOP of the share (/mnt/library/_ebook-drop):
