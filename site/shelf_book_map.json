@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-15T19:07:08Z",
+ "generatedAt": "2026-12-15T21:37:40Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -2177,7 +2177,7 @@
   },
   "manipulation-magic-eater-book-1": {
    "t": "Manipulation",
-   "m": "audio"
+   "m": "both"
   },
   "manufacturing-magic-a-litrpg-adventure-jeff-the-game-master-book-1": {
    "t": "Manufacturing Magic: A LitRPG Adventure",
@@ -2625,7 +2625,7 @@
   },
   "portal-to-nova-roma": {
    "t": "Portal to Nova Roma",
-   "m": "audio"
+   "m": "both"
   },
   "portal-to-nova-roma-empire": {
    "t": "Portal to Nova Roma: Empire",
@@ -3931,6 +3931,10 @@
    "t": "The Final Empire",
    "m": "audio"
   },
+  "the-fires-of-december": {
+   "t": "The Fires of December",
+   "m": "both"
+  },
   "the-first-fifteen-lives-of-harry-august": {
    "t": "The First Fifteen Lives of Harry August",
    "m": "audio"
@@ -5023,6 +5027,7 @@
   "b-0c5951765fd7": "ebook",
   "b-0dbf148bf4a4": "ebook",
   "b-0defa98317d2": "ebook",
+  "b-0e38b3298223": "ebook",
   "b-0e813712ee22": "audio",
   "b-105a9712a5e0": "audio",
   "b-1113bc58edae": "ebook",
@@ -5044,6 +5049,8 @@
   "b-1ea9d38d89bc": "ebook",
   "b-1faac109ccbd": "ebook",
   "b-2171f8e775b6": "ebook",
+  "b-2310d48a350d": "ebook",
+  "b-25e3cfe93e5e": "ebook",
   "b-267ccddaed23": "ebook",
   "b-26a3ffc1104a": "audio",
   "b-270e2c6867d9": "ebook",
@@ -5060,6 +5067,7 @@
   "b-36c02d9022cb": "ebook",
   "b-3958bbb729b6": "ebook",
   "b-39ab13ebdca3": "audio",
+  "b-3ed7dabcfcb9": "ebook",
   "b-3f3c3cdb0a62": "ebook",
   "b-40d92258e03f": "ebook",
   "b-411f5d2da8d5": "ebook",
@@ -5093,7 +5101,9 @@
   "b-63c540aeb3a3": "ebook",
   "b-6488d401cf55": "audio",
   "b-67f8d12111ea": "ebook",
+  "b-68d0b1a37fb8": "ebook",
   "b-6ad2888b44cc": "ebook",
+  "b-6baa8dff45bc": "ebook",
   "b-6d3295496c49": "ebook",
   "b-6d503425e3bf": "ebook",
   "b-6ddc9e4b2d31": "audio",
@@ -5112,6 +5122,7 @@
   "b-7aa1c004870a": "ebook",
   "b-7ba7c08a5956": "ebook",
   "b-7cee7ba12cf4": "ebook",
+  "b-7dbc2f61490f": "ebook",
   "b-7de7206bfa03": "ebook",
   "b-7f7b84ec1fb8": "ebook",
   "b-7f98d8fe1cbd": "ebook",
@@ -5132,6 +5143,7 @@
   "b-8e7ec9740840": "ebook",
   "b-8f183321c2e0": "ebook",
   "b-90117fef7feb": "ebook",
+  "b-91b11e958b16": "ebook",
   "b-926a06ea0e51": "ebook",
   "b-9371b9953071": "ebook",
   "b-9396aeb93b87": "ebook",
@@ -5157,6 +5169,7 @@
   "b-ae26fd395607": "audio",
   "b-aeb899b2db2a": "ebook",
   "b-aef70a16e398": "ebook",
+  "b-af88534647e0": "ebook",
   "b-afafd16c6fcb": "ebook",
   "b-b0fccb8af6ef": "ebook",
   "b-b1cc028e257a": "ebook",
@@ -5170,6 +5183,7 @@
   "b-b84e1cb93e3e": "ebook",
   "b-b84fb0338397": "ebook",
   "b-b86ae0d61a22": "ebook",
+  "b-b92cc1f19cd7": "ebook",
   "b-b9587a9f7612": "ebook",
   "b-b9d16a35fd4f": "ebook",
   "b-b9f1414601bd": "ebook",
@@ -5223,6 +5237,8 @@
   "b-eedaebc8f8dc": "ebook",
   "b-ef02a2082e48": "ebook",
   "b-f1612e2575a0": "ebook",
+  "b-f1a0dcae5b44": "ebook",
+  "b-f226bfd5be06": "ebook",
   "b-f2adec176458": "audio",
   "b-f33fd9ff577e": "audio",
   "b-f438e9cd203d": "ebook",
