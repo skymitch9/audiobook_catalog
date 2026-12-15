@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-09T08:42:27Z",
+ "generatedAt": "2026-12-15T19:07:08Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -17,6 +17,10 @@
   },
   "a-brief-history-of-time": {
    "t": "A Brief History of Time",
+   "m": "audio"
+  },
+  "a-christmas-carol-a-signature-performance-by-tim-curry": {
+   "t": "A Christmas Carol: A Signature Performance by Tim Curry",
    "m": "audio"
   },
   "a-court-of-frost-and-starlight-dramatized-adaptation-a-court-of-thorns-and-roses-book-4": {
@@ -703,6 +707,18 @@
    "t": "Chimera Summoner",
    "m": "audio"
   },
+  "christmas-at-the-first-sip-coffee-shop-castle-cove-book-2": {
+   "t": "Christmas at the First Sip Coffee Shop: Castle Cove, Book 2",
+   "m": "audio"
+  },
+  "christmas-at-the-gingerbread-house": {
+   "t": "Christmas at the Gingerbread House",
+   "m": "audio"
+  },
+  "christmas-confidential": {
+   "t": "Christmas Confidential",
+   "m": "audio"
+  },
   "christmas-staycation": {
    "t": "Christmas Staycation",
    "m": "both"
@@ -845,6 +861,10 @@
   },
   "dead-man-s-hand-the-unorthodox-chronicles-book-1": {
    "t": "Dead Man's Hand",
+   "m": "audio"
+  },
+  "dead-of-winter-run-if-you-can": {
+   "t": "Dead of Winter",
    "m": "audio"
   },
   "dead-witch-walking-hollows-book-1": {
@@ -1443,6 +1463,10 @@
    "t": "George Orwell’s 1984",
    "m": "audio"
   },
+  "georgiana-and-kitty-christmas-at-pemberley": {
+   "t": "Georgiana and Kitty: Christmas at Pemberley",
+   "m": "audio"
+  },
   "germination-a-fantasy-litrpg-adventure-farmer-mage-book-2": {
    "t": "Germination",
    "m": "audio"
@@ -1711,6 +1735,10 @@
    "t": "Hell Difficulty Tutorial",
    "m": "audio"
   },
+  "hell-hound-evolution-book-1": {
+   "t": "Hell Hound Evolution, Book 1",
+   "m": "audio"
+  },
   "hell-mode-volume-1-hell-mode-book-1": {
    "t": "Hell Mode: Volume 1",
    "m": "audio"
@@ -1729,6 +1757,10 @@
   },
   "hell-to-pay-ascend-online-book-3": {
    "t": "Hell to Pay",
+   "m": "audio"
+  },
+  "her-stepmother-s-house": {
+   "t": "Her Stepmother's House",
    "m": "audio"
   },
   "heretical-fishing-a-cozy-guide-to-annoying-the-cults-outsmarting-the-fish-and-alienating-oneself-heretical-fishing-book-1": {
@@ -2251,12 +2283,32 @@
    "t": "Mirror Gate",
    "m": "audio"
   },
+  "miss-bennet-christmas-at-pemberley": {
+   "t": "Miss Bennet: Christmas at Pemberley",
+   "m": "audio"
+  },
   "miss-peregrine-s-home-for-peculiar-children": {
    "t": "Miss Peregrine's Home for Peculiar Children",
    "m": "both"
   },
   "missing-molly": {
    "t": "Missing Molly",
+   "m": "audio"
+  },
+  "mistletoe-murders-2": {
+   "t": "Mistletoe Murders 2",
+   "m": "audio"
+  },
+  "mistletoe-murders-3": {
+   "t": "Mistletoe Murders 3",
+   "m": "audio"
+  },
+  "mistletoe-murders-4": {
+   "t": "Mistletoe Murders 4",
+   "m": "audio"
+  },
+  "mistletoe-murders-5": {
+   "t": "Mistletoe Murders 5",
    "m": "audio"
   },
   "mitosis-a-reckoners-story": {
@@ -2423,6 +2475,10 @@
    "t": "Noble Solutions",
    "m": "audio"
   },
+  "not-another-christmas-rom-com": {
+   "t": "Not Another Christmas Rom Com",
+   "m": "audio"
+  },
   "now-that-you-mention-it": {
    "t": "Now That You Mention It",
    "m": "audio"
@@ -2501,6 +2557,10 @@
   },
   "out-law-a-dresden-files-novella-dresden-files-book-18-5": {
    "t": "Out Law: A Dresden Files Novella: Dresden Files, Book 18.5",
+   "m": "audio"
+  },
+  "out-of-times-square": {
+   "t": "Out of Times Square",
    "m": "audio"
   },
   "overdue-a-magical-library-litrpg-adventure-library-system-reset-book-1": {
@@ -3643,6 +3703,10 @@
    "t": "The Blood of Olympus",
    "m": "audio"
   },
+  "the-board": {
+   "t": "The Board",
+   "m": "audio"
+  },
   "the-bog-wife-a-novel": {
    "t": "The Bog Wife: A Novel",
    "m": "audio"
@@ -3919,6 +3983,10 @@
    "t": "The General of Izril",
    "m": "audio"
   },
+  "the-gift-of-loot": {
+   "t": "The Gift of Loot",
+   "m": "audio"
+  },
   "the-girl-on-the-train-a-novel": {
    "t": "The Girl on the Train",
    "m": "audio"
@@ -3950,6 +4018,10 @@
   "the-greatest-story-ever-told-so-far-why-are-we-here": {
    "t": "The Greatest Story Ever Told - So Far",
    "m": "both"
+  },
+  "the-half-life-of-marie-curie": {
+   "t": "The Half-Life of Marie Curie",
+   "m": "audio"
   },
   "the-healer-s-way-book-11": {
    "t": "The Healer's Way, Book 11",
@@ -4037,6 +4109,14 @@
   },
   "the-holiday-book-club": {
    "t": "The Holiday Book Club",
+   "m": "audio"
+  },
+  "the-holiday-makeover": {
+   "t": "The Holiday Makeover",
+   "m": "audio"
+  },
+  "the-honeymoon-cruise": {
+   "t": "The Honeymoon Cruise",
    "m": "audio"
   },
   "the-hope-of-elantris": {
@@ -4187,6 +4267,10 @@
    "t": "The New Husband",
    "m": "audio"
   },
+  "the-night-before-her-wedding": {
+   "t": "The Night Before Her Wedding",
+   "m": "audio"
+  },
   "the-night-circus-a-novel": {
    "t": "The Night Circus",
    "m": "audio"
@@ -4311,6 +4395,10 @@
    "t": "The Revenge of the Shadow King (Grey Griffins #1)",
    "m": "audio"
   },
+  "the-safe-room": {
+   "t": "The Safe Room",
+   "m": "audio"
+  },
   "the-sea-of-monsters-percy-jackson-and-the-olympians-book-2": {
    "t": "The Sea of Monsters",
    "m": "audio"
@@ -4325,6 +4413,10 @@
   },
   "the-silent-patient": {
    "t": "The Silent Patient",
+   "m": "audio"
+  },
+  "the-single-father": {
+   "t": "The Single Father",
    "m": "audio"
   },
   "the-son-of-neptune-the-heroes-of-olympus-book-two": {
@@ -4475,6 +4567,10 @@
    "t": "The Wind Runner",
    "m": "audio"
   },
+  "the-witch-of-hell-valley-black-forest-book-1": {
+   "t": "The Witch of Hell Valley",
+   "m": "audio"
+  },
   "the-witch-of-webs-the-wandering-inn-book-12": {
    "t": "The Witch of Webs: The Wandering Inn, Book 12",
    "m": "audio"
@@ -4611,6 +4707,10 @@
    "t": "Two Can Play",
    "m": "audio"
   },
+  "two-little-girls-a-novel": {
+   "t": "Two Little Girls: A Novel",
+   "m": "audio"
+  },
   "two-twisted-crowns": {
    "t": "Two Twisted Crowns",
    "m": "audio"
@@ -4701,6 +4801,10 @@
   },
   "warrior-fae-ruthless-boys-of-the-zodiac-book-5": {
    "t": "Warrior Fae",
+   "m": "audio"
+  },
+  "we-all-fall-down-an-addictive-psychological-thriller-with-a-dark-twist-addictive-psychological-thrillers-with-a-dark-twist-collection": {
+   "t": "We All Fall Down: An addictive psychological thriller with a dark twist (Addictive Psychological Thrillers with a Dark Twist Collection)",
    "m": "audio"
   },
   "we-are-legion-we-are-bob-bobiverse-book-1": {
@@ -4853,6 +4957,10 @@
   },
   "you": {
    "t": "You",
+   "m": "audio"
+  },
+  "you-will-remember-nothing": {
+   "t": "You Will Remember Nothing",
    "m": "audio"
   },
   "yumi-and-the-nightmare-painter": {
