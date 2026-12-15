@@ -1,0 +1,8 @@
+[Unit]
+Description=Every 2 minutes: file ebooks dropped on the mapped drive
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+AccuracySec=15s
+[Install]
+WantedBy=timers.target

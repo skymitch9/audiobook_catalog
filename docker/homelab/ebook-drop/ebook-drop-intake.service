@@ -1,0 +1,13 @@
+[Unit]
+Description=Ebook drop intake: rename + hand dropped epubs to the library (owner order 2026-12-15). Undo: systemctl disable --now ebook-drop-intake.timer, remove both unit files
+After=docker.service
+[Service]
+Type=oneshot
+# root: it moves files into the library and chowns them to 2001, and talks to docker
+ExecStart=/usr/bin/python3 -I /srv/audiobooks/bin/ebook_drop_intake.py
+ProtectSystem=strict
+ReadWritePaths=/mnt/library/_ebook-drop /mnt/library/books /var/lib/ebook-drop /run/docker.sock
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+TimeoutStartSec=900
