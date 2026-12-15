@@ -9860,5 +9860,19 @@
   "warnings": [],
   "source": "none",
   "checked_at": 1797361579
+ },
+ "The Fires of December": {
+  "warnings": [
+   {
+    "label": "Domestic abuse",
+    "source_url": "https://hardcover.app/books/the-fires-of-december"
+   },
+   {
+    "label": "Violence",
+    "source_url": "https://hardcover.app/books/the-fires-of-december"
+   }
+  ],
+  "source": "hardcover",
+  "checked_at": 1797369136
  }
 }
