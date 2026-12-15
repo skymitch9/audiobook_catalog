@@ -70,6 +70,17 @@ NAMER = (
 )
 
 
+def give_to_share(p: Path) -> None:
+    """Root makes these; the owner must be able to read/delete them on Z:."""
+    try:
+        import pwd
+        pw = pwd.getpwnam("ebookdrop")
+        os.chown(p, pw.pw_uid, pw.pw_gid)
+        os.chmod(p, 0o2775 if p.is_dir() else 0o664)
+    except (KeyError, OSError):
+        pass
+
+
 def log(line: str) -> None:
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     text = f"{stamp}  {line}"
@@ -78,6 +89,7 @@ def log(line: str) -> None:
         return
     with open(LOG, "a", encoding="utf-8") as f:
         f.write(text + "\n")
+    give_to_share(LOG)
 
 
 _left: dict[str, str] = {}
@@ -118,8 +130,10 @@ def set_aside(p: Path, why: str) -> None:
         log(f"WOULD SET ASIDE  {p.name}  ({why})")
         return
     SET_ASIDE.mkdir(exist_ok=True)
+    give_to_share(SET_ASIDE)
     dest = unique_in(SET_ASIDE, p.name)
     os.rename(p, dest)
+    give_to_share(dest)
     log(f"SET ASIDE  {p.name}  ({why})")
 
 
