@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-15T21:37:40Z",
+ "generatedAt": "2026-12-15T22:37:46Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -325,7 +325,7 @@
   },
   "ascend-online-ascend-online-book-1": {
    "t": "Ascend Online",
-   "m": "audio"
+   "m": "both"
   },
   "ascendant-a-litrpg-adventure-tower-of-somnus-book-6": {
    "t": "Ascendant: A LitRPG Adventure (Tower of Somnus, Book 6)",
@@ -1757,7 +1757,7 @@
   },
   "hell-to-pay-ascend-online-book-3": {
    "t": "Hell to Pay",
-   "m": "audio"
+   "m": "both"
   },
   "her-stepmother-s-house": {
    "t": "Her Stepmother's House",
@@ -2001,7 +2001,7 @@
   },
   "legacy-of-the-fallen-ascend-online-book-2": {
    "t": "Legacy of the Fallen",
-   "m": "audio"
+   "m": "both"
   },
   "legend-of-yuki-the-wrath-of-the-tailed-asura-volume-1": {
    "t": "Legend Of Yuki: The Wrath Of The Tailed Asura (Volume 1)",
@@ -3216,6 +3216,10 @@
    "m": "audio"
   },
   "soul-gem-collector-5": {
+   "t": "Soul Gem Collector",
+   "m": "audio"
+  },
+  "soul-gem-collector-6": {
    "t": "Soul Gem Collector",
    "m": "audio"
   },
@@ -5088,11 +5092,13 @@
   "b-588ae2ee2177": "ebook",
   "b-589d3eb8850b": "audio",
   "b-58ffe335083a": "ebook",
+  "b-596b166c3326": "ebook",
   "b-5a73d7595a72": "ebook",
   "b-5aaf7da90836": "ebook",
   "b-5b37e8b28f09": "audio",
   "b-5c3f456d44b1": "ebook",
   "b-5c938f1e7d70": "ebook",
+  "b-5d08cf802171": "ebook",
   "b-5de1764ae68c": "ebook",
   "b-5f28d6bbebdc": "ebook",
   "b-5f57c5436aac": "ebook",
@@ -5139,6 +5145,7 @@
   "b-8c00e46b9e05": "ebook",
   "b-8c7c3c3139ba": "ebook",
   "b-8cfd3bc7d47f": "ebook",
+  "b-8dedfde0dfa5": "ebook",
   "b-8e35a63ff5df": "audio",
   "b-8e7ec9740840": "ebook",
   "b-8f183321c2e0": "ebook",
@@ -5208,6 +5215,7 @@
   "b-ccdfa74a7f8a": "ebook",
   "b-cfd295b56648": "audio",
   "b-d24c8c57a236": "ebook",
+  "b-d5672fab3d3e": "ebook",
   "b-d58cd484be5f": "ebook",
   "b-d59254c26836": "ebook",
   "b-d5cc780bb6cf": "audio",
