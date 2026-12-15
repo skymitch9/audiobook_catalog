@@ -279988,5 +279988,106 @@
     "end_index": 69
    }
   ]
+ },
+ "Soul Gem Collector 6": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 0.2,
+    "start_sec": 12.017
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 25.6,
+    "start_sec": 1533.041
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 51.6,
+    "start_sec": 3095.055
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 89.6,
+    "start_sec": 5375.011
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 118.0,
+    "start_sec": 7081.163
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 137.4,
+    "start_sec": 8241.902
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 160.2,
+    "start_sec": 9611.344
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 185.9,
+    "start_sec": 11153.169
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 219.3,
+    "start_sec": 13158.197
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 239.4,
+    "start_sec": 14364.215
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 267.2,
+    "start_sec": 16033.225
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 295.0,
+    "start_sec": 17702.182
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 322.9,
+    "start_sec": 19373.208
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 352.4,
+    "start_sec": 21141.215
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 379.8,
+    "start_sec": 22787.21
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 416.8,
+    "start_sec": 25005.36
+   },
+   {
+    "title": "End Credits",
+    "start_min": 438.0,
+    "start_sec": 26278.385
+   },
+   {
+    "title": "Outro",
+    "start_min": 438.2,
+    "start_sec": 26292.319
+   }
+  ],
+  "parts": []
  }
 }
