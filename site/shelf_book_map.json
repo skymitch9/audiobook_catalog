@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-17T02:15:44Z",
+ "generatedAt": "2026-12-17T07:16:06Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -1962,6 +1962,10 @@
   "jake-s-magical-market-3-home-sweet-home": {
    "t": "Jake's Magical Market 3",
    "m": "both"
+  },
+  "just-for-the-camera": {
+   "t": "Just for the Camera",
+   "m": "audio"
   },
   "just-mercy-adapted-for-young-adults-a-true-story-of-the-fight-for-justice": {
    "t": "Just Mercy (Adapted for Young Adults)",
@@ -4849,6 +4853,10 @@
   },
   "white-night-the-dresden-files-book-9": {
    "t": "White Night",
+   "m": "audio"
+  },
+  "white-water-wedding": {
+   "t": "White Water Wedding",
    "m": "audio"
   },
   "wicked-a-wicked-saga-book-1": {
