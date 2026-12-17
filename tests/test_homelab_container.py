@@ -684,10 +684,11 @@ def test_the_example_time_zone_keeps_the_slots_where_they_are_today():
 # Jobs with a switch of their own
 # ---------------------------------------------------------------------------
 
-SWITCHES = {"transcription": "JOB_TRANSCRIPTION", "estate-access": "JOB_ESTATE_ACCESS",
+SWITCHES = {"transcription": "JOB_TRANSCRIPTION", "ingest": "JOB_INGEST",
+            "estate-access": "JOB_ESTATE_ACCESS",
             "estate-docs": "JOB_ESTATE_DOCS", "estate-links": "JOB_ESTATE_LINKS",
             "shelf-map": "JOB_SHELF_MAP"}
-DAILY = {"estate-access": (4, 20), "estate-docs": (4, 35), "estate-links": (4, 50)}
+DAILY = {"estate-access": (4, 20), "estate-docs": (4, 35), "estate-links": (4, 50), "ingest": (4, 5)}
 BY_COMMAND = {c: j.name for j in hs.JOBS + hs.SWITCHED_JOBS for c in j.commands}
 
 
@@ -762,13 +763,16 @@ def test_the_new_jobs_are_these_four():
         "estate-links": ("JOB_ESTATE_LINKS", (estate + ("11",),)),
         # 2026-12-08 (owner: "yes add the hourly job"): STEP 5.85 between syncs.
         "shelf-map": ("JOB_SHELF_MAP", ((hs.PY, "-m", "app.tools.shelf_map_tick"),)),
+        # 2026-12-17 (owner: "Fix it"): EPUB + text-PDF ingestion, never re-created on docker1.
+        "ingest": ("JOB_INGEST", ((hs.PY, "-m", "app.tools.ingest_books", "--run", "--cpu-only",
+                                   "--no-reviews", "--publish-index"),)),
     }
     assert _switched("transcription").every_min == 15 and 60 <= _switched("transcription").timeout_min <= 180
     groups = {j.name: j.group for j in hs.SWITCHED_JOBS}
     assert groups["transcription"] and groups["estate-access"]
     assert not set(groups.values()) & {j.group for j in hs.JOBS}, "none of them may keep one of the seven waiting"
     assert list(groups.values()).count(groups["transcription"]) == 1
-    assert len({j.name for j in hs.JOBS + hs.SWITCHED_JOBS}) == 12
+    assert len({j.name for j in hs.JOBS + hs.SWITCHED_JOBS}) == 13
 
 
 def test_the_limits_are_above_what_the_steps_allow_themselves():
@@ -822,7 +826,7 @@ def test_each_daily_job_runs_once_a_day_at_its_own_time(monkeypatch, name):
 
 def test_the_daily_times_are_after_four_apart_and_away_from_the_runs():
     slots = [j.at(_at(23, 59)) for j in hs.SWITCHED_JOBS if j.at]
-    assert len(slots) == 3 and len(set(slots)) == 3
+    assert len(slots) == 4 and len(set(slots)) == 4
     assert all(s > _at(4, 0) and s + timedelta(minutes=hs.SLOT_WINDOW_MIN) < _at(8, 0) for s in slots)
 
 
@@ -1147,7 +1151,7 @@ def test_the_list_says_the_same_of_the_seven_and_the_state_of_the_rest(monkeypat
     assert all(ln.endswith(f"{SWITCHES[ln.split()[0]]}={value}") for ln in lines[7:])
 
 
-@pytest.mark.parametrize("on,count", [((), 7), (("JOB_TRANSCRIPTION",), 8), (tuple(SWITCHES.values()), 12)])
+@pytest.mark.parametrize("on,count", [((), 7), (("JOB_TRANSCRIPTION",), 8), (tuple(SWITCHES.values()), 13)])
 def test_the_start_line_counts_the_jobs_there_are(monkeypatch, capsys, on, count):
     for switch in on:
         monkeypatch.setenv(switch, "on")

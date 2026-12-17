@@ -3,10 +3,11 @@
 "Build mapped drive" for "ebooks … that need to be renamed and sorted").
 
 Runs on docker1 as root from ebook-drop-intake.timer (daily 00:00 Phoenix; owner
-2026-12-15: Kindle ebooks come monthly or less). Deployed to
-/srv/audiobooks/bin/ebook_drop_intake.py; source of truth is this file in git.
+2026-12-15: Kindle ebooks come monthly or less). Deployed to the server's
+bin folder; source of truth is this file in git. Its folders come from the unit's
+Environment= lines (EBOOK_DROP_DIR, EBOOK_LIBRARY_DIR) — no server path is written here.
 
-What it does with each file at the TOP of the share (/mnt/library/_ebook-drop):
+What it does with each file at the TOP of the share (EBOOK_DROP_DIR):
 
   *.epub          -> renamed "Title - Author.epub" by the pipeline's OWN STEP 1a
                      code (scripts/rename_epubs.get_epub_metadata +
@@ -42,8 +43,8 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-DROP = Path(os.environ.get("EBOOK_DROP_DIR", "/mnt/library/_ebook-drop"))
-LIBRARY = Path(os.environ.get("EBOOK_LIBRARY_DIR", "/mnt/library/books"))
+DROP = Path(os.environ.get("EBOOK_DROP_DIR", "") or "/nonexistent-ebook-drop")
+LIBRARY = Path(os.environ.get("EBOOK_LIBRARY_DIR", "") or "/nonexistent-library")
 SET_ASIDE = DROP / "_set aside"
 LOG = DROP / "_intake-log.txt"
 STATE = Path(os.environ.get("EBOOK_DROP_STATE", "/var/lib/ebook-drop/left.json"))

@@ -76,6 +76,7 @@ services:
       DRIVE_PULL_ENABLED: ${DRIVE_PULL_ENABLED:-0}   # off until the first clean week
       # --- jobs with a switch of their own, each off unless it plainly says on
       JOB_TRANSCRIPTION: ${JOB_TRANSCRIPTION:-off}
+      JOB_INGEST: ${JOB_INGEST:-off}                 # EPUB + text-PDF ingest for GABI, 04:05 daily
       JOB_ESTATE_ACCESS: ${JOB_ESTATE_ACCESS:-off}   # STEP 8 alone, once a day
       # The path of a file in the container with STEP 8's two directory settings, which only
       # that step's own process reads. Never the key.

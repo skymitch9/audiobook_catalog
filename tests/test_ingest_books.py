@@ -983,6 +983,23 @@ class TestDoNotDisturbProcesses:
 
     WOW = ["Wow.exe", "WowClassic.exe"]
 
+    @pytest.fixture(autouse=True)
+    def _a_windows_desktop(self, monkeypatch):
+        """These tests are about the owner's Windows desktop. Since 2026-12-17 the
+        presence guard is not asked off Windows (docker1 has no desktop), so pin the
+        host or every test here would pass vacuously on the Linux CI runner."""
+        monkeypatch.setattr(ic, "_WINDOWS", True)
+
+    def test_off_windows_the_guard_is_not_asked_and_never_blocks(self, monkeypatch):
+        """⚠️ THE 2026-12-17 FIX. On docker1 (Linux, no desktop) `tasklist` does not
+        exist; fail-closed turned that into "machine IN USE" for ever, and no EPUB or
+        PDF could start. Off Windows the list is not consulted at all."""
+        monkeypatch.setattr(ic, "_WINDOWS", False)
+        def _never(*a, **k):
+            raise AssertionError("tasklist must not be asked off Windows")
+        monkeypatch.setattr(ic, "running_process_names", _never)
+        assert ic.process_blocks_start(ic.ControlState(exempt_processes=self.WOW)) is None
+
     def test_the_2026_09_01_wow_incident_is_refused_inside_the_window(self, monkeypatch):
         """⚠️ THE FAILING-BEFORE TEST. Before this feature every one of the five
         gates said yes at 00:00 with a game running - the hour was ours, the
@@ -1151,6 +1168,14 @@ class TestSoftPauseRelease:
     """
 
     CEILING = "2026-08-19T00:00:00-07:00"      # midnight tonight, from phx(20)
+
+
+    @pytest.fixture(autouse=True)
+    def _a_windows_desktop(self, monkeypatch):
+        """These tests are about the owner's Windows desktop. Since 2026-12-17 the
+        presence guard is not asked off Windows (docker1 has no desktop), so pin the
+        host or every test here would pass vacuously on the Linux CI runner."""
+        monkeypatch.setattr(ic, "_WINDOWS", True)
 
     def soft(self, **kwargs):
         fields = dict(paused=False, paused_until=self.CEILING,

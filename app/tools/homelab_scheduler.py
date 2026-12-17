@@ -141,6 +141,18 @@ SWITCHED_JOBS: tuple[Job, ...] = (
     # switch, a lock and gates of its own (see the tool).
     Job("transcription", ((PY, "-m", "app.tools.transcription_jobs", "--run"),), every_min=15, timeout_min=120,
         group="transcription", switch="JOB_TRANSCRIPTION"),
+    # Owner 2026-12-17 ("Make sure Gabi has ingested every book" -> "Fix it"): the EPUB and
+    # text-PDF half of book ingestion. It was the PC's AudiobookIngestNightly and was never
+    # re-created here, so 51 books (17 EPUB + 34 text PDF) sat unread by GABI. CPU only: the
+    # audio half is the job above. 04:05, inside the owner's 00:00-08:00 book window and,
+    # like the estate steps, after four and clear of the 08:00 run; the tool's own gates
+    # still decide each start. A group of its own: it shares ingest_state.json with
+    # transcription, but both take ingest_books' own lock to write it (transcription_jobs
+    # holds ingest_books._Lock while it packs), so they never write side by side.
+    # --publish-index so what it packs reaches GABI's index the same night.
+    Job("ingest", ((PY, "-m", "app.tools.ingest_books", "--run", "--cpu-only", "--no-reviews",
+                    "--publish-index"),), at=_daily(4, 5), timeout_min=150,
+        group="ingest", switch="JOB_INGEST", not_during_a_run=True),
     # One of STEPS 8, 9 and 11 each, after the midnight run and before the 08:00 one. The
     # script stands aside for a run, and a slot used up by standing aside would be a day
     # lost, so they wait for the run here. The limits are above the steps' own.

@@ -958,7 +958,20 @@ def process_blocks_start(state: "ControlState") -> Optional[str]:
     invisible from the outside: nothing about "no books packed last night" says
     "a game was open", and without the line the owner re-reports the incident
     the fix was written for.
+
+    ⚠️ NOT ASKED OFF WINDOWS (owner 2026-12-17: "Fix it"). The do-not-disturb
+    list names the owner's DESKTOP processes (games) and is read with Windows
+    `tasklist`. On docker1 - a Linux server with no desktop and no person at it -
+    `tasklist` does not exist, `running_process_names()` is None on every call,
+    and fail-closed turned that into "machine IN USE" for ever: no EPUB or PDF
+    could ever start there (measured 2026-12-17 13:53, dry run: "STOP before
+    'Ascend Online': ... tasklist failed"). The list is still honoured wherever
+    it means something, and it is not cleared (the vgc-meta sim shares it).
+    transcription_jobs already skips this gate on this machine for the same
+    reason ("They protect the desktop the work used to run on").
     """
+    if not _WINDOWS:
+        return None
     found = machine_in_use(state.exempt_processes)
     if found is None:
         return None

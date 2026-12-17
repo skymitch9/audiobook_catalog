@@ -4,9 +4,12 @@ After=docker.service
 [Service]
 Type=oneshot
 # root: it moves files into the library and chowns them to 2001, and talks to docker
-ExecStart=/usr/bin/python3 -I /srv/audiobooks/bin/ebook_drop_intake.py
+# TEMPLATE: the real unit (with real paths) lives on the server only; see docs/access/EBOOK_DROP.md.
+Environment=EBOOK_DROP_DIR=<DROP_DIR>
+Environment=EBOOK_LIBRARY_DIR=<LIBRARY_DIR>
+ExecStart=/usr/bin/python3 -I <BIN_DIR>/ebook_drop_intake.py
 ProtectSystem=strict
-ReadWritePaths=/mnt/library/_ebook-drop /mnt/library/books /var/lib/ebook-drop /run/docker.sock
+ReadWritePaths=<DROP_DIR> <LIBRARY_DIR> /var/lib/ebook-drop /run/docker.sock
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
