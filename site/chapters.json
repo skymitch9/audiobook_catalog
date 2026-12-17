@@ -280291,5 +280291,102 @@
    }
   ],
   "parts": []
+ },
+ "White Water Wedding": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Chapter 1",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 0.7,
+    "start_sec": 42.051
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 1.0,
+    "start_sec": 60.163
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 20.5,
+    "start_sec": 1227.267
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 32.7,
+    "start_sec": 1961.366
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 64.4,
+    "start_sec": 3865.472
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 69.7,
+    "start_sec": 4179.569
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 79.6,
+    "start_sec": 4775.671
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 86.2,
+    "start_sec": 5171.78
+   }
+  ],
+  "parts": []
+ },
+ "Just for the Camera": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Chapter 1",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 0.7,
+    "start_sec": 43.05
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 1.7,
+    "start_sec": 103.143
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 20.9,
+    "start_sec": 1255.224
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 35.0,
+    "start_sec": 2100.315
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 51.7,
+    "start_sec": 3104.415
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 67.3,
+    "start_sec": 4039.506
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 80.5,
+    "start_sec": 4828.59
+   }
+  ],
+  "parts": []
  }
 }
