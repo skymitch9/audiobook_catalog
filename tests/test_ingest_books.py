@@ -995,6 +995,7 @@ class TestDoNotDisturbProcesses:
         exist; fail-closed turned that into "machine IN USE" for ever, and no EPUB or
         PDF could start. Off Windows the list is not consulted at all."""
         monkeypatch.setattr(ic, "_WINDOWS", False)
+
         def _never(*a, **k):
             raise AssertionError("tasklist must not be asked off Windows")
         monkeypatch.setattr(ic, "running_process_names", _never)
@@ -1168,7 +1169,6 @@ class TestSoftPauseRelease:
     """
 
     CEILING = "2026-08-19T00:00:00-07:00"      # midnight tonight, from phx(20)
-
 
     @pytest.fixture(autouse=True)
     def _a_windows_desktop(self, monkeypatch):
