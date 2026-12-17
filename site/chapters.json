@@ -280245,5 +280245,51 @@
    }
   ],
   "parts": []
+ },
+ "Just Say I Do": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Chapter 1",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 0.7,
+    "start_sec": 39.056
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 14.2,
+    "start_sec": 849.154
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 28.7,
+    "start_sec": 1722.247
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 45.4,
+    "start_sec": 2722.354
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 60.7,
+    "start_sec": 3642.445
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 69.5,
+    "start_sec": 4171.535
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 78.9,
+    "start_sec": 4732.621
+   }
+  ],
+  "parts": []
  }
 }
