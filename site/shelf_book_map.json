@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-17T07:16:06Z",
+ "generatedAt": "2026-12-18T00:46:24Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -2153,6 +2153,10 @@
   },
   "mage": {
    "t": "Millennial Mage",
+   "m": "audio"
+  },
+  "mage-tank-2-a-litrpg-adventure": {
+   "t": "Mage Tank 2: A LitRPG Adventure",
    "m": "audio"
   },
   "mage-tank-a-litrpg-adventure": {
