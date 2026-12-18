@@ -48,7 +48,9 @@ PyMuPDF>=1.24.0
 # (The RASTERISER, PyMuPDF, is a different dependency and IS pinned above —
 # it used to be an ambient install here, which is what broke CI. KI-9.)
 #
-# ⚠️ WHERE IT MUST ACTUALLY BE INSTALLED, AND IT IS TWO PLACES:
+# ⚠️ docker1 (the production nightly since the move) gets it from
+# docker/homelab/Dockerfile, not from here (added 2026-12-17).
+# ⚠️ ON THE OLD WINDOWS PC, WHERE IT MUST ACTUALLY BE INSTALLED, AND IT IS TWO PLACES:
 #   * `.venv\Scripts\python.exe`  — what the test suite runs on
 #   * the bare `python` on PATH   — what scripts/ingest_nightly.bat runs, i.e.
 #     the Store build under %LOCALAPPDATA%\Microsoft\WindowsApps

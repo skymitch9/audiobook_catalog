@@ -22,6 +22,17 @@ RUN apt-get update \
 COPY requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt "audible-cli==0.3.3" boto3
 
+# The OCR lane's engine (app/core/book_ocr.py), owner "install ocr" 2026-12-17.
+# requirements.txt leaves it commented on purpose (CI never runs OCR), so the
+# image that DOES run the nightly ingest installs it here. Its opencv wheel
+# needs libGL + glib at import time, which the slim base does not carry.
+# OCR stays opt-in per book (`ingest_books --requeue-ocr`); installing the
+# engine arms nothing by itself.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgl1 libglib2.0-0t64 \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir "rapidocr-onnxruntime==1.4.4"
+
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
