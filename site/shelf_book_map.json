@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-18T00:46:24Z",
+ "generatedAt": "2026-12-21T19:22:25Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -89,6 +89,10 @@
   },
   "a-psalm-for-the-wild-built-monk-robot-book-1": {
    "t": "A Psalm for the Wild-Built",
+   "m": "audio"
+  },
+  "a-scottish-christmas": {
+   "t": "A Scottish Christmas",
    "m": "audio"
   },
   "a-stranger-on-the-beach": {
