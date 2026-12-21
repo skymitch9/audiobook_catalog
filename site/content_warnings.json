@@ -9945,5 +9945,23 @@
   "warnings": [],
   "source": "none",
   "checked_at": 1797551150
+ },
+ "A Scottish Christmas": {
+  "warnings": [
+   {
+    "label": "Emotional abuse (Moderate)",
+    "source_url": "https://app.thestorygraph.com/books/08b332a4-d48b-4eae-99a6-6a48f5c4b62b"
+   },
+   {
+    "label": "Sexual content (Moderate)",
+    "source_url": "https://app.thestorygraph.com/books/08b332a4-d48b-4eae-99a6-6a48f5c4b62b"
+   },
+   {
+    "label": "Toxic relationship (Moderate)",
+    "source_url": "https://app.thestorygraph.com/books/08b332a4-d48b-4eae-99a6-6a48f5c4b62b"
+   }
+  ],
+  "source": "web",
+  "checked_at": 1797877730
  }
 }

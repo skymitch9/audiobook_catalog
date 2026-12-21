@@ -280734,5 +280734,86 @@
    }
   ],
   "parts": []
+ },
+ "A Scottish Christmas": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Chapter 1",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 0.7,
+    "start_sec": 42.051
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 9.2,
+    "start_sec": 551.149
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 21.6,
+    "start_sec": 1294.234
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 31.7,
+    "start_sec": 1902.318
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 37.7,
+    "start_sec": 2262.413
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 51.1,
+    "start_sec": 3063.525
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 61.3,
+    "start_sec": 3679.62
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 71.0,
+    "start_sec": 4261.721
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 74.4,
+    "start_sec": 4462.806
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 79.4,
+    "start_sec": 4761.902
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 87.8,
+    "start_sec": 5265.984
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 95.1,
+    "start_sec": 5706.072
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 104.4,
+    "start_sec": 6263.165
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 108.8,
+    "start_sec": 6530.264
+   }
+  ],
+  "parts": []
  }
 }
