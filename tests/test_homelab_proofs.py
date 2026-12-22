@@ -336,6 +336,20 @@ def test_b_the_same_run_on_the_healthy_library_is_not_refused(estate, monkeypatc
     assert "upload_file_to_drive" not in estate.out, "1,500 uploaded books: nothing to upload"
 
 
+def test_b_an_idle_run_uploads_staged_covers_before_it_publishes_the_shelf(estate, monkeypatch):
+    """Found 2026-12-21 (cover audit): the idle path published the ebook shelf
+    (STEP 5.8) but never ran STEP 5.7, so 12 newly staged covers went live as
+    links to objects nobody had uploaded. An idle run must upload covers, and
+    before the manifest that links to them."""
+    from scripts import upload_covers_r2
+    monkeypatch.setattr("scripts.build_ebook_manifest.build_manifest", lambda dry=False: 0)
+    monkeypatch.setattr(upload_covers_r2, "main", lambda *a, **k: estate.out.append("covers->R2") or 0)
+    assert _main(monkeypatch, "--upload-only") == 0
+    assert "upload_file_to_drive" not in estate.out, "this must be the idle path"
+    assert "covers->R2" in estate.out, "an idle run must upload staged covers"
+    assert estate.out.index("covers->R2") < estate.out.index("_sync_ebook_shelf")
+
+
 @pytest.mark.parametrize("entry", ["rebuild only", "step upload", "step sort", "step catalog", "step publish"])
 def test_b_every_other_entry_point_also_runs_on_the_healthy_library(estate, monkeypatch, entry):
     assert _main(monkeypatch, *ENTRY[entry]) == 0

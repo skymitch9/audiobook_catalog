@@ -1461,6 +1461,27 @@ class UploadOutcome:
 _RUN_WARNINGS: list[str] = []
 
 
+def _upload_new_covers() -> None:
+    """STEP 5.7 — staged covers to R2. The ONE implementation every path calls
+    (busy cycle, idle cycle, --rebuild-only, `--step catalog`).
+
+    Must run BEFORE STEP 5.8 publishes a manifest whose cover_url points at
+    the bucket: an uncommitted-but-uploaded cover is fine, the reverse is a
+    broken image. Found 2026-12-21 (cover audit): the idle path called 5.75 +
+    5.8 but not 5.7, so 12 hand-placed covers were published as links to
+    objects nobody had uploaded until a manual run. Idempotent (sha256 diff
+    against site/covers_manifest.json), so an idle call with nothing staged
+    costs one quick no-op. A failure is a WARN, never a stop; the next run
+    retries."""
+    try:
+        from scripts.upload_covers_r2 import main as upload_covers_main
+        rc = upload_covers_main([])
+        if rc != 0:
+            print("  [WARN] Some covers failed to upload — they will retry next run.")
+    except Exception as e:
+        print(f"  [WARN] Cover upload failed: {e}")
+
+
 def _sync_ebook_shelf() -> None:
     """STEP 5.75 then STEP 5.8 — the ONE implementation both cycle paths call.
 
@@ -1973,6 +1994,11 @@ def _run_pipeline_body(
             # until some later run happened to upload a file. Both calls are
             # idempotent (5.75: size+mtime/sha256; 5.8: sha256 of the
             # manifest), so an unchanged shelf costs two quick no-ops.
+            # STEP 5.7 first (2026-12-21, owner: "Yes, fix it here"): a cover
+            # staged by STEP 1b's manifest build must be in R2 before 5.8
+            # publishes the manifest that links to it.
+            print("\n[STEP 5.7] Uploading new covers to R2...")
+            _upload_new_covers()
             _sync_ebook_shelf()
             _push_estate_index(record_step=False)
             # STEP 8 — parity runs on the idle path for a stronger reason than
@@ -2257,13 +2283,7 @@ def _run_pipeline_body(
         # Covers are not in git (docs/info/covers-r2.md); the site links
         # straight at the bucket. Upload first, commit second.
         print("\n[STEP 5.7] Uploading new covers to R2...")
-        try:
-            from scripts.upload_covers_r2 import main as upload_covers_main
-            rc = upload_covers_main([])
-            if rc != 0:
-                print("  [WARN] Some covers failed to upload — they will retry next run.")
-        except Exception as e:
-            print(f"  [WARN] Cover upload failed: {e}")
+        _upload_new_covers()
 
         # STEP 5.75 + 5.8 — the ebook files, then the manifest that names them.
         _sync_ebook_shelf()
@@ -2563,13 +2583,7 @@ def _run_rebuild_only_body(trigger: str = "manual") -> None:
     # pipeline — an uncommitted-but-uploaded cover is fine, the reverse is a
     # broken image).
     print("\n[REBUILD-ONLY] Uploading covers to R2 (STEP 5.7)...")
-    try:
-        from scripts.upload_covers_r2 import main as upload_covers_main
-        rc = upload_covers_main([])
-        if rc != 0:
-            print("  [WARN] Some covers failed to upload — they will retry next run.")
-    except Exception as e:
-        print(f"  [WARN] Cover upload failed: {e}")
+    _upload_new_covers()
 
     # STEP 5.75 - the ebook FILES to the private estate-ebooks bucket, BEFORE
     # 5.8 publishes the manifest that names them. Reversing the order gives a
@@ -2810,13 +2824,7 @@ def _step_catalog() -> None:
     except Exception as e:
         print(f"  [WARN] Chapter extraction failed: {e}")
 
-    try:
-        from scripts.upload_covers_r2 import main as upload_covers_main
-        rc = upload_covers_main([])
-        if rc != 0:
-            print("  [WARN] Some covers failed to upload — they will retry next run.")
-    except Exception as e:
-        print(f"  [WARN] Cover upload failed: {e}")
+    _upload_new_covers()
 
 
 def _step_publish() -> None:

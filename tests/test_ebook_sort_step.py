@@ -240,6 +240,15 @@ def test_idle_path_publishes_the_ebook_shelf_before_the_index_push():
     idle = src.split("Nothing to upload. All books are synced!")[1].split("finish_run")[0]
     assert "_sync_ebook_shelf()" in idle
     assert idle.index("_sync_ebook_shelf()") < idle.index("_push_estate_index(")
+    # STEP 5.7 before 5.8 on this path too (2026-12-21 cover audit).
+    assert idle.index("_upload_new_covers()") < idle.index("_sync_ebook_shelf()")
+
+
+def test_one_cover_upload_implementation():
+    """Every path calls _upload_new_covers(); none carries its own copy."""
+    src = Path(sync.__file__).read_text(encoding="utf-8")
+    assert src.count("upload_covers_main([])") == 1
+    assert src.count("_upload_new_covers()") >= 4  # busy, idle, rebuild-only, step catalog
 
 
 def test_one_ebook_shelf_implementation_and_files_before_manifest():
