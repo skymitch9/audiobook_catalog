@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-21T19:22:25Z",
+ "generatedAt": "2026-12-25T21:29:02Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -915,6 +915,10 @@
    "t": "Deathtrap",
    "m": "audio"
   },
+  "deep-in-love-a-field-guides-for-love-standalone": {
+   "t": "Deep in Love: A Field Guides for Love Standalone",
+   "m": "audio"
+  },
   "defiance-of-the-fall-17-a-litrpg-adventure": {
    "t": "Defiance of the Fall 17: A LitRPG Adventure",
    "m": "audio"
@@ -1077,6 +1081,10 @@
   },
   "dragonfall-dragon-scales-book-1": {
    "t": "Dragonfall: Dragon Scales, Book 1",
+   "m": "audio"
+  },
+  "dragons-do-it-dirtier-dragon-shifters-do-it-book-1": {
+   "t": "Dragons Do It Dirtier: Dragon Shifters Do It, Book 1",
    "m": "audio"
   },
   "dragons-heists-and-other-retirement-plans-hornsboggle-dodge-book-1": {
