@@ -434,7 +434,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
               collapsing a section cannot silently drop what it contains;
            2. the feature checkboxes now live in TWO containers
               (#edit-features-field and #edit-discord-features-field), shown and
-              hidden together from isMod(). Every FEATURE_DEFAULTS key must
+              hidden together from powers().features. Every FEATURE_DEFAULTS key must
               still appear exactly once across the two — a key that is not read
               on save is a key updateClubDetails drops (its known-keys copy
               rebuilds the whole map).
@@ -535,9 +535,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
              was never secured to the club. -->
         <div class="field" id="edit-webhook-restricted-field" style="display:none">
           <label>Webhook</label>
-          <small style="color:var(--muted)">This club's Discord webhook is set by the accounts bound to its manager roster, and yours isn't one of them yet — so this control would be refused rather than saved. Secure your role from the banner at the top of the club (if the club is still unclaimed), or ask a site moderator or admin to add your account to this club's managers.</small>
+          <small id="edit-webhook-restricted-text" style="color:var(--muted)"></small>
         </div>
-        <!-- The Discord-shaped feature keys. Same isMod() gate and the same
+        <!-- The Discord-shaped feature keys. Same gate and the same
              one `features` map as #edit-features-field above — see the
              two-containers warning at the top of this modal. -->
         <div class="field" id="edit-discord-features-field" style="display:none">
@@ -579,7 +579,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
              buttons that fail. (MANAGECLUB SPLIT, 2026-08-17.) -->
         <div class="field" id="edit-reads-restricted-field" style="display:none">
           <label>Active reads — CLUB-level actions</label>
-          <small style="color:var(--muted)">Finishing, removing and revealing ratings on this club's reads are done by the accounts bound to its manager roster, or by a site moderator — and yours isn't one of them yet, so these controls would be refused rather than saved. Secure your role from the banner at the top of the club (if the club is still unclaimed), or ask a site moderator or admin to add your account to this club's managers.</small>
+          <small id="edit-reads-restricted-text" style="color:var(--muted)"></small>
         </div>
         <!-- Read-only roster of rules-bound manager accounts (managerUids). -->
         <div class="field" id="edit-roster-field" style="display:none">
@@ -682,13 +682,13 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   import { bookIdFromTitle, submitReview, renderStars } from './reviews.js';
   import {
     getClub, getMembers, joinClub, leaveClub,
-    removeMemberBySlug, setMemberRole, deleteClub,
+    removeMemberBySlug, setMemberRole, archiveClub,
     updateClubDetails, requestToJoin, getRequests, acceptRequest, rejectRequest, inviteMember,
     acceptInvite, declineInvite, dismissRateNudge,
     clubFeatureEnabled, isValidDiscordWebhook, setClubDiscordWebhook, clearClubDiscordWebhook,
-    isClubClaimed, isManagerUid, canManageClub, canOperateClub, canAdministerClub,
-    canClaimManagerRole, claimManagerRole,
-  } from './clubs.js?v=20260818b';
+    isClubClaimed, isManagerUid, canClaimManagerRole, claimManagerRole,
+    clubPowers, whoManagesClub,
+  } from './clubs.js?v=20261225a';
   import {
     getReads, startRead, removeRead, finishRead, getComments, updateReadLabel, splitByDuration, parseManualMilestones,
     loadCatalogBooks, MAX_ACTIVE_READS, groupChapters,
@@ -723,10 +723,12 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   // which itself falls back to the old site_roles read if the worker is
   // unreachable — see identity.js. Presentation only; rules still enforce.
   let liveUid = null;      // Firebase Auth uid, or null (signed out / legacy)
+  let authResolved = false; // true once we KNOW whether liveUid exists
   let siteAccess = null;   // {role, capabilities, source} from /api/me, or null
   Promise.all([getLiveUser(app), resolveSiteAccess(db, app)]).then(([user, access]) => {
     liveUid = user ? user.uid : null;
     siteAccess = access;
+    authResolved = true;
     if (club) render();
   }).catch(() => { /* no enforced identity — presentation stays as-is */ });
 
@@ -760,25 +762,20 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     if (!m) return null;
     return m.status === 'invited' ? 'invited' : m.role;
   };
-  // The site admin (rules-enforced site_roles doc) gets every host/mod
-  // control on ANY club without joining it — the owner's break-glass. The
-  // site MODERATOR (three-tier model) gets the OPERATIONAL subset on any
-  // club: membership ops, content deletes, polls, schedule, next meeting —
-  // never features/webhook/identity/roster/deletes. Badges in the header
-  // say why the controls are there.
-  // Rendered from /api/me's CAPABILITY answer (§6): the admin-tier controls
-  // key on manageClub (admin and owner rungs; fallback maps site_roles
+  // The site role, from /api/me's CAPABILITY answer (§6): the admin tier
+  // keys on manageClub (admin and owner rungs; fallback maps site_roles
   // 'admin' identically), the moderator badge on the role name itself.
   const isSiteAdminViewer = () => !!siteAccess && siteAccess.capabilities.includes('manageClub');
   const isSiteModViewer = () => !!siteAccess && siteAccess.role === 'moderator';
   // The same answer in firestore.rules' vocabulary ('admin' | 'moderator' |
-  // null), for the clubs.js gate mirrors that take a siteRole string.
+  // null), which is what clubPowers takes.
   const siteRoleName = () => (isSiteAdminViewer() ? 'admin' : (isSiteModViewer() ? 'moderator' : null));
-  const isHost = () => myRole() === 'host' || isSiteAdminViewer();
-  const isMod = () => isHost() || myRole() === 'moderator';
-  // The operational gate: club host/mod, site admin (via isMod) or site
-  // moderator. Mirrors canOperateClub in clubs.js / firestore.rules.
-  const canOperate = () => isMod() || isSiteModViewer();
+  // ⚠️ EVERY club control asks powers() — one predicate per power, mirroring
+  // the firestore.rules function behind the write (see clubPowers in clubs.js).
+  // Never gate a button on myRole() directly: on a claimed club the
+  // display-name role and what rules accept are two different answers.
+  const viewer = () => ({ uid: liveUid, role: myRole(), siteRole: siteRoleName() });
+  const powers = () => clubPowers(club, viewer());
   const isMember = () => myRole() !== null && myRole() !== 'invited';
   const activeMembers = () => members.filter(m => m.status !== 'invited');
 
@@ -800,13 +797,14 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
             : `<span class="club-emoji">${escapeHtml(club.emoji || '📚')}</span>`}
           <h1 class="club-name">${escapeHtml(club.name)}</h1>
           ${roleBadge}
+          ${club.archived ? '<span class="badge">Archived</span>' : ''}
         </div>
         ${club.description ? `<p class="club-desc">${escapeHtml(club.description)}</p>` : ''}
         <div class="club-meta">
           <span>${club.memberCount || 0} member${(club.memberCount || 0) !== 1 ? 's' : ''}</span>
           <span>Host: ${escapeHtml(club.hostDisplayName)}</span>
           <span>${club.joinMode === 'application' ? 'Join by application' : 'Open join'}</span>
-          ${(myRole() && myRole() !== 'invited') || isSiteAdminViewer() || isSiteModViewer() ? '<button id="edit-club-btn" class="nav-link" style="padding:4px 10px;font-size:.75em">Edit Club</button>' : ''}
+          ${isMember() || powers().operate ? '<button id="edit-club-btn" class="nav-link" style="padding:4px 10px;font-size:.75em">Edit Club</button>' : ''}
         </div>
         ${renderNextMeeting()}
         ${renderClaimBanner()}
@@ -818,7 +816,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         <button class="tab ${activeTab === 'history' ? 'active' : ''}" data-tab="history">History</button>
         ${clubFeatureEnabled(club, 'polls') ? `<button class="tab ${activeTab === 'polls' ? 'active' : ''}" data-tab="polls">Polls (${clubPolls().length})</button>` : ''}
         <button class="tab ${activeTab === 'stats' ? 'active' : ''}" data-tab="stats">Stats</button>
-        <button class="tab ${activeTab === 'members' ? 'active' : ''}" data-tab="members">Members (${activeMembers().length})${canOperate() && requests.length ? ` · ${requests.length} pending` : ''}</button>
+        <button class="tab ${activeTab === 'members' ? 'active' : ''}" data-tab="members">Members (${activeMembers().length})${powers().moderate && requests.length ? ` · ${requests.length} pending` : ''}</button>
       </div>
       <div class="tab-panel" id="tab-panel">${renderTab()}</div>
 
@@ -845,7 +843,10 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   // expected the control gets a sentence saying what happened and who can
   // fix it, never a button that would be refused.
   function renderClaimBanner() {
-    if (!liveUid) return '';
+    if (!liveUid) {
+      return authResolved && isClubClaimed(club) && ['host', 'moderator'].includes(myRole())
+        ? `<div class="next-meeting">🔐 ${escapeHtml(whoManagesClub(club, null))}</div>` : '';
+    }
     if (isManagerUid(club, liveUid)) return '';
     const uiRole = myRole();
     const claimed = isClubClaimed(club);
@@ -855,15 +856,13 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         ? 'Add my account'
         : `Secure my ${escapeHtml(uiRole === 'host' || uiRole === 'moderator' ? uiRole : 'role')}`;
       const why = claimed
-        ? 'This club already has a manager. As a site moderator or admin you may add your account as well.'
+        ? 'This club already has a manager. You can add your own account too.'
         : 'Nobody has secured this club yet. Club permissions bind to Google accounts, and the first member to secure it becomes its manager.';
       return `<div class="next-meeting" id="claim-banner">🔐 ${escapeHtml(why)}
         <button id="claim-role-btn" class="nav-link btn-primary" style="padding:4px 10px;font-size:.8em;margin-left:8px">${label}</button></div>`;
     }
     if (!['host', 'moderator'].includes(uiRole)) return '';
-    return `<div class="next-meeting">🔐 This club is managed by specific Google accounts, and yours
-      isn't one of them — so its settings would refuse your changes rather than save them.
-      Ask a site moderator or admin to add your account to this club's managers.</div>`;
+    return `<div class="next-meeting">🔐 Your account isn't one of this club's managers. ${escapeHtml(whoManagesClub(club, liveUid))}</div>`;
   }
 
   // Optional next-meeting banner: renders only when a meeting is set and less
@@ -945,14 +944,14 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       .map(pollCardHtml).join('');
     return `
       ${cards || '<div class="stub"><div class="stub-title">No polls yet</div>Ask the club something — free-form question, or vote on the next book to read.</div>'}
-      ${canOperate() ? '<div style="margin-top:14px"><button id="poll-new-btn" class="nav-link btn-primary">+ New Poll</button></div>' : ''}
+      ${powers().operate ? '<div style="margin-top:14px"><button id="poll-new-btn" class="nav-link btn-primary">+ New Poll</button></div>' : ''}
     `;
   }
 
   function pollCardHtml(poll) {
     const votes = pollVotes[poll.id] || [];
     const myVote = myPollVote(votes, mySlug);
-    const showResults = pollResultsVisible(poll, myVote !== null, canOperate());
+    const showResults = pollResultsVisible(poll, myVote !== null, powers().moderate);
     const { counts, total } = tallyPollVotes(poll.options, votes);
     const canVote = session && isMember() && poll.status === 'open';
     // Winner convenience (backlog #3b): only meaningful once a next-book
@@ -977,7 +976,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     // Host/mod convenience: prefill Start-a-Read with the winning book. Only
     // offered when the winner is unambiguous (pollWinnerIndex returns null
     // on a tie) — see openReadModalForBook below for the prefill itself.
-    const startReadBtn = (canOperate() && winnerIdx !== null)
+    const startReadBtn = (powers().moderate && winnerIdx !== null)
       ? `<button class="poll-winner-start-btn" data-poll-start-read="${poll.id}">▶ Start a read with this book</button>` : '';
     return `
       <div class="poll-card">
@@ -985,7 +984,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         <div class="poll-options">${optionsHtml}</div>
         ${showResults ? `<div class="poll-total">${total} vote${total !== 1 ? 's' : ''}</div>` : ''}
         ${startReadBtn}
-        ${canOperate() ? `
+        ${powers().operate ? `
           <div class="poll-admin">
             <button data-poll-toggle="${poll.id}" data-status="${poll.status}">${poll.status === 'open' ? 'Close poll' : 'Reopen poll'}</button>
             <button class="danger" data-poll-del="${poll.id}">Delete</button>
@@ -1261,7 +1260,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     return sorted.map(m => {
       const actions = [];
       if (withActions) {
-        if (isHost() && m.slug !== mySlug && m.role !== 'host' && m.status !== 'invited') {
+        if (powers().setRoles && m.slug !== mySlug && m.role !== 'host' && m.status !== 'invited') {
           actions.push(m.role === 'moderator'
             ? `<button data-action="demote" data-slug="${escapeHtml(m.slug)}">Remove Mod</button>`
             : `<button data-action="promote" data-slug="${escapeHtml(m.slug)}">Make Mod</button>`);
@@ -1282,10 +1281,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   }
 
   function renderMembers() {
-    // Membership ops are OPERATIONAL (three-tier model): club host/mod,
-    // site admin, or site moderator — approve/deny requests, remove
-    // members, add manually. Promote/demote stays host-only (memberRows).
-    if (!canOperate()) {
+    // Approve/deny requests, remove members, add manually. Promote/demote is
+    // the narrower setRoles (memberRows).
+    if (!powers().moderate) {
       if (!members.length) return '<div class="empty">No members.</div>';
       return memberRows(false);
     }
@@ -1316,8 +1314,15 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     `;
   }
 
+  // Archive sits beside the membership buttons but does not depend on them: a
+  // site admin or a bound manager may hold it without being on the member list.
   function renderFooterActions() {
     if (!session) return '';
+    return renderMembershipActions() + (powers().archive && !club.archived
+      ? '<button id="archive-btn" class="nav-link btn-danger">Archive Club</button>' : '');
+  }
+
+  function renderMembershipActions() {
     if (myRole() === 'invited') {
       return `
         <span style="color:var(--muted);align-self:center">You've been invited to this club:</span>
@@ -1325,6 +1330,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         <button id="invite-decline-btn" class="nav-link btn-danger">Reject</button>`;
     }
     if (!myRole()) {
+      if (club.archived) return '';
       if (club.joinMode === 'application') {
         const pending = requests.some(r => r.slug === mySlug);
         return pending
@@ -1333,11 +1339,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       }
       return '<button id="join-btn" class="nav-link btn-primary">Join This Club</button>';
     }
-    const actions = ['<button id="leave-btn" class="nav-link btn-danger">Leave Club</button>'];
-    if (isHost()) {
-      actions.push('<button id="delete-btn" class="nav-link btn-danger">Delete Club</button>');
-    }
-    return actions.join('');
+    return '<button id="leave-btn" class="nav-link btn-danger">Leave Club</button>';
   }
 
   function wireEvents() {
@@ -1529,7 +1531,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     const leaveBtn = document.getElementById('leave-btn');
     if (leaveBtn) leaveBtn.addEventListener('click', async () => {
       let msg = `Leave ${club.name}?`;
-      if (isHost()) {
+      if (myRole() === 'host') {
         msg = activeMembers().length <= 1
           ? `Leave ${club.name}? You're the last member — the club will be archived.`
           : `Leave ${club.name}? The next member alphabetically becomes host.`;
@@ -1539,10 +1541,10 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       if (r.success) window.location.href = 'clubs.html'; else showError(r.error);
     });
 
-    const deleteBtn = document.getElementById('delete-btn');
-    if (deleteBtn) deleteBtn.addEventListener('click', async () => {
-      if (!confirm(`Delete ${club.name}? This removes the club for all ${club.memberCount} members and cannot be undone.`)) return;
-      const r = await deleteClub(db, clubId);
+    const archiveBtn = document.getElementById('archive-btn');
+    if (archiveBtn) archiveBtn.addEventListener('click', async () => {
+      if (!confirm(`Archive ${club.name}? It disappears from the club list for everyone. Nothing is deleted.`)) return;
+      const r = await archiveClub(db, clubId, viewer());
       if (r.success) window.location.href = 'clubs.html'; else showError(r.error);
     });
 
@@ -1798,7 +1800,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
 
   // Are the FEATURE_DEFAULTS checkboxes editable for this viewer? They live in
   // TWO containers since the 2026-08-18 regrouping (Features + Discord), both
-  // shown/hidden together from isMod(), and both feed ONE `features` map. The
+  // shown/hidden together from powers().features, and both feed ONE `features` map. The
   // gate reads the containers rather than re-deriving the role so it stays
   // exactly the condition that drew them.
   function featuresEditable() {
@@ -1826,6 +1828,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   }
 
   function openEditModal() {
+    const can = powers();
     document.getElementById('edit-name').value = club.name || '';
     document.getElementById('edit-desc').value = club.description || '';
     document.getElementById('edit-error').textContent = '';
@@ -1839,41 +1842,37 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         `<option value="${r.id}" ${r.id === current.id ? 'selected' : ''}>${escapeHtml(r.bookTitle)}</option>`).join('');
     }
     const jmField = document.getElementById('edit-joinmode-field');
-    jmField.style.display = isHost() ? 'block' : 'none';
+    jmField.style.display = can.joinMode ? 'block' : 'none';
     document.getElementById('edit-joinmode').value = club.joinMode === 'application' ? 'application' : 'open';
 
     // Which Google accounts are rules-bound as managers (read-only here;
     // claiming happens via the banner on the club page, repairs via the
     // site admin). Hidden while the club is unclaimed.
     const rosterField = document.getElementById('edit-roster-field');
-    if (isMod() && isClubClaimed(club)) {
+    if (can.hostTools && isClubClaimed(club)) {
       rosterField.style.display = 'block';
       document.getElementById('edit-roster-list').innerHTML =
         Object.entries(club.managerUids).map(([uid, m]) =>
           `<div>${escapeHtml((m && m.displayName) || uid)} — ${escapeHtml((m && m.role) || 'host')}${uid === liveUid ? ' (you)' : ''}</div>`
-        ).join('')
-        + '<div style="margin-top:4px">Only these accounts can run the club (schedules, reads, features, join mode, Discord webhook). Adding or removing accounts on this roster is done by a site moderator or admin — never by the club\'s own managers.</div>';
+        ).join('');
     } else {
       rosterField.style.display = 'none';
     }
 
-    // Next meeting: OPERATIONAL (three-tier model) — hosts/mods, site admin
-    // AND site moderator. Rules gate these fields with canOperateClub.
+    // Next meeting: rules gate these fields with canOperateClub.
     const meetingField = document.getElementById('edit-meeting-field');
-    meetingField.style.display = canOperate() ? 'block' : 'none';
-    if (canOperate()) {
+    meetingField.style.display = can.operate ? 'block' : 'none';
+    if (can.operate) {
       const at = club.nextMeetingAt;
       document.getElementById('edit-meeting-at').value = at ? toDatetimeLocal(at) : '';
       document.getElementById('edit-meeting-notes').value = club.nextMeetingNotes || '';
     }
 
-    // Feature toggles: STRUCTURAL — hosts/club-mods and the site admin
-    // only, NEVER the site moderator (owner matrix; rules enforce the same
-    // split via clubStructuralFieldsChanged). This is the "club island":
-    // stays a club-mod setting.
-    document.getElementById('edit-features-field').style.display = isMod() ? 'block' : 'none';
-    document.getElementById('edit-discord-features-field').style.display = isMod() ? 'block' : 'none';
-    if (isMod()) {
+    // Feature toggles: STRUCTURAL — canManageClub, so NEVER the site
+    // moderator (owner matrix; clubStructuralFieldsChanged in rules).
+    document.getElementById('edit-features-field').style.display = can.features ? 'block' : 'none';
+    document.getElementById('edit-discord-features-field').style.display = can.features ? 'block' : 'none';
+    if (can.features) {
       document.getElementById('feat-schedule').checked = clubFeatureEnabled(club, 'readingSchedule');
       document.getElementById('feat-discord').checked = clubFeatureEnabled(club, 'discordAnnouncements');
       document.getElementById('feat-discord-polls').checked = clubFeatureEnabled(club, 'discordPollAnnouncements');
@@ -1885,20 +1884,16 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       document.getElementById('feat-discord-questions').checked = clubFeatureEnabled(club, 'discordQuestions');
     }
 
-    // Discord webhook: since 2026-08-17 this club's OWN bound managers set
-    // it, as do site moderators and admins — canAdministerClub mirrors
-    // firestore.rules exactly, including the unclaimed-club open path. A
-    // bound manager holding no site role at all now sees the real input
-    // (that IS the club-island change); a display-name host whose account
-    // was never secured sees the explanation instead of a control rules
-    // would refuse. The input is never prefilled — the full URL is
+    // Discord webhook: canAdministerClub — this club's bound managers, plus
+    // any site moderator or admin. A display-name host rules would refuse
+    // gets a sentence instead. The input is never prefilled — the full URL is
     // write-only by design; only the masked tail says whether one is set.
-    const mayAdminister = isMod() || isManagerUid(club, liveUid);
-    const canAdminister = mayAdminister && canAdministerClub(club, liveUid, siteRoleName());
-    document.getElementById('edit-webhook-field').style.display = canAdminister ? 'block' : 'none';
+    const refused = whoManagesClub(club, liveUid);
+    document.getElementById('edit-webhook-field').style.display = can.administer ? 'block' : 'none';
     document.getElementById('edit-webhook-restricted-field').style.display =
-      (mayAdminister && !canAdminister) ? 'block' : 'none';
-    if (canAdminister) {
+      (can.moderate && !can.administer) ? 'block' : 'none';
+    document.getElementById('edit-webhook-restricted-text').textContent = refused;
+    if (can.administer) {
       const mask = club.discordWebhookMask || '';
       document.getElementById('edit-webhook').value = '';
       document.getElementById('edit-webhook-hint').textContent = mask
@@ -1911,21 +1906,13 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     // Club-level read management: Finish/Abandon/Remove live here, off the
     // read cards, so nobody ends a club read by accident.
     //
-    // ⚠️ WIDENED 2026-08-17 (owner decision, the MANAGECLUB SPLIT): these are
-    // the READ LIFECYCLE, which rules now gate with canOperateClub — the
-    // club's own bound managers, or a site MODERATOR. It was isMod() alone:
-    // display-name host/mod plus the site admin, which drew the buttons for a
-    // display-name host rules would refuse and hid them from the site
-    // moderator rules now admits. Same idiom as the webhook field above: a UI
-    // precondition (who should SEE a manager control at all) AND the rules
-    // mirror (who the write would actually succeed for), with a worded
-    // refusal in between rather than a button that fails.
-    const mayRunReads = canOperate() || isManagerUid(club, liveUid);
-    const canRunReads = mayRunReads && canOperateClub(club, liveUid, siteRoleName());
+    // Rules gate the read lifecycle with canOperateClub (MANAGECLUB SPLIT,
+    // 2026-08-17); same worded refusal as the webhook above.
     const readsField = document.getElementById('edit-reads-field');
     document.getElementById('edit-reads-restricted-field').style.display =
-      (mayRunReads && !canRunReads && active.length) ? 'block' : 'none';
-    if (canRunReads && active.length) {
+      (can.moderate && !can.operate && active.length) ? 'block' : 'none';
+    document.getElementById('edit-reads-restricted-text').textContent = refused;
+    if (can.operate && active.length) {
       readsField.style.display = 'block';
       document.getElementById('edit-reads-list').innerHTML = active.map(r => `
         <div class="er-row">
@@ -1987,7 +1974,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         input.avatarCoverHref = chosen.coverHref || '';
       }
     }
-    if (isHost()) input.joinMode = document.getElementById('edit-joinmode').value;
+    if (document.getElementById('edit-joinmode-field').style.display !== 'none') input.joinMode = document.getElementById('edit-joinmode').value;
     if (document.getElementById('edit-meeting-field').style.display !== 'none') {
       const atRaw = document.getElementById('edit-meeting-at').value;
       const parsed = atRaw ? new Date(atRaw).getTime() : NaN;

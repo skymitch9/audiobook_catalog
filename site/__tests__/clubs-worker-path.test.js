@@ -33,13 +33,14 @@ vi.mock('../flags.js', () => ({
 const fsCalls = [];
 const RECORD_UPDATE = async (ref, data) => { fsCalls.push(['updateDoc', ref._path, data]); };
 let updateDocImpl = RECORD_UPDATE;
+let clubDoc = null; // what getDoc finds; null = no such document
 vi.mock('firebase/firestore', () => ({
   doc: (db, ...parts) => ({ _path: parts.join('/') }),
   collection: (db, ...parts) => ({ _path: parts.join('/') }),
   updateDoc: (...args) => updateDocImpl(...args),
   setDoc: async (ref, data) => { fsCalls.push(['setDoc', ref._path, data]); },
   deleteDoc: async (ref) => { fsCalls.push(['deleteDoc', ref._path]); },
-  getDoc: async (ref) => { fsCalls.push(['getDoc', ref._path]); return { exists: () => false, data: () => undefined }; },
+  getDoc: async (ref) => { fsCalls.push(['getDoc', ref._path]); return { exists: () => !!clubDoc, data: () => clubDoc || undefined, id: ref._path.split('/').pop() }; },
   getDocs: async (ref) => { fsCalls.push(['getDocs', ref._path]); return { docs: [] }; },
   runTransaction: async (db, fn) => {
     fsCalls.push(['runTransaction']);
@@ -67,7 +68,7 @@ import {
   clearClubDiscordWebhook,
   claimManagerRole,
   createClub,
-  deleteClub,
+  archiveClub,
   inviteMember,
   joinClub,
   rejectRequest,
@@ -140,7 +141,6 @@ describe('FLAG OFF — the shipped behaviour, unchanged for every function', () 
   it('makes no request from any of the nine gated functions', async () => {
     const fetchMock = stubFetch();
     await updateClubDetails({}, 'c1', { joinMode: 'application' });
-    await deleteClub({}, 'c1');
     await setClubDiscordWebhook({}, 'c1', WEBHOOK, { displayName: 'Sky' });
     await clearClubDiscordWebhook({}, 'c1');
     await claimManagerRole({}, 'c1', 'uid-1', { displayName: 'Sky' }, 'host');
@@ -164,6 +164,16 @@ describe('FLAG OFF — the shipped behaviour, unchanged for every function', () 
 
 describe('FLAG ON — each function calls its own route', () => {
   beforeEach(() => { flagOn = true; });
+  afterEach(() => { clubDoc = null; });
+
+  it('archiveClub stays browser-direct — the Worker route is a hard delete', async () => {
+    const fetchMock = stubFetch();
+    clubDoc = { name: 'Reading Rats' };
+    expect(await archiveClub({}, 'c1', { role: 'host' })).toEqual({ success: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fsCalls.map((c) => c[0])).toEqual(['getDoc', 'updateDoc']);
+    expect(fsCalls[1][2]).toEqual({ archived: true, archivedAt: { seconds: 1 } });
+  });
 
   it('routes every gated function to the path enforce-routes.ts mounts', async () => {
     const fetchMock = stubFetch();
@@ -171,32 +181,29 @@ describe('FLAG ON — each function calls its own route', () => {
     await updateClubDetails({}, 'c1', { joinMode: 'application' });
     expect(call(fetchMock, 0)).toEqual(['PATCH', '/api/clubs/c1']);
 
-    await deleteClub({}, 'c1');
-    expect(call(fetchMock, 1)).toEqual(['DELETE', '/api/clubs/c1']);
-
     await setClubDiscordWebhook({}, 'c1', WEBHOOK, { displayName: 'Sky' });
-    expect(call(fetchMock, 2)).toEqual(['PUT', '/api/clubs/c1/webhook']);
+    expect(call(fetchMock, 1)).toEqual(['PUT', '/api/clubs/c1/webhook']);
 
     await clearClubDiscordWebhook({}, 'c1');
-    expect(call(fetchMock, 3)).toEqual(['DELETE', '/api/clubs/c1/webhook']);
+    expect(call(fetchMock, 2)).toEqual(['DELETE', '/api/clubs/c1/webhook']);
 
     await claimManagerRole({}, 'c1', 'uid-1', { displayName: 'Sky' }, 'host');
-    expect(call(fetchMock, 4)).toEqual(['POST', '/api/clubs/c1/managers/claim']);
+    expect(call(fetchMock, 3)).toEqual(['POST', '/api/clubs/c1/managers/claim']);
 
     await setMemberRole({}, 'c1', 'gabi', 'moderator');
-    expect(call(fetchMock, 5)).toEqual(['PUT', '/api/clubs/c1/members/gabi/role']);
+    expect(call(fetchMock, 4)).toEqual(['PUT', '/api/clubs/c1/members/gabi/role']);
 
     await removeMemberBySlug({}, 'c1', 'gabi');
-    expect(call(fetchMock, 6)).toEqual(['DELETE', '/api/clubs/c1/members/gabi']);
+    expect(call(fetchMock, 5)).toEqual(['DELETE', '/api/clubs/c1/members/gabi']);
 
     await acceptRequest({}, 'c1', 'gabi');
-    expect(call(fetchMock, 7)).toEqual(['POST', '/api/clubs/c1/requests/gabi/accept']);
+    expect(call(fetchMock, 6)).toEqual(['POST', '/api/clubs/c1/requests/gabi/accept']);
 
     await rejectRequest({}, 'c1', 'gabi');
-    expect(call(fetchMock, 8)).toEqual(['DELETE', '/api/clubs/c1/requests/gabi']);
+    expect(call(fetchMock, 7)).toEqual(['DELETE', '/api/clubs/c1/requests/gabi']);
 
     await inviteMember({}, 'c1', 'Gabi');
-    expect(call(fetchMock, 9)).toEqual(['POST', '/api/clubs/c1/invites']);
+    expect(call(fetchMock, 8)).toEqual(['POST', '/api/clubs/c1/invites']);
 
     // ⚠️ and NOTHING went to Firestore on any of them
     expect(fsCalls).toEqual([]);
@@ -336,7 +343,7 @@ describe('FLAG ON — failures are worded and never fall back to Firestore', () 
   it('a refusal is the Worker sentence, and nothing is written', async () => {
     const detail = 'Your household access has been revoked, so this action is refused.';
     stubFetch(async () => ({ ok: false, status: 403, json: async () => ({ detail }) }));
-    expect(await deleteClub({}, 'c1')).toEqual({ success: false, error: detail });
+    expect(await setMemberRole({}, 'c1', 'gabi', 'moderator')).toEqual({ success: false, error: detail });
     expect(fsCalls).toEqual([]);
   });
 

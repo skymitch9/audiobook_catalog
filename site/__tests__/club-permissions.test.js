@@ -94,7 +94,7 @@ import {
   ADMINISTERED_CLUB_FIELDS, ROSTER_CLUB_FIELDS,
   LIFECYCLE_READ_FIELDS, STRUCTURAL_READ_FIELDS, OPERATIONAL_READ_FIELDS,
   isClubClaimed, isManagerUid, canManageClub, canOperateClub, canAdministerClub,
-  canClaimManagerRole, claimManagerRole, createClub,
+  canClaimManagerRole, claimManagerRole, createClub, clubPowers, whoManagesClub,
 } from '../clubs.js';
 import { col } from '../fb-env.js';
 
@@ -469,12 +469,12 @@ describe('claimManagerRole — trust-on-first-use uid stamping', () => {
     expect(denied.error).toMatch(/sign in/i);
   });
 
-  it('maps a rules permission-denied onto ask-a-moderator guidance (ROSTER gate)', async () => {
+  it('maps a rules permission-denied onto who-can-do-it guidance (ROSTER gate)', async () => {
     // A claimed club whose roster does not include the caller: rules deny
     // the write. The __denyWrites seam makes the mock behave like Firestore.
     // managerUids is the ROSTER gate, so this is the only path — not even an
     // existing bound manager could add this uid for them, and the guidance
-    // names who actually can (moderator+), never a bare failure.
+    // names who actually can (that manager, or a site admin), never a bare failure.
     mockStore[CLUBS + '/c3'] = {
       name: 'Secured Club',
       managerUids: { [OTHER]: { role: 'host' } },
@@ -483,7 +483,9 @@ describe('claimManagerRole — trust-on-first-use uid stamping', () => {
     const res = await claimManagerRole(db, 'c3', UID, { displayName: 'S' }, 'moderator');
     expect(res.success).toBe(false);
     expect(res.error).toMatch(/already has a manager/i);
-    expect(res.error).toMatch(/moderator or admin/i);
+    expect(res.error).toMatch(/ask that manager or a site admin/i);
+    // Nobody can add someone else's account from the UI, so never say so.
+    expect(res.error).not.toMatch(/add your account/i);
     expect(res.error).not.toMatch(/bound host\/mod/i);
     // Nothing was written.
     expect('managerUids.' + UID in mockStore[CLUBS + '/c3']).toBe(false);
@@ -509,5 +511,73 @@ describe('createClub — clubs are born claimed when a live uid exists', () => {
     const club = topLevelClub();
     expect('managerUids' in club).toBe(false);
     expect(isClubClaimed(club)).toBe(false);
+  });
+});
+
+describe('clubPowers — one predicate per button, mirroring rules on both branches', () => {
+  const claimed = { managerUids: { [UID]: { role: 'moderator', displayName: 'Rowan' } } };
+  const unclaimed = { name: 'Nobody has secured this' };
+  const held = (club, viewer) => Object.entries(clubPowers(club, viewer))
+    .filter(([, on]) => on).map(([k]) => k).sort();
+  const ALL = ['administer', 'archive', 'features', 'hostTools', 'joinMode', 'moderate', 'operate', 'setRoles'];
+  // The powers rules actually gate; the other three cover rules-open writes.
+  const GATED = ['administer', 'archive', 'features', 'joinMode', 'operate'];
+
+  it.each([
+    // [who, viewer, powers on a CLAIMED club, powers on an UNCLAIMED club]
+    ['bound manager, no display role', { uid: UID }, ALL, []],
+    ['display host, not bound', { uid: OTHER, role: 'host' }, ['hostTools', 'moderate', 'setRoles'], ALL],
+    ['display mod, not bound', { uid: OTHER, role: 'moderator' }, ['hostTools', 'moderate'],
+      ['administer', 'features', 'hostTools', 'moderate', 'operate']],
+    ['site moderator', { uid: OTHER, siteRole: 'moderator' }, ['administer', 'moderate', 'operate'],
+      ['administer', 'moderate', 'operate']],
+    ['site admin', { uid: OTHER, siteRole: 'admin' }, ALL, ALL],
+    ['plain member', { uid: OTHER, role: 'member' }, [], []],
+    ['invited', { uid: OTHER, role: 'invited' }, [], []],
+    ['signed out', {}, [], []],
+  ])('%s', (_who, viewer, onClaimed, onUnclaimed) => {
+    expect(held(claimed, viewer)).toEqual(onClaimed);
+    expect(held(unclaimed, viewer)).toEqual(onUnclaimed);
+  });
+
+  it('never offers a gated power the rules mirror would refuse, for every viewer', () => {
+    for (const club of [claimed, unclaimed, {}, null]) {
+      for (const uid of [null, UID, OTHER]) {
+        for (const role of [null, 'member', 'moderator', 'host', 'invited']) {
+          for (const siteRole of [null, 'moderator', 'admin']) {
+            const p = clubPowers(club, { uid, role, siteRole });
+            const manage = canManageClub(club, uid, siteRole === 'admin');
+            const allowed = {
+              archive: manage, joinMode: manage, features: manage,
+              operate: canOperateClub(club, uid, siteRole),
+              administer: canAdministerClub(club, uid, siteRole),
+            };
+            for (const k of GATED) {
+              if (p[k]) expect(allowed[k], `${k} ${uid} ${role} ${siteRole}`).toBe(true);
+              // Claimed: exact in both directions — nothing allowed is hidden.
+              if (isClubClaimed(club)) expect(p[k]).toBe(allowed[k]);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('whoManagesClub names the people, and tells a signed-out host to sign in', () => {
+    expect(whoManagesClub(claimed, OTHER)).toBe('Ask Rowan or a site admin.');
+    expect(whoManagesClub({ managerUids: { x: {} } }, OTHER)).toBe("Ask one of this club's managers or a site admin.");
+    expect(whoManagesClub(claimed, null)).toMatch(/^Sign in with Google/);
+  });
+
+  it('the pages gate on powers(), not on the display-name role', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const { default: path } = await import('node:path');
+    const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    for (const page of ['club.html', 'club-read.html']) {
+      const src = readFileSync(path.join(site, page), 'utf-8');
+      expect(src).toMatch(/clubPowers\(club,/);
+      expect(src).not.toMatch(/\b(isMod|isHost|canOperate|deleteClub)\(/);
+    }
   });
 });

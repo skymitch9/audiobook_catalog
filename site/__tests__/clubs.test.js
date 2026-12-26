@@ -9,6 +9,7 @@ vi.mock('../gate-shadow.js', () => ({ reportGate: vi.fn() }));
 
 // --- In-memory Firestore mock ---
 let mockStore = {};
+const deletedPaths = []; // every delete the module issues, batched or not
 
 vi.mock('firebase/firestore', () => {
   let autoId = 0;
@@ -30,7 +31,7 @@ vi.mock('firebase/firestore', () => {
     getDoc: async (ref) => makeSnap(ref._path),
     setDoc: async (ref, data) => { mockStore[ref._path] = { ...data }; },
     updateDoc: async (ref, data) => { mockStore[ref._path] = { ...(mockStore[ref._path] || {}), ...data }; },
-    deleteDoc: async (ref) => { delete mockStore[ref._path]; },
+    deleteDoc: async (ref) => { deletedPaths.push(ref._path); delete mockStore[ref._path]; },
     query: (colRef, ...filters) => ({ _path: colRef._path, _filters: filters }),
     where: (field, op, value) => ({ field, op, value }),
     getDocs: async (q) => {
@@ -55,7 +56,7 @@ vi.mock('firebase/firestore', () => {
         get: async (ref) => makeSnap(ref._path),
         set: (ref, data) => { mockStore[ref._path] = { ...data }; },
         update: (ref, data) => { mockStore[ref._path] = { ...mockStore[ref._path], ...data }; },
-        delete: (ref) => { delete mockStore[ref._path]; },
+        delete: (ref) => { deletedPaths.push(ref._path); delete mockStore[ref._path]; },
       }),
   };
 });
@@ -73,7 +74,7 @@ const {
   validateClubName, validateClubDescription,
   createClub, getAllClubs, getMyClubs, getClub, getMembers,
   joinClub, leaveClub, removeMemberBySlug,
-  setMemberRole, deleteClub, updateClubDetails,
+  setMemberRole, archiveClub, updateClubDetails,
   requestToJoin, getRequests, acceptRequest, rejectRequest,
   inviteMember, acceptInvite, declineInvite,
 } = await import('../clubs.js');
@@ -319,14 +320,48 @@ describe('invitations (manual add)', () => {
   });
 });
 
-describe('deleteClub', () => {
-  it('removes the club and all member docs', async () => {
+describe('archiveClub — the site never hard-deletes a club', () => {
+  const host = { uid: null, role: 'host', siteRole: null };
+
+  it('hides the club from every list and deletes nothing', async () => {
     const clubId = await makeClub();
     await joinClub(fakeDb, clubId, bob);
-    const r = await deleteClub(fakeDb, clubId);
-    expect(r.success).toBe(true);
-    expect(await getClub(fakeDb, clubId)).toBeNull();
-    expect(Object.keys(mockStore)).toHaveLength(0);
+    const before = JSON.parse(JSON.stringify(mockStore));
+    deletedPaths.length = 0;
+
+    expect(await archiveClub(fakeDb, clubId, host)).toEqual({ success: true });
+
+    expect(deletedPaths).toEqual([]);
+    expect(await getAllClubs(fakeDb)).toEqual([]);
+    expect(await getMyClubs(fakeDb, 'Bob Brown')).toEqual([]);
+    // Every doc survives, and only the two archive fields were added.
+    const clubPath = Object.keys(before).find((p) => p.endsWith(`/${clubId}`));
+    expect(mockStore).toEqual({
+      ...before,
+      [clubPath]: { ...before[clubPath], archived: true, archivedAt: 'server-ts' },
+    });
+  });
+
+  it('THE BUG: a display-name host off a claimed roster is refused with the club intact', async () => {
+    const clubId = await makeClub();
+    const clubPath = Object.keys(mockStore).find((p) => p.endsWith(`/${clubId}`));
+    mockStore[clubPath].managerUids = { u1: { role: 'host', displayName: 'Rowan' } };
+    const before = JSON.parse(JSON.stringify(mockStore));
+
+    const r = await archiveClub(fakeDb, clubId, { uid: 'someone-else', role: 'host' });
+    expect(r.success).toBe(false);
+    expect(r.error).toBe("You can't archive this club. Ask Rowan or a site admin.");
+    expect(mockStore).toEqual(before);
+
+    expect((await archiveClub(fakeDb, clubId, { uid: 'u1' })).success).toBe(true);
+  });
+
+  it('refuses a plain member, a missing viewer and a missing club in words', async () => {
+    const clubId = await makeClub();
+    expect((await archiveClub(fakeDb, clubId, { role: 'member' })).error).toMatch(/Ask the host or a site admin/);
+    expect((await archiveClub(fakeDb, clubId)).success).toBe(false);
+    expect(await archiveClub(fakeDb, 'nope', host)).toEqual({ success: false, error: 'Club not found.' });
+    expect((await getClub(fakeDb, clubId)).archived).toBeUndefined();
   });
 });
 
@@ -396,10 +431,10 @@ describe('Phase 1 shadow reports — clubs.js gated writes', () => {
     expect(reportGate).toHaveBeenCalledWith('club.removeMember', { clubId, succeeded: true });
   });
 
-  it('deleteClub reports club.delete', async () => {
+  it('archiveClub reports club.delete — the Worker vocabulary for the same gate', async () => {
     const clubId = await makeClub();
     reportGate.mockClear();
-    const r = await deleteClub(fakeDb, clubId);
+    const r = await archiveClub(fakeDb, clubId, { role: 'host' });
     expect(r.success).toBe(true);
     expect(reportGate).toHaveBeenCalledTimes(1);
     expect(reportGate).toHaveBeenCalledWith('club.delete', { clubId, succeeded: true });

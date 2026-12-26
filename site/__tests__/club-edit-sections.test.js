@@ -91,7 +91,7 @@ describe('Edit Club modal — feature checkboxes survive the sectioning', () => 
       expect(
         FEATURE_CONTAINERS.includes(container && container.id),
         `${key} (#${id}) is outside both feature containers — it would be drawn for viewers `
-        + 'the isMod() gate is supposed to hide it from',
+        + 'the powers().features gate is supposed to hide it from',
       ).toBe(true);
     }
   });

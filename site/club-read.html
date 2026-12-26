@@ -516,8 +516,8 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   import { getSession, slugifyName, resolveSiteAccess, getLiveUser } from './identity.js';
   import { mountAccountModal } from './account-modal.js';
   import {
-    getClub, getMembers, clubFeatureEnabled, isManagerUid, canOperateClub,
-  } from './clubs.js?v=20260818b';
+    getClub, getMembers, clubFeatureEnabled, clubPowers, whoManagesClub,
+  } from './clubs.js?v=20261225a';
   import {
     getRead, getComments, addComment, deleteComment,
     toggleReaction, togglePin, REACTION_EMOJI,
@@ -579,11 +579,6 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   }
 
   const myRole = () => (members.find(m => m.slug === mySlug) || {}).role || null;
-  // Site admin gets the host/mod controls on every read — same break-glass
-  // as club.html. The site MODERATOR (three-tier model) gets the OPERATIONAL
-  // subset: content deletes, schedule, polls, and — since the 2026-08-17
-  // MANAGECLUB SPLIT — the ratings REVEAL; never the AI-prompt/pin host
-  // tools. Resolves async; re-render.
   // Phase 2 of the auth migration: the answer comes from the worker's
   // /api/me capability list (server-verified) via resolveSiteAccess, which
   // falls back to the old site_roles read if the worker is unreachable —
@@ -592,37 +587,25 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   resolveSiteAccess(db, app).then((access) => {
     if (access) { siteAccess = access; if (read) render(); }
   }).catch(() => {});
-  // The Firebase Auth uid, for the club-island gates that key on managerUids
-  // (the reveal control since the 2026-08-17 MANAGECLUB SPLIT). Null for a
-  // signed-out or legacy display-name session, which changes nothing.
+  // The Firebase Auth uid, for the gates that key on managerUids. Null for a
+  // signed-out or legacy display-name session.
   let liveUid = null;
   getLiveUser(app).then((user) => {
     liveUid = user ? user.uid : null;
     if (read) render();
   }).catch(() => {});
   const siteCan = (cap) => !!siteAccess && siteAccess.capabilities.includes(cap);
-  const isMod = () => ['host', 'moderator'].includes(myRole()) || siteCan('manageClub');
-  // The operational gate — mirrors canOperateClub in clubs.js/firestore.rules.
-  const canOperate = () => isMod() || siteCan('operateClub');
-  // The READ LIFECYCLE gate (MANAGECLUB SPLIT, 2026-08-17). On this page that
-  // is the ratings reveal. It was isMod() — display-name host/mod plus the
-  // site admin — which both drew the button for a display-name host rules
-  // would refuse AND hid it from the site moderator rules now admits.
-  //
-  // Two halves, the same idiom club.html uses for the webhook: `mayRunReads`
-  // is the UI precondition (who should see a manager control at all), and
-  // canOperateClub() is the RULES MIRROR (who the write actually succeeds
-  // for). Both must hold, or the control is not drawn and the banner says why.
-  const mayRunReads = () => canOperate() || isManagerUid(club, liveUid);
   const siteRoleName = () =>
     (siteCan('manageClub') ? 'admin' : (siteCan('operateClub') ? 'moderator' : null));
-  const canRunReads = () => mayRunReads() && canOperateClub(club, liveUid, siteRoleName());
+  // ⚠️ EVERY club control asks powers() — one predicate per power, mirroring
+  // the firestore.rules function behind the write (clubPowers in clubs.js).
+  const powers = () => clubPowers(club, { uid: liveUid, role: myRole(), siteRole: siteRoleName() });
   // Reader content-note removal (the 2026-08-17 delete split): your own note
   // always, anyone's note for a site moderator+ — 'operateClub' is exactly the
   // capability firestore.rules' canDeleteUserWarning() and the worker's
   // warning.modDelete gate are written against. Club host/mod does NOT count
   // here: content notes are site-wide, not club-scoped, so this asks
-  // siteCan('operateClub') rather than canOperate().
+  // siteCan('operateClub') rather than powers().
   const canModerateWarnings = () => siteCan('operateClub');
   const cwDelBtn = (w) => {
     const isOwn = !!session
@@ -748,9 +731,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     const repliesFor = id => comments.filter(c => c.parentId === id)
       .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
 
-    // Comment removal is a moderation power (three-tier model): own comment,
-    // club host/mod, site admin, or site moderator.
-    const canDelete = c => session && (c.slug === mySlug || canOperate());
+    const canDelete = c => session && (c.slug === mySlug || powers().moderate);
 
     const reactionChips = (c) => {
       const reactions = c.reactions || {};
@@ -797,7 +778,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
           <button data-link="${c.id}" title="Copy a link to this comment">Link</button>
           ${session ? `<button data-react-open="${c.id}">React</button>` : ''}
           ${!isReply && session ? `<button data-reply="${c.id}" data-ms="${escapeHtml(milestoneId)}">Reply</button>` : ''}
-          ${!isReply && isMod() ? `<button data-pin="${c.id}">${c.isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
+          ${!isReply && powers().hostTools ? `<button data-pin="${c.id}">${c.isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
           ${canDelete(c) ? `<button class="danger" data-del="${c.id}">Delete</button>` : ''}
         </div>
         ${replyTo === c.id ? composerHtml(milestoneId, c.id, hasChapters() ? { part: c.partIndex, chapter: c.chapterIndex } : undefined) : ''}
@@ -816,7 +797,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   // "Post this" publishes it under the GABI identity, tagged to the whole
   // part (not an individual chapter).
   function starterQuestionHtml(milestoneId, partGroup, partIdx) {
-    if (!bookPrompts || !isMod() || isArchived()) return '';
+    if (!bookPrompts || !powers().hostTools || isArchived()) return '';
     if (club.promptsEnabled === false) return '';
     if (milestoneId === GENERAL_MILESTONE) return '';
     let matches;
@@ -884,7 +865,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     }
     const votes = pollVotes[poll.id] || [];
     const myVote = myPollVote(votes, mySlug);
-    const showResults = pollResultsVisible(poll, myVote !== null, canOperate());
+    const showResults = pollResultsVisible(poll, myVote !== null, powers().moderate);
     const { counts, total } = tallyPollVotes(poll.options, votes);
     const canVote = session && myRole() && poll.status === 'open' && !isArchived();
     const optionsHtml = poll.options.map((opt, i) => {
@@ -906,7 +887,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
         <div class="poll-q">📊 ${escapeHtml(poll.question)}${poll.status === 'closed' ? ' <span class="poll-closed-tag">Closed</span>' : ''}</div>
         <div class="poll-options">${optionsHtml}</div>
         ${showResults ? `<div class="poll-total">${total} vote${total !== 1 ? 's' : ''}</div>` : ''}
-        ${canOperate() ? `
+        ${powers().operate ? `
           <div class="poll-admin">
             <button data-poll-toggle="${poll.id}" data-status="${poll.status}">${poll.status === 'open' ? 'Close poll' : 'Reopen poll'}</button>
             <button class="danger" data-poll-del="${poll.id}">Delete</button>
@@ -918,7 +899,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   // when the feature is off, matching schedBannerHtml's pattern.
   function pollBannerHtml() {
     if (!pollsOn() || isArchived()) return '';
-    const newBtn = canOperate() ? '<button class="poll-new-btn" id="poll-new-btn">+ New Poll</button>' : '';
+    const newBtn = powers().operate ? '<button class="poll-new-btn" id="poll-new-btn">+ New Poll</button>' : '';
     if (!polls.length && !newBtn) return '';
     return `<div class="poll-banner">📊 ${polls.length} poll${polls.length !== 1 ? 's' : ''} in this read<span style="margin-left:auto">${newBtn}</span></div>`;
   }
@@ -950,15 +931,13 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       </div>` : '';
 
     if (!revealed) {
-      // The reveal is a read-lifecycle action: this club's bound managers, or
-      // a site moderator (MANAGECLUB SPLIT, 2026-08-17). Someone whose
-      // display-name role says host but whose account is not on the roster
-      // gets the reason instead of a button rules would refuse.
-      const revealBtn = canRunReads() && count > 0
+      // The reveal is a read-lifecycle action (canOperateClub). Someone whose
+      // display-name role says host but whose account rules would refuse gets
+      // the reason instead of the button.
+      const revealBtn = powers().operate && count > 0
         ? `<button class="reveal-btn" id="reveal-ratings-btn">🎉 Reveal ratings</button>` : '';
-      const revealNote = (!revealBtn && mayRunReads() && count > 0)
-        ? 'Revealing is done by the accounts on this club\'s manager roster, or by a site moderator — yours isn\'t one of them yet, so the button would be refused. Secure your role on the club page, or ask a site moderator or admin to add your account.'
-        : '';
+      const revealNote = (powers().moderate && !powers().operate && count > 0)
+        ? `Your account can't reveal these. ${escapeHtml(whoManagesClub(club, liveUid))}` : '';
       const mineTxt = canRate
         ? (mine ? `Your rating: ${renderStars(mine.rating)}${mine.comment ? ` — "${escapeHtml(mine.comment)}"` : ''}`
                 : "You haven't rated yet — only you can see your own pick until reveal.")
@@ -979,7 +958,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       // Rating removal is a moderation power (three-tier model), POST-REVEAL
       // only: while blind nobody (moderators included) can even read the
       // subcollection, so no affordance exists to show.
-      const delBtn = canOperate()
+      const delBtn = powers().moderate
         ? ` <button class="danger" data-rating-del="${escapeHtml(r.slug)}" data-name="${escapeHtml(r.displayName)}" title="Remove this rating (moderation)" style="margin-left:auto;background:none;border:1px solid var(--border);color:var(--neon-magenta);cursor:pointer;font-size:.7em;padding:2px 6px">Remove</button>`
         : '';
       return `
@@ -1127,8 +1106,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   function schedBannerHtml() {
     if (!schedOn() || isArchived()) return '';
     const scheduled = hasSchedule(read.milestones);
-    // Schedule editing is OPERATIONAL — the site moderator gets it too.
-    const editBtn = canOperate()
+    const editBtn = powers().operate
       ? `<button class="sched-edit-btn" id="sched-edit-btn">${scheduled ? 'Edit schedule' : 'Set a reading schedule'}</button>`
       : '';
     if (!scheduled) {
@@ -1235,7 +1213,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   }
 
   function renderQuotes() {
-    const canDeleteQuote = q => session && (q.slug === mySlug || canOperate());
+    const canDeleteQuote = q => session && (q.slug === mySlug || powers().moderate);
     const cards = quotes.map(q => {
       const spoiler = !isArchived() && hasChapters()
         && isCommentSpoiler(q.chapterIndex, myChapter()) && !revealedSpoilers.has(q.id);

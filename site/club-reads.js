@@ -383,7 +383,7 @@ export async function setReadSchedule(db, clubId, readId, dueAts) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: 'the host, moderator, or site moderator role' }) };
+    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
   } finally {
     reportGate('club.setSchedule', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -1715,7 +1715,7 @@ export async function setPollStatus(db, clubId, pollId, status) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: 'the host or moderator role' }) };
+    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
   } finally {
     reportGate('poll.setStatus', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -1743,7 +1743,7 @@ export async function deletePoll(db, clubId, pollId) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: 'the host or moderator role' }) };
+    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
   } finally {
     reportGate('poll.delete', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }

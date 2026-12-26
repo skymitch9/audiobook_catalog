@@ -335,6 +335,7 @@ html[data-theme="cyberpunk"] .um-name{letter-spacing:1px}
       let clubCount = 0;
       clubsSnap.docs.forEach(d => {
         const data = d.data();
+        if (data.archived) return;
         clubCount++;
         (data.memberSlugs || []).forEach(slug => {
           if (!clubsByUser[slug]) clubsByUser[slug] = [];

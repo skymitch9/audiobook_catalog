@@ -17,7 +17,7 @@ import { seg, workerWrite } from './worker-writes.js';
  *
  * Nine of this file's write functions have a mirror route in the audiobook
  * Worker (catalog-platform/apps/audiobook-worker/src/enforce-routes.ts) — the
- * club doc PATCH/DELETE, the two webhook routes, the manager claim, and the
+ * club doc PATCH, the two webhook routes, the manager claim, and the
  * four member/request ops. When `AUTH_ROUTES_CLUBS` is on, each calls its
  * route instead of writing Firestore; when it is off (the shipped default)
  * every one of them behaves exactly as it did before, and the browser-direct
@@ -25,7 +25,8 @@ import { seg, workerWrite } from './worker-writes.js';
  *
  * ⚠️ WHAT DOES **NOT** MOVE, and why each stays:
  *   createClub, joinClub, leaveClub, acceptInvite, declineInvite,
- *   requestToJoin, dismissRateNudge — MEMBER-OPEN surfaces. Design §1 keeps
+ *   requestToJoin, dismissRateNudge — MEMBER-OPEN surfaces (and archiveClub,
+ *   which writes the same open fields as leaveClub). Design §1 keeps
  *   every member-open write browser-direct; there is no route to call and
  *   inventing one is out of scope.
  *   The member-editable half of updateClubDetails (name, description, emoji,
@@ -464,13 +465,83 @@ export function canClaimManagerRole(club, uid, siteRole = null) {
 }
 
 /**
+ * What this viewer may do in this club — the ONE answer every club button
+ * asks (club.html and club-read.html), so a control is drawn exactly when
+ * firestore.rules would accept the write behind it.
+ *
+ * A CLAIMED club is answered by the rules mirrors above: the roster uid and
+ * the site role, never the display-name role. On an UNCLAIMED club rules are
+ * open to everyone, so the display-name role is the only thing keeping the
+ * controls off a passer-by's screen, exactly as before the uid layer.
+ *
+ *   archive, joinMode  canManageClub     (unclaimed: display host, site admin)
+ *   features           canManageClub     (unclaimed: display host/mod, site admin)
+ *   operate            canOperateClub    (unclaimed: display host/mod, site mod/admin)
+ *   administer         canAdministerClub (same arms; the Discord webhook)
+ *
+ * The other three cover writes rules leave open to ANYONE, so nobody who has
+ * them today loses them; a bound manager is added:
+ *   moderate   member add/remove, join requests, comment/quote/rating deletes
+ *   hostTools  pinning, starter questions
+ *   setRoles   Make Mod / Remove Mod
+ *
+ * ⚠️ `archive` has no rules clause of its own. `archived` is an open field
+ * because leaveClub writes it when the last member leaves, so this gate — the
+ * one `allow delete` used for the button archiving replaced — is UI-only.
+ *
+ * @param {object|null} club
+ * @param {{uid?: string|null, role?: string|null, siteRole?: string|null}} [viewer]
+ *   role: the display-name role in this club; siteRole: 'admin'|'moderator'|null.
+ */
+export function clubPowers(club, { uid = null, role = null, siteRole = null } = {}) {
+  const siteAdmin = siteRole === 'admin';
+  const siteStaff = siteAdmin || siteRole === 'moderator';
+  const displayHost = role === 'host';
+  const displayMod = displayHost || role === 'moderator';
+
+  const claimed = isClubClaimed(club);
+  const manage = claimed && canManageClub(club, uid, siteAdmin);
+  const archive = claimed ? manage : (displayHost || siteAdmin);
+  const features = claimed ? manage : (displayMod || siteAdmin);
+  const operate = claimed ? canOperateClub(club, uid, siteRole) : (displayMod || siteStaff);
+  const administer = claimed ? canAdministerClub(club, uid, siteRole) : (displayMod || siteStaff);
+
+  return {
+    archive,
+    joinMode: archive,
+    features,
+    operate,
+    administer,
+    moderate: displayMod || operate,
+    hostTools: displayMod || features,
+    setRoles: displayHost || archive,
+  };
+}
+
+/**
+ * What a refused host/mod of a CLAIMED club can do about it: sign in if there
+ * is no live Google session (they may well be a manager), else ask someone who
+ * can. There is deliberately no "get your account added" here: the only roster
+ * control in the UI lets a site moderator add THEMSELVES, so nobody could act
+ * on that ask.
+ */
+export function whoManagesClub(club, uid) {
+  if (!uid) return 'Sign in with Google to use your manager role.';
+  const names = Object.values((club && club.managerUids) || {})
+    .map((m) => ((m && m.displayName) || '').trim())
+    .filter(Boolean);
+  const list = names.length ? names.join(', ') : "one of this club's managers";
+  return `Ask ${list} or a site admin.`;
+}
+
+/**
  * Stamp the caller's uid into the club's manager roster ("secure your
  * role"). On an UNCLAIMED club this is the first-come-first-served claim,
  * open to anyone signed in — rules bind it to the caller's own uid, so this
  * can only ever add yourself. On a CLAIMED club only a site moderator or
  * admin may write the roster (not even an existing bound manager: that is
- * peer-escalation), so anyone arriving second is directed to ask, which the
- * caller surfaces as guidance rather than a retry.
+ * peer-escalation), so anyone arriving second is told who can make the change
+ * for them rather than offered a retry.
  */
 export async function claimManagerRole(db, clubId, uid, session, role) {
   if (!uid) {
@@ -513,8 +584,8 @@ export async function claimManagerRole(db, clubId, uid, session, role) {
     if (e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''))) {
       return {
         success: false,
-        error: 'This club already has a manager, so it cannot be claimed again — '
-             + 'ask a site moderator or admin to add your account to its managers.',
+        error: 'This club already has a manager, so it cannot be claimed again. '
+             + 'Ask that manager or a site admin to make the change for you.',
       };
     }
     return { success: false, error: describeActionError(e) };
@@ -684,7 +755,7 @@ export async function updateClubDetails(db, clubId, input) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: 'the host or moderator role for that setting' }) };
+    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site admin role" }) };
   } finally {
     // Phase 1 shadow (fire-and-forget): one report per gated TIER the update
     // touched, in the worker's vocabulary. Member-editable fields
@@ -1148,28 +1219,42 @@ export async function declineInvite(db, clubId, session) {
 }
 
 /**
- * Delete a club and its member docs. Host-only action (enforced in the UI).
+ * Archive a club: hidden from every list, nothing deleted. The owner's rule
+ * (2026-12-25) is that the site never hard-deletes a club, so this replaced
+ * deleteClub — which wiped the member docs FIRST and could then be refused on
+ * the club doc, leaving a club with no members.
+ *
+ * Same two fields leaveClub writes when the last member leaves. Always
+ * browser-direct, whatever AUTH_ROUTES_CLUBS says: the Worker has no archive
+ * route, and its DELETE /api/clubs/:clubId is a hard delete.
+ *
+ * ⚠️ Rules do not gate `archived` (see clubPowers), so the check is made here,
+ * against a fresh read — the club may have been claimed since the page loaded.
+ *
+ * @param {object} viewer the same {uid, role, siteRole} clubPowers takes
  */
-export async function deleteClub(db, clubId) {
-  if (flagEnabled('AUTH_ROUTES_CLUBS')) {
-    // manageClub (admin floor, island-held) — the destructive row the
-    // 2026-08-17 MANAGECLUB SPLIT deliberately did NOT move to operateClub.
-    const result = await workerWrite('DELETE', `/api/clubs/${seg(clubId)}`);
-    return result.success ? { success: true } : { success: false, error: result.error };
-  }
-
+export async function archiveClub(db, clubId, viewer) {
   let succeeded = false; // the shadow report's outcome bit — see the finally
   try {
-    const membersSnap = await getDocs(collection(db, col('clubs'), clubId, 'members'));
-    for (const m of membersSnap.docs) {
-      await deleteDoc(doc(db, col('clubs'), clubId, 'members', m.id));
+    const club = await getClub(db, clubId);
+    if (!club) return { success: false, error: 'Club not found.' };
+    if (!clubPowers(club, viewer).archive) {
+      const who = isClubClaimed(club) ? whoManagesClub(club, viewer && viewer.uid) : 'Ask the host or a site admin.';
+      return { success: false, error: `You can't archive this club. ${who}` };
     }
-    await deleteDoc(doc(db, col('clubs'), clubId));
+    if (!club.archived) {
+      await updateDoc(doc(db, col('clubs'), clubId), {
+        archived: true,
+        archivedAt: serverTimestamp(),
+      });
+    }
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: 'the host role' }) };
+    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site admin role" }) };
   } finally {
+    // Still 'club.delete': the Worker's vocabulary has no archive action, and
+    // this is the same gate (manageClub) being measured.
     reportGate('club.delete', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
 }
