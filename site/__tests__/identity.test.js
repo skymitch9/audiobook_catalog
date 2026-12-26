@@ -938,7 +938,8 @@ describe('Site access — /api/me is the source, site_roles the fallback', () =>
     const access = await p;
     expect(access.source).toBe('fallback');
     expect(access.role).toBe('moderator');
-    expect(access.capabilities).toEqual(['operateClub']);
+    // openDrive joined the moderator fallback 2026-12-25 (owner: Drive links moderator+ only).
+    expect(access.capabilities).toEqual(['operateClub', 'openDrive']);
     expect(await resolveAdmin({}, fakeApp)).toBe(false); // moderator is not admin
   });
 
@@ -951,6 +952,20 @@ describe('Site access — /api/me is the source, site_roles the fallback', () =>
     expect(access.role).toBe('admin');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await resolveAdmin({}, fakeApp)).toBe(true);
+  });
+
+  it('VIEW AS is ignored off the dev lane — a stored ab_view_as changes nothing on prod', async () => {
+    // Owner 2026-12-25 role mimic: dev-only. The test page is not /dev/, so the
+    // break-glass still answers and /api/me is never asked with ?view_as=.
+    globalThis.localStorage?.setItem?.('ab_view_as', 'member');
+    const fetchMock = stubMeFetch({ role: 'member', capabilities: ['read'] });
+    const p = resolveSiteAccess({}, fakeApp);
+    authCallback(meUser(ADMIN_UID, OWNER_EMAIL));
+    const access = await p;
+    expect(access.source).toBe('break-glass');
+    expect(access.capabilities).toContain('openDrive');
+    expect(fetchMock).not.toHaveBeenCalled();
+    globalThis.localStorage?.removeItem?.('ab_view_as');
   });
 
   it('no live session answers null — nothing verifiable to ask about', async () => {

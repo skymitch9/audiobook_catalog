@@ -347,7 +347,13 @@ def render_index_html(
         .replace("{{CSV_LINK}}", _esc(csv_link))
         .replace(
             "{{DRIVE_LINK_BLOCK}}",
-            (f'<span data-drive-link hidden> · <a href="{_esc(drive_link)}" target="_blank" rel="noopener">Google Drive folder</a></span>' if drive_link else ""),  # moderator+ only, unhidden by the page (owner 2026-12-25)
+            # moderator+ only: ships hidden, the page unhides it on openDrive (owner 2026-12-25)
+            (
+                f'<span data-drive-link hidden> · <a href="{_esc(drive_link)}" target="_blank" '
+                f'rel="noopener">Google Drive folder</a></span>'
+                if drive_link
+                else ""
+            ),
         )
         .replace("{{TABLE_ROWS}}", table_rows)
         .replace("{{CARDS}}", cards)
