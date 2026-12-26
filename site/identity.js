@@ -938,11 +938,31 @@ export function viewAsRole() {
   }
 }
 
+const VIEW_AS_LADDER = ['guest', 'member', 'contributor', 'moderator', 'admin', 'owner'];
+
+/**
+ * The caller's REAL rung and the rungs they may view as — their own and every
+ * one below it (owner 2026-12-25: "Make the view as drop down work for any
+ * roles yours and lower"). The owner break-glass answers 'admin' locally, but
+ * the person behind it is an owner, so it counts as 'owner' here; a mimicked
+ * answer carries the real rung from the worker. Pure, for the tests.
+ *
+ * @returns {{ realRole: string, below: string[] }} below = highest first
+ */
+export function viewAsOptions(access) {
+  if (!access) return { realRole: 'guest', below: [] };
+  const realRole = access.realRole || (access.source === 'break-glass' ? 'owner' : access.role);
+  const i = VIEW_AS_LADDER.indexOf(realRole);
+  const below = i > 0 ? VIEW_AS_LADDER.slice(0, i).reverse() : [];
+  return { realRole: i >= 0 ? realRole : 'guest', below };
+}
+
 /** Mount the "View as" picker (dev lane, signed in). Changing it reloads. */
 export function mountViewAsPicker(db, app) {
   if (!IS_DEV_LANE || typeof document === 'undefined') return;
   resolveSiteAccess(db, app).then((access) => {
-    if (!access) return;
+    const { realRole, below } = viewAsOptions(access);
+    if (!below.length) return; // a guest has nothing lower to view as
     const current = viewAsRole();
     const wrap = document.createElement('label');
     wrap.id = 'ab-view-as';
@@ -952,9 +972,9 @@ export function mountViewAsPicker(db, app) {
     sel.style.cssText = 'font-size:12px';
     const me = document.createElement('option');
     me.value = '';
-    me.textContent = 'me';
+    me.textContent = 'me (' + realRole + ')';
     sel.appendChild(me);
-    for (const r of VIEW_AS_RUNGS) {
+    for (const r of below) {
       const o = document.createElement('option');
       o.value = r;
       o.textContent = r;

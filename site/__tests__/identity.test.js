@@ -69,7 +69,7 @@ import {
   getEstateStatus, isEstateApproved, renderDevSiteLink,
   getLiveUser, getIdToken, getSiteRole, isSiteAdmin, isSiteModerator,
   resolveAdmin, whenAdmin, resolveSiteAccess, SITE_ME_URL,
-  publishEstateSession, inheritEstateSession, startEstateSso,
+  publishEstateSession, inheritEstateSession, startEstateSso, viewAsOptions,
 } from '../identity.js';
 
 const fakeApp = {};
@@ -952,6 +952,20 @@ describe('Site access — /api/me is the source, site_roles the fallback', () =>
     expect(access.role).toBe('admin');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await resolveAdmin({}, fakeApp)).toBe(true);
+  });
+
+  it('VIEW AS offers your own rung and every one below it, nothing above', () => {
+    // Owner 2026-12-25: "Make the view as drop down work for any roles yours and lower".
+    expect(viewAsOptions({ role: 'admin', capabilities: [], source: 'break-glass' }))
+      .toEqual({ realRole: 'owner', below: ['admin', 'moderator', 'contributor', 'member', 'guest'] });
+    expect(viewAsOptions({ role: 'moderator', capabilities: [], source: 'worker' }))
+      .toEqual({ realRole: 'moderator', below: ['contributor', 'member', 'guest'] });
+    // While mimicking, the list still comes from the REAL rung.
+    expect(viewAsOptions({ role: 'member', capabilities: [], source: 'view-as', realRole: 'moderator' }).below)
+      .toEqual(['contributor', 'member', 'guest']);
+    expect(viewAsOptions({ role: 'member', capabilities: [], source: 'worker' }).below).toEqual(['guest']);
+    expect(viewAsOptions({ role: 'guest', capabilities: [], source: 'worker' }).below).toEqual([]);
+    expect(viewAsOptions(null).below).toEqual([]);
   });
 
   it('VIEW AS is ignored off the dev lane — a stored ab_view_as changes nothing on prod', async () => {
