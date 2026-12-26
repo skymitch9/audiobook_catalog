@@ -44,6 +44,11 @@ def main():
     # Build author_drive_map: folder_name -> drive URL
     author_map = {}
     for name, fid in sorted(folders.items()):
+        # Not author folders (owner 2026-12-25): "!Uploads" is the contributors'
+        # drop folder, and "<name>_bak" are the emptied, other-owned originals
+        # kept after their books moved into owner-owned folders.
+        if name.startswith("!") or name.endswith("_bak"):
+            continue
         author_map[name] = f"https://drive.google.com/drive/folders/{fid}"
 
     # Write to project root
