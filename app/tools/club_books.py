@@ -33,6 +33,8 @@ def club_book_titles(include_tbr=True, include_finished=False):
             print(f"[WARN] listing {coll} failed: {e}")
             continue
         for club in clubs:
+            if gv(club.get("fields", {}), "archived", "booleanValue", False):
+                continue
             cid = club["name"].split("/")[-1]
             try:
                 reads = fetch(f"{coll}/{cid}/reads")

@@ -729,6 +729,23 @@ class TestPlanAndRunNewEvents(unittest.TestCase):
         self.assertEqual(state["meetingAnnouncedMs"], NOW + DAY)
         self.assertEqual(state["tbrLeaderId"], "t1")
 
+    def test_archived_club_is_silent(self):
+        """Archiving replaced deleting (2026-12-25): the webhook outlives the club."""
+        soon = NOW + 2 * 3600 * 1000
+
+        def pass_over(**extra):
+            source = FakeSource(
+                [self.enabled_club(nextMeetingAt=soon, **extra)],
+                webhooks={"c1": "https://discord.com/api/webhooks/1/tok"},
+                states={"c1": self.base_state(meetingAnnouncedMs=soon)},
+            )
+            posts = []
+            run(source, now_ms=NOW, poster=lambda url, embeds: posts.append(embeds))
+            return posts
+
+        self.assertEqual(len(pass_over()), 1)  # control: this club WOULD post
+        self.assertEqual(pass_over(archived=True), [])
+
     def test_poll_closed_posts_and_advances_marker(self):
         """Both flags on (backlog #2c: the master toggle alone is not enough
         — see test_poll_closed_suppressed_without_poll_flag below)."""

@@ -1107,6 +1107,10 @@ def run(source: FirestoreClubs, now_ms: Optional[int] = None, dry_run: bool = Fa
 
     for club in source.clubs():
         stats["clubs"] += 1
+        # The site archives clubs instead of deleting them (2026-12-25), so the
+        # doc, its webhook and its due dates all outlive the club.
+        if club.get("archived"):
+            continue
         if not feature_enabled(club):
             continue
         stats["enabled"] += 1

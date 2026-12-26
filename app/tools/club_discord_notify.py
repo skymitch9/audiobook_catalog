@@ -83,6 +83,8 @@ def collect_new_comments(cutoff):
             print(f"[WARN] listing {coll} failed: {e}")
             continue
         for club in clubs:
+            if gv(club["fields"], "archived", "booleanValue", False):
+                continue
             club_id = club["name"].split("/")[-1]
             club_name = gv(club["fields"], "name") or club_id
             try:
