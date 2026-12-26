@@ -1670,7 +1670,7 @@ export async function createPoll(db, clubId, input, session) {
     succeeded = true;
     return { success: true, pollId: ref.id };
   } catch (e) {
-    return { success: false, error: describeActionError(e) };
+    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
   } finally {
     reportGate('poll.create', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
