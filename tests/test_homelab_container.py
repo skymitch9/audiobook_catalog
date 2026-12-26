@@ -687,7 +687,7 @@ def test_the_example_time_zone_keeps_the_slots_where_they_are_today():
 SWITCHES = {"transcription": "JOB_TRANSCRIPTION", "ingest": "JOB_INGEST",
             "estate-access": "JOB_ESTATE_ACCESS",
             "estate-docs": "JOB_ESTATE_DOCS", "estate-links": "JOB_ESTATE_LINKS",
-            "shelf-map": "JOB_SHELF_MAP"}
+            "shelf-map": "JOB_SHELF_MAP", "uploads-intake": "JOB_UPLOADS_INTAKE"}
 DAILY = {"estate-access": (4, 20), "estate-docs": (4, 35), "estate-links": (4, 50), "ingest": (4, 5)}
 BY_COMMAND = {c: j.name for j in hs.JOBS + hs.SWITCHED_JOBS for c in j.commands}
 
@@ -753,7 +753,7 @@ def test_the_scheduler_that_runs_has_the_seven_first_and_the_new_ones_behind_the
     assert not any(j.switch or j.not_during_a_run for j in hs.JOBS)
 
 
-def test_the_new_jobs_are_these_four():
+def test_the_new_jobs_are_these():
     got = {j.name: (j.switch, j.commands) for j in hs.SWITCHED_JOBS}
     estate = (hs.PY, "scripts/run_estate_steps.py", "--only")
     assert got == {
@@ -763,6 +763,8 @@ def test_the_new_jobs_are_these_four():
         "estate-links": ("JOB_ESTATE_LINKS", (estate + ("11",),)),
         # 2026-12-08 (owner: "yes add the hourly job"): STEP 5.85 between syncs.
         "shelf-map": ("JOB_SHELF_MAP", ((hs.PY, "-m", "app.tools.shelf_map_tick"),)),
+        # 2026-12-26 (owner: "yes start on the uploads processing").
+        "uploads-intake": ("JOB_UPLOADS_INTAKE", ((hs.PY, "-m", "app.tools.uploads_intake_tick"),)),
         # 2026-12-17 (owner: "Fix it"): EPUB + text-PDF ingestion, never re-created on docker1.
         "ingest": ("JOB_INGEST", ((hs.PY, "-m", "app.tools.ingest_books", "--run", "--cpu-only",
                                    "--no-reviews", "--publish-index"),)),
@@ -772,7 +774,7 @@ def test_the_new_jobs_are_these_four():
     assert groups["transcription"] and groups["estate-access"]
     assert not set(groups.values()) & {j.group for j in hs.JOBS}, "none of them may keep one of the seven waiting"
     assert list(groups.values()).count(groups["transcription"]) == 1
-    assert len({j.name for j in hs.JOBS + hs.SWITCHED_JOBS}) == 13
+    assert len({j.name for j in hs.JOBS + hs.SWITCHED_JOBS}) == 14
 
 
 def test_the_limits_are_above_what_the_steps_allow_themselves():
@@ -836,7 +838,14 @@ def test_they_come_behind_the_seven_in_the_same_tick(monkeypatch):
     w = World(hs.JOBS + hs.SWITCHED_JOBS, start=_at(3, 0))
     w.s.tick()
     # the interval switched jobs, in SWITCHED_JOBS order, after the seven
-    assert list(_names(w))[-2:] == ["transcription", "shelf-map"] and len(_names(w)) == 6
+    assert list(_names(w))[-3:] == ["transcription", "shelf-map", "uploads-intake"] and len(_names(w)) == 7
+
+
+@pytest.mark.parametrize("name", SWITCHES)
+def test_shadow_starts_only_the_job_that_knows_the_word(monkeypatch, name):
+    monkeypatch.setenv(SWITCHES[name], " Shadow ")
+    assert _switched(name).on is (name == "uploads-intake")
+    assert _switched(name).mode == ("shadow" if name == "uploads-intake" else "off")
 
 
 # -- since when
@@ -1151,7 +1160,7 @@ def test_the_list_says_the_same_of_the_seven_and_the_state_of_the_rest(monkeypat
     assert all(ln.endswith(f"{SWITCHES[ln.split()[0]]}={value}") for ln in lines[7:])
 
 
-@pytest.mark.parametrize("on,count", [((), 7), (("JOB_TRANSCRIPTION",), 8), (tuple(SWITCHES.values()), 13)])
+@pytest.mark.parametrize("on,count", [((), 7), (("JOB_TRANSCRIPTION",), 8), (tuple(SWITCHES.values()), 14)])
 def test_the_start_line_counts_the_jobs_there_are(monkeypatch, capsys, on, count):
     for switch in on:
         monkeypatch.setenv(switch, "on")

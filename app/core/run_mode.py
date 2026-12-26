@@ -35,6 +35,14 @@ def env_on(name: str) -> bool:
     return (os.getenv(name) or "").strip().lower() in _ON
 
 
+def env_mode(name: str) -> str:
+    """A switch with a rehearsal: "on" for an on-word, "shadow" for that word, and
+    "off" for everything else, a typing error included."""
+    if env_on(name):
+        return "on"
+    return "shadow" if (os.getenv(name) or "").strip().lower() == "shadow" else "off"
+
+
 def non_interactive() -> bool:
     """The explicit statement that nobody is at the keyboard."""
     return env_on("SYNC_NON_INTERACTIVE")

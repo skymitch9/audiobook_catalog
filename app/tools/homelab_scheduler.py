@@ -91,10 +91,17 @@ class Job:
     env: dict = field(default_factory=dict)
     switch: str = ""                       # the variable that must plainly say on; none: always on
     not_during_a_run: bool = False         # wait, within the slot's window, for the pipeline lock to be free
+    shadow: bool = False                   # the switch also takes "shadow": it starts, and only reports
 
     @property
     def on(self) -> bool:
-        return not self.switch or run_mode.env_on(self.switch)
+        return not self.switch or self.mode != "off"
+
+    @property
+    def mode(self) -> str:
+        """on, off or (only a job that knows it) shadow."""
+        got = run_mode.env_mode(self.switch)
+        return got if self.shadow or got != "shadow" else "off"
 
 
 def _at_8h(now: datetime) -> datetime:
@@ -168,6 +175,13 @@ SWITCHED_JOBS: tuple[Job, ...] = (
     # own keeps it from delaying any of the seven. See app/tools/shelf_map_tick.py.
     Job("shelf-map", ((PY, "-m", "app.tools.shelf_map_tick"),), every_min=60, timeout_min=20,
         group="shelf-map", switch="JOB_SHELF_MAP"),
+    # Owner 2026-12-26: "yes start on the uploads processing". Books contributors drop in
+    # Drive's !Uploads: down, verified, to the library root, then a run is asked for. It
+    # takes the PIPELINE LOCK itself, only when there is something to do, and starts no new
+    # file after 15 minutes; the limit is for one very large last file. off | shadow | on:
+    # the tool reads the word. See app/core/uploads_intake.py.
+    Job("uploads-intake", ((PY, "-m", "app.tools.uploads_intake_tick"),), every_min=30, timeout_min=90,
+        group="uploads-intake", switch="JOB_UPLOADS_INTAKE", shadow=True),
 )
 
 
@@ -536,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"group={j.group or '-'}")
         for j in SWITCHED_JOBS:
             print(f"{j.name:15} {'every ' + str(j.every_min) + ' min' if j.every_min else 'once a day':14} "
-                  f"group={j.group} {j.switch}={'on' if j.on else 'off'}")
+                  f"group={j.group} {j.switch}={j.mode}")
         return 0
     try:
         keep = instance_lock.hold()
