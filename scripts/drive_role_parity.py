@@ -181,7 +181,10 @@ from app.core import active_writer, proc_tree, run_mode  # noqa: E402
 # Layout: .../vs-code-repos/bookbuddy/audiobook_catalog (REPO_ROOT) and
 #         .../vs-code-repos/catalog-platform/apps/auth-worker — two levels
 # up from REPO_ROOT (out of bookbuddy/), not one.
-AUTH_WORKER_DIR = REPO_ROOT.parent.parent / "catalog-platform" / "apps" / "auth-worker"
+# A checkout somewhere else (a git worktree) says where it is.
+AUTH_WORKER_DIR = Path(
+    os.getenv("ESTATE_AUTH_WORKER_DIR") or REPO_ROOT.parent.parent / "catalog-platform" / "apps" / "auth-worker"
+)
 
 FOLDER_ID_DEFAULT = "1yZHU_UryCZkuhg9zFzu5uOadx3NI0FJv"
 # Directly inside the library folder, so it inherits the library's shares.
@@ -198,7 +201,8 @@ EXCEPTIONS_PATH_DEFAULT = REPO_ROOT / "docs" / "access" / "drive-exceptions.json
 # "give it all permissions my main has" — full member, owner-level trust.
 OWNER_PROTECTED_EMAILS = {"nbaslamking@gmail.com", "mitchlandtv@gmail.com"}
 
-DRIVE_LEVEL_RANK = {"none": 0, "reader": 1, "writer": 2, "owner": 3}
+# Every role a My Drive permission can have: one missing here would end the run.
+DRIVE_LEVEL_RANK = {"none": 0, "reader": 1, "commenter": 2, "writer": 3, "owner": 4}
 # What a hand-given permission was given to MEAN before stage 2 (2026-12-26).
 # Only a suggestion for a person reading the report, and deliberately not the
 # inverse of the new target: that would suggest making every old reader a
@@ -1447,7 +1451,7 @@ def print_report(
     total = sum(len(v) for v in buckets.values())
     print(f"  TOTAL rows:                      {total}")
 
-    print_stage2(buckets, exceptions, stage2)
+    print_stage2(buckets, exceptions, stage2, estate_rows is not None)
 
 
 # ---------------------------------------------------------------------------
@@ -1569,12 +1573,18 @@ def shadow_counts(shadowed: list[dict]) -> dict:
     return counts
 
 
-def print_stage2(buckets: dict, exceptions: dict, applying: bool) -> None:
+def print_stage2(buckets: dict, exceptions: dict, applying: bool, estate_read: bool = True) -> None:
     """The change list the owner decides on: everybody who holds Drive or would
     get it, with what stands in the way."""
     print("\n" + "=" * 78)
     print("STAGE 2 PLAN — " + (f"{STAGE2_ENV}=apply IS SET" if applying else "SHADOW, applied to NOTHING"))
     print("=" * 78)
+    if not estate_read:
+        # Zeros here would read as "nothing to do".
+        print("  NO PLAN: the estate directory was not read, so nobody's status is known.")
+        return
+    if any(r["uploads"] == "not read" for rows in buckets.values() for r in rows):
+        print(f"  ⚠️ {UPLOADS} was not read: its half of the plan is missing, not empty.")
     print(f"  {'Drive account':<34} {'rung':<12} {LIBRARY + ' now':<9} {UPLOADS + ' now':<13} "
           f"{LIBRARY + ' plan':<24} {UPLOADS + ' plan':<14} blocked by")
     blocks = {"owner_protected": "folder owner", "excepted_pending_outreach": "exception list (pending outreach)",

@@ -1095,6 +1095,24 @@ def test_stage_2_waits_when_uploads_cannot_be_read_and_the_live_half_does_not(ru
     assert drive.calls == [("update", LIB, "mod@example.com", "writer")]
 
 
+def test_a_plan_that_could_not_be_made_does_not_look_like_an_empty_one(capsys):
+    parity.print_stage2(_classified("writer", "contributor", estate=False), _exceptions(), False, estate_read=False)
+    out = capsys.readouterr().out
+    assert "NO PLAN" in out and "remove 0" not in out
+    held = {"p@example.com": {"role": "writer", "id": "p", "displayName": ""}}
+    parity.print_stage2(_buckets_for(held, {}), _exceptions(), False)
+    assert "missing, not empty" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("rung,status,expect", [
+    ("contributor", "approved", [("GABI", "update_to_reader"), ("!Uploads", "grant_writer")]),
+    ("moderator", "approved", [("GABI", "update_to_writer")]),
+    (None, None, [("GABI", "remove")]),
+])
+def test_a_commenter_is_a_level_like_the_others(rung, status, expect):
+    assert _changes(_classified("commenter", rung, status=status)) == expect
+
+
 @pytest.mark.parametrize("folder,action", [("GABI", "grant_writer"), ("GABI", "grant_reader"), ("!Uploads", "update_to_reader")])
 def test_the_applier_refuses_an_action_it_does_not_know(folder, action):
     drive = _Drive({"p@example.com": "reader"})
