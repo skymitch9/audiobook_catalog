@@ -11,10 +11,15 @@ classify() against small synthetic inputs covering each problem class.
 from __future__ import annotations
 
 import json
+import sys
+import types
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import pytest
+
+from scripts import drive_role_parity as parity
 from scripts.drive_role_parity import (
     ENFORCED_RUNGS,
     MASS_DRIFT_CAP,
@@ -708,12 +713,13 @@ class LadderRankTestCase(unittest.TestCase):
         self.assertIsNone(rung_from_site_role("reader"))
         self.assertIsNone(required_drive_level("reader"))
 
-    def test_required_drive_level_is_a_floor_shared_above_contributor(self):
-        """contributor/moderator/admin all floor at writer — Drive has three
-        levels for six rungs. A rank comparison would call every admin
+    def test_required_drive_level_is_shared_above_contributor(self):
+        """moderator/admin both land on writer — Drive has fewer levels than
+        the ladder has rungs. A rank comparison would call every admin
         under-granted forever."""
-        self.assertEqual(required_drive_level("member"), "reader")
-        for role in ("contributor", "moderator", "admin"):
+        self.assertEqual(required_drive_level("member"), "none")
+        self.assertEqual(required_drive_level("contributor"), "reader")
+        for role in ("moderator", "admin"):
             self.assertEqual(required_drive_level(role), "writer")
         self.assertEqual(required_drive_level(None), "none")
 
@@ -736,23 +742,13 @@ class LadderReachTestCase(unittest.TestCase):
         site_roles = {email: {"role": site_role}} if site_role else {}
         return _buckets_for(drive_perms, estate_rows, site_roles)
 
-    # ---- LIVE: contributor joins the enforced rungs ----------------------
+    # ---- LIVE: only what the old and the new mapping agree on ------------
 
-    def test_contributor_is_enforced_live_like_moderator_and_admin(self):
-        self.assertEqual(ENFORCED_RUNGS, frozenset({"contributor", "moderator", "admin"}))
+    def test_only_moderator_and_admin_are_raised_live(self):
+        self.assertEqual(ENFORCED_RUNGS, frozenset({"moderator", "admin"}))
 
-    def test_contributor_below_writer_is_a_real_plan(self):
-        """The drift the old `site_role in ("admin","moderator")` check missed
-        entirely — a contributor the ladder gave upload and Drive never did."""
+    def test_contributor_at_reader_is_ok(self):
         buckets = self._rows("reader", "contributor")
-        self.assertEqual(len(buckets["mismatch"]), 1)
-        self.assertEqual(buckets["mismatch"][0]["drive_fix"], "writer")
-        planned = plan_drive_changes(buckets, _exceptions())
-        self.assertEqual(len(planned), 1)
-        self.assertEqual(planned[0]["action"], "update_to_writer")
-
-    def test_contributor_at_writer_is_ok(self):
-        buckets = self._rows("writer", "contributor")
         self.assertEqual(len(buckets["ok"]), 1)
         self.assertEqual(plan_drive_changes(buckets, _exceptions()), [])
 
@@ -766,23 +762,19 @@ class LadderReachTestCase(unittest.TestCase):
 
     # ---- SHADOW: member and guest are computed, never planned ------------
 
-    def test_member_without_drive_is_shadow_only_never_planned(self):
-        """Access-INCREASING, and apply_to_drive() has no create verb."""
+    def test_member_without_drive_is_ok(self):
         buckets = self._rows("none", "member")
-        self.assertEqual(len(buckets["mismatch"]), 1)
-        row = buckets["mismatch"][0]
-        self.assertIsNone(row["drive_fix"])
-        self.assertEqual(row["would_fix"], "grant_reader")
-        self.assertEqual(plan_drive_changes(buckets, _exceptions()), [])
-        self.assertEqual(shadow_counts(shadow_plan(buckets, _exceptions()))["grant_view"], 1)
-
-    def test_member_at_reader_is_ok(self):
-        buckets = self._rows("reader", "member")
         self.assertEqual(len(buckets["ok"]), 1)
         self.assertEqual(shadow_plan(buckets, _exceptions()), [])
 
-    def test_member_over_granted_to_writer_is_shadow_downgrade(self):
-        buckets = self._rows("writer", "member")
+    def test_member_holding_drive_is_a_shadow_removal(self):
+        for level in ("reader", "writer"):
+            buckets = self._rows(level, "member")
+            self.assertEqual(buckets["mismatch"][0]["would_fix"], "remove")
+            self.assertEqual(plan_drive_changes(buckets, _exceptions()), [])
+
+    def test_contributor_at_writer_is_a_shadow_downgrade(self):
+        buckets = self._rows("writer", "contributor")
         row = buckets["mismatch"][0]
         self.assertIsNone(row["drive_fix"])
         self.assertEqual(row["would_fix"], "update_to_reader")
@@ -791,8 +783,7 @@ class LadderReachTestCase(unittest.TestCase):
 
     def test_guest_holding_drive_is_shadow_removal_never_planned(self):
         """⚠️ Access-reducing, but the population is everyone granted Drive by
-        hand before the ladder existed. Enforcing before the owner grants
-        `member` revokes real people in the wrong order."""
+        hand before the ladder existed: the owner sees the list first."""
         buckets = self._rows("reader", None)
         row = buckets["mismatch"][0]
         self.assertIsNone(row["drive_fix"])
@@ -856,6 +847,268 @@ class LadderReachTestCase(unittest.TestCase):
         buckets = self._rows("writer", "contributor", status="revoked")
         planned = plan_drive_changes(buckets, _exceptions())
         self.assertEqual([p["action"] for p in planned], ["remove"])
+
+
+# ---------------------------------------------------------------------------
+# STAGE 2 (owner, 2026-12-26): contributors view the library and upload into
+# !Uploads, everybody below them leaves Drive. Shadow until the switch is set.
+# ---------------------------------------------------------------------------
+
+LIB, UP = parity.FOLDER_ID_DEFAULT, parity.UPLOADS_FOLDER_ID_DEFAULT
+
+
+def _classified(library, rung, status="approved", uploads=None, exceptions=None, email="person@example.com", estate=True):
+    """One person. `uploads` None means that they hold there what the library gives."""
+    uploads = library if uploads is None else uploads
+    held = {email: {"role": library, "id": "p", "displayName": ""}} if library != "none" else {}
+    held_up = {email: {"role": uploads, "id": "p", "displayName": ""}} if uploads != "none" else {}
+    rows = {email: {"status": status, "is_approver": False, "is_devops": False}} if status else {}
+    return classify("owner@example.com", held, rows if estate else None, {email: {"role": rung}} if rung else {},
+                    exceptions or _exceptions(), {}, held_up)
+
+
+def _changes(buckets, exceptions=None, stage2=True):
+    return [(c["folder"], c["action"]) for c in plan_drive_changes(buckets, exceptions or _exceptions(), stage2)]
+
+
+@pytest.mark.parametrize("rung,status,library,direct", [
+    ("admin", "approved", "writer", "none"),
+    ("moderator", "approved", "writer", "none"),
+    ("contributor", "approved", "reader", "writer"),
+    ("member", "approved", "none", "none"),
+    ("guest", "approved", "none", "none"),
+    ("owner", "approved", "owner", "none"),
+    ("admin", "pending", "none", "none"),
+    ("admin", "revoked", "none", "none"),
+    ("contributor", None, "none", "none"),  # not in the estate directory
+])
+def test_the_mapping_row_by_row(rung, status, library, direct):
+    assert parity.target_levels(status, rung) == (library, direct)
+
+
+def test_a_stored_role_that_is_no_rung_has_no_target():
+    assert parity.target_levels("approved", None) is None
+
+
+@pytest.mark.parametrize("held,rung,expect", [
+    ("writer", "admin", []),
+    ("writer", "moderator", []),
+    ("reader", "moderator", [("GABI", "update_to_writer")]),
+    ("writer", "contributor", [("GABI", "update_to_reader"), ("!Uploads", "grant_writer")]),
+    ("reader", "contributor", [("!Uploads", "grant_writer")]),
+    ("writer", "member", [("GABI", "remove")]),
+    ("reader", "member", [("GABI", "remove")]),
+    ("reader", None, [("GABI", "remove")]),
+    ("none", "member", []),
+    ("none", None, []),
+])
+def test_what_each_rung_gets_once_the_switch_is_set(held, rung, expect):
+    assert _changes(_classified(held, rung)) == expect
+
+
+@pytest.mark.parametrize("held", ["reader", "writer"])
+def test_somebody_who_is_not_in_the_estate_is_removed(held):
+    assert _changes(_classified(held, None, status=None)) == [("GABI", "remove")]
+
+
+def test_a_contributor_who_has_it_all_needs_nothing():
+    assert _changes(_classified("reader", "contributor", uploads="writer")) == []
+
+
+@pytest.mark.parametrize("rung,status", [("member", "approved"), (None, "approved"), ("contributor", "revoked"), (None, None)])
+def test_a_grant_on_uploads_goes_with_the_rung_that_gave_it(rung, status):
+    assert _changes(_classified("none", rung, status=status, uploads="writer")) == [("!Uploads", "remove")]
+
+
+def test_a_contributor_without_the_library_is_listed_but_the_library_is_never_shared_anew():
+    buckets = _classified("none", "contributor")
+    listed = [(c["folder"], c["action"]) for c in shadow_plan(buckets, _exceptions())]
+    assert listed == [("GABI", "grant_reader"), ("!Uploads", "grant_writer")]
+    assert _changes(buckets) == [("!Uploads", "grant_writer")]
+
+
+@pytest.mark.parametrize("held", ["none", "reader", "writer"])
+@pytest.mark.parametrize("rung", ["contributor", "member", None])
+@pytest.mark.parametrize("status", ["approved", None])
+def test_without_the_switch_none_of_it_is_planned(held, rung, status):
+    assert _changes(_classified(held, rung, status=status), stage2=False) == []
+
+
+def test_contributors_are_no_longer_raised_to_writer_by_the_live_run():
+    assert _changes(_classified("reader", "contributor"), stage2=False) == []
+    assert "contributor" not in ENFORCED_RUNGS
+
+
+def test_an_unreadable_directory_or_an_unknown_role_plans_nothing_even_with_the_switch():
+    assert _changes(_classified("writer", "contributor", estate=False)) == []
+    assert _changes(_classified("writer", "viewer")) == []
+
+
+@pytest.mark.parametrize("email", sorted(OWNER_PROTECTED_EMAILS))
+@pytest.mark.parametrize("status", ["approved", None])
+def test_the_owners_accounts_are_in_neither_plan(email, status):
+    buckets = _classified("writer", "member", status=status, email=email)
+    assert _changes(buckets) == [] and shadow_plan(buckets, _exceptions()) == []
+
+
+def test_the_folder_owner_is_in_neither_plan():
+    buckets = _classified("owner", None, status=None, email="owner@example.com")
+    assert _changes(buckets) == [] and shadow_plan(buckets, _exceptions()) == []
+
+
+@pytest.mark.parametrize("kind", ["pending_outreach", "permanent_exceptions"])
+def test_the_exception_list_blocks_the_removal_and_says_so(kind, capsys):
+    exc = _exceptions(**{kind: {"person@example.com": {}}})
+    buckets = _classified("reader", None, status=None, exceptions=exc)
+    assert _changes(buckets, exc) == [] and shadow_plan(buckets, exc) == []
+    parity.print_stage2(buckets, exc, False)
+    out = capsys.readouterr().out
+    line = next(ln for ln in out.splitlines() if "person@example.com" in ln)
+    assert "remove" in line and "exception list" in line
+    assert "blocked by the exception list, not counted above: 1" in out
+
+
+def test_the_fuse_counts_people_and_not_changes():
+    two_each = [{"email": f"p{i}@example.com"} for i in range(MASS_DRIFT_CAP) for _ in range(2)]
+    assert fuse_check(two_each)[0]
+    assert not fuse_check(two_each + [{"email": "one-more@example.com"}])[0]
+
+
+# ---- through main(), against a Drive that keeps what it is told ------------
+
+
+class _Drive:
+    """permissions() of My Drive: what the library gives shows on !Uploads too."""
+
+    def __init__(self, library):
+        self.held = {LIB: dict(library), UP: {}}
+        self.calls = []
+
+    def permissions(self):
+        return self
+
+    def _answer(self, value):
+        return types.SimpleNamespace(execute=lambda: value)
+
+    def list(self, fileId, **kw):
+        seen = dict(self.held[LIB])
+        if fileId == UP:
+            for who, role in self.held[UP].items():
+                seen[who] = max(role, seen.get(who, "none"), key=parity.DRIVE_LEVEL_RANK.get)
+        return self._answer({"permissions": [
+            {"id": who, "emailAddress": who, "role": role, "type": "user"} for who, role in seen.items()]})
+
+    def create(self, fileId, body, sendNotificationEmail, **kw):
+        assert sendNotificationEmail is False
+        self.calls.append(("create", fileId, body["emailAddress"], body["role"]))
+        self.held[fileId][body["emailAddress"]] = body["role"]
+        return self._answer({})
+
+    def update(self, fileId, permissionId, body, **kw):
+        self.calls.append(("update", fileId, permissionId, body["role"]))
+        self.held[fileId][permissionId] = body["role"]
+        return self._answer({})
+
+    def delete(self, fileId, permissionId, **kw):
+        self.calls.append(("delete", fileId, permissionId, None))
+        del self.held[fileId][permissionId]
+        return self._answer({})
+
+
+@pytest.fixture
+def run_main(monkeypatch, tmp_path, capsys):
+    exceptions = _write_exceptions(tmp_path)
+    monkeypatch.delenv(parity.STAGE2_ENV, raising=False)
+    monkeypatch.delenv(parity.FUSE_OVERRIDE_ENV, raising=False)
+
+    def run(drive, roles, *flags):
+        auth = types.ModuleType("drive_auth")
+        auth.DriveAuthError = type("DriveAuthError", (Exception,), {})
+        auth.get_credentials = lambda: None
+        discovery = types.ModuleType("googleapiclient.discovery")
+        discovery.build = lambda *a, **k: drive
+        monkeypatch.setitem(sys.modules, "drive_auth", auth)
+        monkeypatch.setitem(sys.modules, "googleapiclient.discovery", discovery)
+        listed = {e: {"status": "approved", "is_approver": False, "is_devops": False} for e in roles}
+        monkeypatch.setattr(parity, "fetch_estate_directory", lambda: (listed, None))
+        monkeypatch.setattr(parity, "fetch_site_roles", lambda: {e: {"role": r} for e, r in roles.items() if r})
+        monkeypatch.setattr(sys, "argv", ["x", "--exceptions-file", str(exceptions), "--json-summary",
+                                          *(flags or ("--commit", "--apply-to-drive"))])
+        assert parity.main() == 0
+        out = capsys.readouterr().out
+        return json.loads(out.split("PARITY_JSON ", 1)[1]), out
+
+    return run
+
+
+PEOPLE = {"boss@example.com": "owner", "c@example.com": "writer", "m@example.com": "reader", "x@example.com": "reader"}
+ROLES = {"c@example.com": "contributor", "m@example.com": "member"}
+
+
+@pytest.mark.parametrize("value", [None, "", "1", "on", "yes", "true", "APPLY", " apply"])
+def test_only_the_exact_word_applies_stage_2(run_main, monkeypatch, value):
+    if value is not None:
+        monkeypatch.setenv(parity.STAGE2_ENV, value)
+    drive = _Drive(PEOPLE)
+    summary, out = run_main(drive, ROLES)
+    assert drive.calls == [] and summary["state"] == "in-sync"
+    assert summary["counts"]["ladder_shadow"]["people"] == 3
+    assert "SHADOW, applied to NOTHING" in out
+
+
+def test_the_switch_without_commit_applies_nothing(run_main, monkeypatch):
+    monkeypatch.setenv(parity.STAGE2_ENV, "apply")
+    drive = _Drive(PEOPLE)
+    summary, _ = run_main(drive, ROLES, "--apply-to-drive")
+    assert drive.calls == [] and summary["state"] == "drift-pending"
+
+
+def test_with_the_switch_it_is_applied_in_order_and_the_next_run_finds_nothing(run_main, monkeypatch):
+    monkeypatch.setenv(parity.STAGE2_ENV, "apply")
+    drive = _Drive(PEOPLE)
+    summary, _ = run_main(drive, ROLES)
+    assert summary["state"] == "applied" and summary["failed"] == []
+    assert drive.held[LIB] == {"boss@example.com": "owner", "c@example.com": "reader"}
+    assert drive.held[UP] == {"c@example.com": "writer"}
+    # The grant after the downgrade: before it, it could be taken for the inherited one.
+    assert drive.calls[-1] == ("create", UP, "c@example.com", "writer")
+    drive.calls.clear()
+    summary, _ = run_main(drive, ROLES)
+    assert drive.calls == [] and summary["state"] == "in-sync"
+
+
+def test_the_fuse_still_stops_stage_2_and_the_override_opens_it(run_main, monkeypatch):
+    monkeypatch.setenv(parity.STAGE2_ENV, "apply")
+    drive = _Drive({**PEOPLE, "y@example.com": "reader"})
+    summary, _ = run_main(drive, ROLES)
+    assert drive.calls == [] and summary["fuseTripped"]
+    monkeypatch.setenv(parity.FUSE_OVERRIDE_ENV, "1")
+    summary, _ = run_main(drive, ROLES)
+    assert summary["state"] == "applied" and "y@example.com" not in drive.held[LIB]
+
+
+def test_stage_2_waits_when_uploads_cannot_be_read_and_the_live_half_does_not(run_main, monkeypatch):
+    monkeypatch.setenv(parity.STAGE2_ENV, "apply")
+    monkeypatch.setattr(parity, "fetch_uploads_permissions", lambda _: (None, "gone"))
+    drive = _Drive({**PEOPLE, "mod@example.com": "reader"})
+    run_main(drive, {**ROLES, "mod@example.com": "moderator"})
+    assert drive.calls == [("update", LIB, "mod@example.com", "writer")]
+
+
+@pytest.mark.parametrize("folder,action", [("GABI", "grant_writer"), ("GABI", "grant_reader"), ("!Uploads", "update_to_reader")])
+def test_the_applier_refuses_an_action_it_does_not_know(folder, action):
+    drive = _Drive({"p@example.com": "reader"})
+    change = {"folder": folder, "action": action, "email": "p@example.com", "drive_account": "p@example.com"}
+    assert "refused" in parity._change_permission(drive, LIB if folder == "GABI" else UP, change)[1]
+    assert drive.calls == []
+
+
+def test_the_applier_refuses_the_folder_owner():
+    drive = _Drive({"boss@example.com": "owner"})
+    for folder, action in sorted(parity.STAGE2_APPLICABLE):
+        change = {"folder": folder, "action": action, "email": "boss@example.com", "drive_account": "boss@example.com"}
+        assert "OWNER" in parity._change_permission(drive, LIB if folder == "GABI" else UP, change)[1]
+    assert drive.calls == []
 
 
 if __name__ == "__main__":

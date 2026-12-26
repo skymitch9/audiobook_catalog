@@ -377,7 +377,7 @@ class FakeDrive:
         return self._change("update", kw)
 
     def create(self, **kw):
-        raise AssertionError("this script never creates a permission")
+        raise AssertionError("without the stage 2 switch this script never creates a permission")
 
 
 @pytest.fixture
@@ -391,6 +391,7 @@ def run_main(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(parity, "fetch_drive_permissions", lambda _: ("folder@example.com", dict(perms), []))
     monkeypatch.setattr(parity, "fetch_site_roles", lambda: dict(roles))
     monkeypatch.delenv(parity.FUSE_OVERRIDE_ENV, raising=False)
+    monkeypatch.delenv(parity.STAGE2_ENV, raising=False)
     # Even with the fuse open, so that it is not the fuse that stops the changes.
     monkeypatch.setattr(parity, "fuse_check", lambda planned, **kw: (True, "open for the test"))
 
@@ -425,7 +426,6 @@ def test_the_scenario_changes_people_when_the_roster_is_readable(run_main, answe
         ("delete", "id-pending@example.com", None),
         ("delete", "id-revoked@example.com", None),
         ("update", "id-approver@example.com", {"role": "writer"}),
-        ("update", "id-writer@example.com", {"role": "writer"}),
     ]
     assert summary["estateUnreadable"] is None
 
@@ -629,7 +629,9 @@ def test_a_short_but_well_formed_roster_changes_nobody_who_is_absent(run_main, a
     changes, summary, _ = run_main()
     assert summary["estateUnreadable"] is None
     assert {who for _, who, _ in changes} <= {f"id-{present.lower()}"}
-    assert summary["counts"]["ladder_shadow"]["total"] == (1 if present == "guest@example.com" else 0)
+    # Stage 2 does list them: "absent from the directory" is a removal there. It is the
+    # switch, and behind it the fuse, that keep a short answer from emptying Drive.
+    assert summary["counts"]["ladder_shadow"]["people"] >= len(DRIVE) - 1
 
 
 # ── one person, two addresses, two statuses ─────────────────────────────────

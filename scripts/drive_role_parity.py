@@ -56,44 +56,38 @@ storage. Both halves are now stale:
     reads. `guest` is still never stored — the ABSENCE of a doc IS guest —
     and `owner` is DB-only.
 
-⚠️ WHAT IS ENFORCED HERE, AND WHAT IS DELIBERATELY NOT (2026-09-07). The
-ladder having storage does NOT mean every rung is safe to reconcile
-unattended, so the two halves are split on ONE axis — does the change hand
-access OUT, or take it BACK:
+⚠️ STAGE 2 — THE TARGET CHANGED (owner, 2026-12-26). Members and guests read
+on Shelf; Drive is for backups and uploads. The target is now:
+
+    rung                                  library folder   !Uploads folder
+    owner                                 owner            inherits
+    admin, moderator                      writer           inherits
+    contributor                           reader           writer, direct
+    member, guest, not approved/unknown   nothing          nothing
+
+There is ONE mapping, the new one (RUNG_MIN_DRIVE_LEVEL and
+RUNG_UPLOADS_LEVEL). What runs LIVE is only what the old and the new mapping
+agree on:
 
   LIVE, applied every pipeline cycle behind MASS_DRIFT_CAP:
-    * `contributor` joins `moderator`/`admin` at the Drive `writer` floor.
-      Same action, same rails, same fuse as the two rungs already enforced —
-      the only thing that changed is that this script now RECOGNISES a third
-      stored value. Nothing new can happen to anyone who was not already
-      deliberately granted a rung in the portal.
+    * a `moderator` or `admin` holding `reader` goes up to `writer`;
+    * a `pending` or `revoked` account loses its permission.
 
-  SHADOW — computed, counted, printed, and applied to NOTHING:
-    * `member` with no Drive permission wants a Drive `reader` GRANT. Two
-      independent reasons it does not run: it is ACCESS-INCREASING (global
-      rule: act on access-reducing orders, CONFIRM access-increasing ones),
-      and apply_to_drive() has no create verb at all — it can update and
-      delete an existing permission and deliberately refuses to invent one
-      for an address Drive has never seen. Adding that verb to a script that
-      runs unattended every 8 hours is an owner decision, not a refactor.
-    * `guest` (no stored doc) still holding Drive access wants a REMOVE.
-      Access-reducing, so the global rule would say act — but the population
-      is every person who was granted Drive by hand BEFORE the ladder
-      existed and has never been given a rung in the portal. Enforcing it
-      first and granting rungs second revokes real people's books in the
-      wrong order. The right order is: the owner grants `member` to everyone
-      who should keep access, watches this shadow count fall to the people
-      who genuinely should lose it, and only then is enforcement flipped.
-    * `member` holding Drive `writer` wants a downgrade to `reader`. Small
-      and access-reducing, but it is a demotion of a real person's working
-      access on a comparison this script has never once been run against
-      live, and it needs an `update_to_reader` action the apply half does
-      not have. Grouped with the others rather than smuggled in alone.
+  STAGE 2 — SHADOW until somebody sets DRIVE_ACCESS_STAGE2=apply. Computed,
+  counted, printed, and applied to NOTHING without it:
+    * a `contributor` holding `writer` on the library goes down to `reader`
+      and gets `writer` directly on !Uploads;
+    * everybody else holding Drive without a rung that needs it is removed.
 
-  The shadow counts ride in the report and in --json-summary
-  (`shadowWouldGrantView`, `shadowWouldRemove`, `shadowWouldDowngrade`) so
-  the numbers can be WATCHED falling before anything is flipped. That is the
-  estate's standard off -> shadow -> enforce rollout, and the flip procedure
+  PAUSED: raising a `contributor` to `writer` on the library. The old mapping
+  did that every cycle and it would undo stage 2. A contributor who already
+  holds `writer` keeps it until stage 2 is applied.
+
+  NEVER APPLIED, only listed: a `contributor` with no library permission at
+  all. Giving one is access-increasing and creates a new share, so a person
+  does it by hand.
+
+  The shadow counts ride in the report and in --json-summary. The procedure
   is written out at LADDER_ENFORCEMENT below.
 
 THE EXCEPTION LIST (docs/access/drive-exceptions.json) — owner order
@@ -121,11 +115,9 @@ SAFETY MODEL:
                              accounts — see below)
                            * anyone in drive-exceptions.json
                              (pending_outreach or permanent_exceptions)
-                         and SKIPS (never guesses) any row whose correct
-                         end state is only known in SHADOW — a `guest` still
-                         holding Drive, a `member` wanting a Drive grant or
-                         a downgrade. Those are computed and counted, never
-                         planned; see LADDER_ENFORCEMENT,
+                         and leaves every STAGE 2 row alone unless
+                         DRIVE_ACCESS_STAGE2=apply is set in the environment;
+                         see LADDER_ENFORCEMENT,
                          and refuses the WHOLE plan if it would change more
                          than MASS_DRIFT_CAP people in one run (the fuse).
       --apply-to-roles   report-only, always. Prints what role each Drive
@@ -147,6 +139,8 @@ Usage (from the repo root):
                                         # what STEP 8 runs every cycle
     DRIVE_PARITY_FUSE_OVERRIDE=1 python scripts/drive_role_parity.py \
         --commit --apply-to-drive       # a human overriding a tripped fuse
+    DRIVE_ACCESS_STAGE2=apply python scripts/drive_role_parity.py \
+        --apply-to-drive                # preview what stage 2 would apply
 
 ⚠️ On Windows, set PYTHONIOENCODING=utf-8 when capturing this script's output
 from another process: the report prints em-dashes and ⚠️, and a cp1252 pipe
@@ -190,6 +184,10 @@ from app.core import active_writer, proc_tree, run_mode  # noqa: E402
 AUTH_WORKER_DIR = REPO_ROOT.parent.parent / "catalog-platform" / "apps" / "auth-worker"
 
 FOLDER_ID_DEFAULT = "1yZHU_UryCZkuhg9zFzu5uOadx3NI0FJv"
+# Directly inside the library folder, so it inherits the library's shares.
+UPLOADS_FOLDER_ID_DEFAULT = "1MCxixAdETmXausvSBnTp1B0W9cyzsFT7"
+LIBRARY = "GABI"
+UPLOADS = "!Uploads"
 EXCEPTIONS_PATH_DEFAULT = REPO_ROOT / "docs" / "access" / "drive-exceptions.json"
 
 # The owner's own accounts. Never demoted, never removed, in any mutating
@@ -200,19 +198,11 @@ EXCEPTIONS_PATH_DEFAULT = REPO_ROOT / "docs" / "access" / "drive-exceptions.json
 # "give it all permissions my main has" — full member, owner-level trust.
 OWNER_PROTECTED_EMAILS = {"nbaslamking@gmail.com", "mitchlandtv@gmail.com"}
 
-# ROLES.md §2 — the mapping a reconciler enforces.
-#   Drive permission  -> estate role
-#   owner              -> owner
-#   writer             -> contributor (or above)
-#   reader             -> member (or above)
-#   (none)             -> guest
 DRIVE_LEVEL_RANK = {"none": 0, "reader": 1, "writer": 2, "owner": 3}
-DRIVE_LEVEL_TO_ESTATE_LABEL = {
-    "owner": "owner",
-    "writer": "contributor (or above)",
-    "reader": "member (or above)",
-    "none": "guest",
-}
+# What a hand-given permission was given to MEAN before stage 2 (2026-12-26).
+# Only a suggestion for a person reading the report, and deliberately not the
+# inverse of the new target: that would suggest making every old reader a
+# contributor.
 DRIVE_LEVEL_TO_IMPLIED_ROLE = {
     "owner": "owner",
     "writer": "contributor",
@@ -250,28 +240,36 @@ ROLE_LADDER: tuple[str, ...] = (
     "owner",
 )
 
-# ROLES.md §2's table read left-to-right: a Drive permission proves at least
-# this rung.
+# The lowest rung that is meant to hold this level on the library folder.
 DRIVE_LEVEL_MIN_RUNG: dict[str, str] = {
     "none": "guest",
-    "reader": "member",
-    "writer": "contributor",
+    "reader": "contributor",
+    "writer": "moderator",
     "owner": "owner",
 }
 
-# The same table read right-to-left: this rung needs at least this Drive
-# level. ⚠️ contributor, moderator and admin ALL land on `writer`, and that is
-# not a rounding error — the ladder is cumulative and Drive has three levels
-# to spend on six rungs. It is why the reconciliation can only ever be "at
-# least", never "exactly", above `contributor`, and why a rank comparison
-# (admin=4 > contributor=2) would report every admin as under-granted forever.
+# THE STAGE 2 TARGET (owner, 2026-12-26): what each rung holds on the library
+# folder. ⚠️ moderator and admin both land on `writer`, because Drive has fewer
+# levels than the ladder has rungs. So levels are compared, never rung ranks: a
+# rank comparison would report every admin as under-granted forever.
 RUNG_MIN_DRIVE_LEVEL: dict[str, str] = {
     "guest": "none",
-    "member": "reader",
-    "contributor": "writer",
+    "member": "none",
+    "contributor": "reader",
     "moderator": "writer",
     "admin": "writer",
     "owner": "owner",
+}
+
+# What each rung is given DIRECTLY on !Uploads. "none" means no grant of its
+# own: moderator, admin and owner reach that folder through the library's.
+RUNG_UPLOADS_LEVEL: dict[str, str] = {
+    "guest": "none",
+    "member": "none",
+    "contributor": "writer",
+    "moderator": "none",
+    "admin": "none",
+    "owner": "none",
 }
 
 # The roles the grant API will ever WRITE to a site_roles doc (role-ladder.ts
@@ -325,7 +323,7 @@ def rung_from_drive_level(level: str | None) -> str:
 
 
 def required_drive_level(role: str | None) -> str | None:
-    """The Drive level a stored site role requires — the FLOOR, not equality.
+    """The level a stored site role is meant to hold on the library folder.
 
     Returns None for a value rung_from_site_role refuses to recognise, so a
     caller can tell "this rung needs nothing" (guest -> 'none') apart from
@@ -339,34 +337,84 @@ def required_drive_level(role: str | None) -> str | None:
     return RUNG_MIN_DRIVE_LEVEL[rung]
 
 
+def target_levels(status: str | None, rung: str | None) -> tuple[str, str] | None:
+    """PURE. (library level, direct !Uploads level) for one person, or None for
+    "do not guess". `status` is the estate directory's, None when it does not
+    list the person. ⚠️ Never call it when the directory could not be read:
+    everybody would look unlisted."""
+    if status != "approved":
+        return "none", "none"
+    if rung is None:
+        return None
+    return RUNG_MIN_DRIVE_LEVEL[rung], RUNG_UPLOADS_LEVEL[rung]
+
+
+def change_action(have: str, want: str) -> str | None:
+    """PURE. The one change that turns level `have` into level `want`."""
+    if have == want or have == "owner":
+        return None
+    if want == "none":
+        return "remove"
+    return f"grant_{want}" if have == "none" else f"update_to_{want}"
+
+
+def uploads_action(library_now: str, uploads_now: str | None, target: tuple[str, str] | None) -> str | None:
+    """PURE. The change to a person's DIRECT grant on !Uploads.
+
+    ⚠️ The folder's own list does not say whether a level is direct or comes
+    from the library. A level above the library's must be direct. An equal one
+    is taken for inherited, so a contributor who is `writer` on both is granted
+    `writer` on !Uploads: the inherited one goes when the library's does.
+    """
+    if target is None or uploads_now in (None, "owner"):
+        return None  # not known, or not this script's to touch
+    library_want, uploads_want = target
+    is_direct = DRIVE_LEVEL_RANK[uploads_now] > DRIVE_LEVEL_RANK[library_now]
+    if uploads_want != "none":
+        return None if is_direct and uploads_now == uploads_want else f"grant_{uploads_want}"
+    return "remove" if is_direct and library_want == "none" else None
+
+
 # ---------------------------------------------------------------------------
-# LADDER_ENFORCEMENT — which rungs this script may actually APPLY.
+# LADDER_ENFORCEMENT — what this script may actually APPLY.
 #
-# See the "WHAT IS ENFORCED HERE" block at the top of this file for the full
-# reasoning. In one line: a rung is enforced when the change it implies can
-# only ever take access BACK from somebody who was deliberately given a rung,
-# and is shadowed when it hands access OUT or when it would revoke people who
-# have simply never been graded yet.
+# `ENFORCED_RUNGS` are the stored roles raised to their level live. Everything
+# else the target asks for is a `would_fix` (library) or an `uploads_fix`
+# (!Uploads) and is applied only while DRIVE_ACCESS_STAGE2=apply is set.
 #
-# `ENFORCED_RUNGS` are the stored roles whose Drive FLOOR is applied live.
-# Every other stored rung is computed into the report and the JSON summary as
-# a `would_fix`, and reaches plan_drive_changes() as nothing at all.
+# ⚠️ `contributor` left ENFORCED_RUNGS on 2026-12-26 on purpose. Do not put it
+# back: raising contributors to `writer` on the library is what stage 2 undoes.
 #
-# ⚠️ THE FLIP PROCEDURE, so nobody has to reconstruct it:
-#   1. The owner grants `member` in the estate portal's audiobook section to
-#      everyone who should keep Drive access. Roles are the source of truth;
-#      this reconciler is downstream, and the grants must come FIRST or the
-#      first enforcing run revokes people in the wrong order.
-#   2. Watch `shadowWouldRemove` in the pipeline's STEP 8 JSON fall to only
-#      the people who genuinely should lose access. Five consecutive clean
-#      cycles, per the estate's shadow-first rule — not one good reading.
-#   3. `shadowWouldGrantView` needs a `create` verb in apply_to_drive() that
-#      does not exist and is access-INCREASING, so it needs the owner's word
-#      before it is written at all, not merely before it is switched on.
-#   4. Only then add the rung to ENFORCED_RUNGS, in its own commit, never as
-#      a side effect of an unrelated change.
+# TO APPLY, once the owner has said yes to the printed list:
+#   1. Run the report and compare its STAGE 2 PLAN with the list he approved.
+#      The people in drive-exceptions.json are blocked; taking somebody off
+#      that list is what lets them be removed.
+#   2. Run once by hand with --commit --apply-to-drive, DRIVE_ACCESS_STAGE2=apply
+#      and, when more than MASS_DRIFT_CAP people change, the fuse override.
+#   3. Run the report again. Drive passes a library change down to !Uploads with
+#      a delay, so a contributor may still need the !Uploads grant: repeat 2
+#      until the plan is empty.
+#   4. Only then may the scheduled job have the switch, and never the override.
+#      ⚠️ With it, somebody MISSING from the estate directory loses Drive, so a
+#      directory that answers short can cost up to MASS_DRIFT_CAP people theirs.
+#      Without it a missing person was only ever reported.
 # ---------------------------------------------------------------------------
-ENFORCED_RUNGS: frozenset[str] = frozenset({"contributor", "moderator", "admin"})
+ENFORCED_RUNGS: frozenset[str] = frozenset({"moderator", "admin"})
+STAGE2_ENV = "DRIVE_ACCESS_STAGE2"
+
+# Everything stage 2 may do. `grant_reader` on the library is not here: see
+# "NEVER APPLIED" at the top.
+STAGE2_APPLICABLE = frozenset({
+    (LIBRARY, "remove"),
+    (LIBRARY, "update_to_reader"),
+    (UPLOADS, "grant_writer"),
+    (UPLOADS, "remove"),
+})
+
+
+def stage2_apply_requested() -> bool:
+    """Only the exact word. "1", "on" or "yes" is somebody guessing."""
+    return os.getenv(STAGE2_ENV, "") == "apply"
 
 # ---------------------------------------------------------------------------
 # THE FUSE — blast-radius protection for the AUTO-APPLY (owner order
@@ -474,6 +522,18 @@ def fetch_drive_permissions(folder_id: str):
             owner_email = email
 
     return owner_email, user_perms, non_user_perms
+
+
+def fetch_uploads_permissions(folder_id: str):
+    """Return (user_perms | None, error | None) for !Uploads.
+
+    Unlike the library this may fail: the live half does not need it, and stage
+    2 applies nothing without it.
+    """
+    try:
+        return fetch_drive_permissions(folder_id)[1], None
+    except (SystemExit, Exception) as e:  # noqa: BLE001 — unreadable, never a crash
+        return None, f"{type(e).__name__}: {e}"
 
 
 # ---------------------------------------------------------------------------
@@ -837,13 +897,18 @@ def classify(
     site_roles: dict[str, dict],
     exceptions: dict,
     alias_display: dict[str, dict],
+    uploads_perms: dict[str, dict] | None = None,
 ):
-    """Build the reconciliation report as a dict of buckets."""
+    """Build the reconciliation report as a dict of buckets.
+
+    `uploads_perms` is None when !Uploads was not read: then no row has a plan
+    for that folder.
+    """
     pending_outreach = exceptions["pending_outreach"]
     permanent_exceptions = exceptions["permanent_exceptions"]
     estate_only_gap = exceptions["estate_members_without_drive"]
 
-    all_emails = set(drive_perms) | set(site_roles)
+    all_emails = set(drive_perms) | set(site_roles) | set(uploads_perms or {})
     if estate_rows is not None:
         all_emails |= set(estate_rows)
 
@@ -866,6 +931,8 @@ def classify(
         alias = alias_display.get(email)
         return alias["drive_account"] if alias else email
 
+    facts: dict[str, dict] = {}  # what the STAGE 2 PLAN says of each person
+
     def row(email: str) -> dict:
         """Every bucket row carries the machine-readable identity fields
         alongside the human `email` string. `email` is for the REPORT (it
@@ -876,6 +943,7 @@ def classify(
             "raw_email": email,
             "drive_account": drive_account_of(email),
             "email": display_email(email),
+            **facts.get(email, {}),
         }
 
     buckets = {
@@ -896,6 +964,24 @@ def classify(
         site_role = site_role_row["role"] if site_role_row else None
 
         is_owner_protected = email in OWNER_PROTECTED_EMAILS
+
+        # ---- the target, once for every bucket ----
+        # ⚠️ None whenever something was not read: an unreadable directory must
+        # never look like "nobody is listed", which would remove everybody.
+        rung = rung_from_site_role(site_role)
+        target = None
+        if estate_rows is not None:
+            target = target_levels(estate_row["status"] if estate_row else None, rung)
+        untouchable = is_owner_protected or email == drive_owner_email
+        uploads_level = None
+        if uploads_perms is not None:
+            uploads_level = uploads_perms[email]["role"] if email in uploads_perms else "none"
+        would_fix = None if target is None or untouchable else change_action(drive_level, target[0])
+        facts[email] = {
+            "rung": rung or f"{site_role!r}?",
+            "uploads": uploads_level or "not read",
+            "uploads_fix": None if untouchable else uploads_action(drive_level, uploads_level, target),
+        }
 
         # ---- Drive folder owner: never a "finding", always its own line ----
         if email == drive_owner_email:
@@ -923,6 +1009,7 @@ def classify(
                 {
                     **row(email),
                     "drive": drive_level,
+                    "would_fix": would_fix,  # shown beside "blocked", never planned
                     "estate": _estate_desc(estate_row, estate_rows),
                     "implies_role": exc.get("implies_role", DRIVE_LEVEL_TO_IMPLIED_ROLE.get(drive_level)),
                     "on_list": days_since(exceptions["measured_at"]),
@@ -940,6 +1027,7 @@ def classify(
                 {
                     **row(email),
                     "drive": drive_level,
+                    "would_fix": would_fix,
                     "estate": _estate_desc(estate_row, estate_rows),
                     "reason": exc.get("reason", "(no reason recorded)"),
                     "on_list": days_since(exceptions["measured_at"]),
@@ -987,6 +1075,8 @@ def classify(
                 {
                     **row(email),
                     "drive": drive_level,
+                    "drive_fix": None,
+                    "would_fix": would_fix,
                     "estate": "not in estate directory",
                     "implies_role": DRIVE_LEVEL_TO_IMPLIED_ROLE.get(drive_level),
                     "action": (
@@ -1096,46 +1186,36 @@ def classify(
                         ),
                         "action": action
                         or "Correct as it stands: guest is the absence of a rung, and guest "
-                        "gets no Drive access. If this person should be able to download "
-                        "books, the fix is to grant them `member` in the estate portal — "
-                        "not to add a Drive permission by hand.",
+                        "gets no Drive access. Books are read on Shelf; Drive starts at "
+                        "`contributor`.",
                     }
                 )
                 continue
 
-            # --- guest still holding Drive: SHADOW removal ------------------
-            # Access-reducing, so the global rule would say act. It does not,
-            # and the reason is ORDER, not direction: this population is
-            # everyone granted Drive by hand before the ladder existed. See
-            # LADDER_ENFORCEMENT's flip procedure.
-            if role_rung == "guest":
+            # --- a rung that gets no Drive, still holding it: STAGE 2 removal
+            if needed_level == "none" and drive_level != "none":
+                held = "no rung granted on the ladder" if role_rung == "guest" else f"site_roles={site_role}"
                 buckets["mismatch"].append(
                     {
                         **row(email),
                         "drive": drive_level,
-                        "estate": "approved (guest — no rung granted on the ladder)",
-                        "difference": (
-                            f"Drive grants {drive_level} (implies "
-                            f"{rung_from_drive_level(drive_level)} or above); the ladder "
-                            f"grants no rung at all, and guest gets no Drive access."
-                        ),
+                        "estate": f"approved ({role_rung} — {held})",
+                        "difference": f"Drive grants {drive_level}; rung '{role_rung}' gets no Drive access.",
                         "drive_fix": None,
-                        "would_fix": None if is_owner_protected else "remove",
+                        "would_fix": would_fix,
                         "action": action
-                        or "SHADOW ONLY — nothing applied. Either grant this person "
-                        "`member` in the estate portal (if they should keep access) or "
-                        "their Drive permission comes off once guest enforcement is "
-                        "flipped on. See LADDER_ENFORCEMENT.",
+                        or "STAGE 2 — removed once stage 2 is applied, unless this person is "
+                        "granted `contributor` or above first. See LADDER_ENFORCEMENT.",
                     }
                 )
                 continue
 
-            # --- at or above the floor: correct ------------------------------
+            # --- at the target: correct --------------------------------------
             # An over-grant into `owner` is not actionable at any rung: this
             # script never edits an owner permission, unconditionally.
             if have == need or (have > need and drive_level == "owner"):
                 note = (
-                    f"Drive {drive_level} satisfies the floor for rung "
+                    f"Drive {drive_level} is right for rung "
                     f"'{role_rung}' ({needed_level})."
                 )
                 if is_owner_protected:
@@ -1158,10 +1238,9 @@ def classify(
                     f"'{drive_level}'."
                 )
                 if enforced:
-                    # LIVE. A deliberately-granted contributor/moderator/admin
-                    # is a stored decision, and raising Drive to the writer
-                    # floor is the same action, rail and fuse that have run
-                    # every cycle since 2026-08-17. ⚠️ If the person holds NO
+                    # LIVE. A deliberately-granted moderator/admin is a stored
+                    # decision, and raising Drive to writer is the same action,
+                    # rail and fuse that have run every cycle since 2026-08-17. ⚠️ If the person holds NO
                     # Drive permission at all, apply_to_drive() finds nothing
                     # to update and SKIPS loudly rather than creating one —
                     # pre-existing behaviour, deliberately unchanged here.
@@ -1177,9 +1256,8 @@ def classify(
                         }
                     )
                 else:
-                    # SHADOW. `member` with no Drive wants a GRANT, which is
-                    # access-increasing AND needs a create verb apply_to_drive()
-                    # does not have. Both are owner decisions.
+                    # A contributor with nothing on the library. Listed, never
+                    # applied: it is a new share (STAGE2_APPLICABLE).
                     buckets["mismatch"].append(
                         {
                             **row(email),
@@ -1187,17 +1265,15 @@ def classify(
                             "estate": f"approved, site_roles={site_role} (rung {role_rung} -> Drive {needed_level})",
                             "difference": difference,
                             "drive_fix": None,
-                            "would_fix": None if is_owner_protected else f"grant_{needed_level}",
+                            "would_fix": would_fix,
                             "action": action
-                            or f"SHADOW ONLY — nothing applied. Rung {role_rung} should hold "
-                            f"Drive {needed_level}; granting it is access-increasing and needs "
-                            "the owner's word plus a create verb this script does not have. "
-                            "See LADDER_ENFORCEMENT.",
+                            or f"LISTED ONLY — this script never shares the library with somebody "
+                            f"new. If they should hold Drive {needed_level}, share it by hand.",
                         }
                     )
                 continue
 
-            # --- over-granted below owner: SHADOW downgrade -----------------
+            # --- over-granted below owner: STAGE 2 downgrade ----------------
             buckets["mismatch"].append(
                 {
                     **row(email),
@@ -1209,11 +1285,9 @@ def classify(
                         f"'{role_rung}' needs only {needed_level}."
                     ),
                     "drive_fix": None,
-                    "would_fix": None if is_owner_protected else f"update_to_{needed_level}",
+                    "would_fix": would_fix,
                     "action": action
-                    or f"SHADOW ONLY — nothing applied. Drive grants more than rung "
-                    f"{role_rung} justifies. Either promote them on the ladder or their "
-                    f"Drive level drops to {needed_level} once this is enforced. "
+                    or f"STAGE 2 — Drive drops to {needed_level} once stage 2 is applied. "
                     "See LADDER_ENFORCEMENT.",
                 }
             )
@@ -1265,6 +1339,7 @@ def print_report(
     exceptions: dict,
     buckets: dict,
     alias_display: dict,
+    stage2: bool = False,
 ):
     print("=" * 78)
     print("DRIVE <-> ROLE PARITY AUDIT")
@@ -1347,7 +1422,7 @@ def print_report(
         if r.get("drive_fix"):
             mark = f"  [WILL APPLY: {r['drive_fix']}]"
         elif r.get("would_fix"):
-            mark = f"  [SHADOW ONLY, would {r['would_fix']}]"
+            mark = f"  [STAGE 2: {r['would_fix']}]"
         else:
             mark = "  [no plan]"
         print(f"  {r['email']:<32} drive={r['drive']:<8} estate={r['estate']}{mark}")
@@ -1372,25 +1447,7 @@ def print_report(
     total = sum(len(v) for v in buckets.values())
     print(f"  TOTAL rows:                      {total}")
 
-    shadowed = shadow_plan(buckets, exceptions)
-    sc = shadow_counts(shadowed)
-    print("\n" + "=" * 78)
-    print("LADDER SHADOW — computed, counted, APPLIED TO NOTHING")
-    print("=" * 78)
-    print(f"  enforced rungs (live):           {', '.join(sorted(ENFORCED_RUNGS))}")
-    print(f"  would GRANT view (member+):      {sc['grant_view']}")
-    print(f"  would REMOVE (guest w/ Drive):   {sc['remove']}")
-    print(f"  would DOWNGRADE (over-granted):  {sc['downgrade']}")
-    print(f"  shadow TOTAL:                    {sc['total']}")
-    if shadowed:
-        for s in shadowed:
-            where = "" if s["email"] == s["drive_account"] else f" (Drive perm held as {s['drive_account']})"
-            print(f"    - would {s['action']}: {s['email']}{where}  [currently {s['from']}]")
-    print(
-        "  Nothing above was applied, and no flag in this script applies it. The\n"
-        "  flip procedure is at LADDER_ENFORCEMENT in this file; step 1 is the\n"
-        "  owner granting `member` in the estate portal, not a change here."
-    )
+    print_stage2(buckets, exceptions, stage2)
 
 
 # ---------------------------------------------------------------------------
@@ -1406,7 +1463,10 @@ def print_report(
 # ---------------------------------------------------------------------------
 
 
-def plan_drive_changes(buckets: dict, exceptions: dict) -> list[dict]:
+LIVE_ACTIONS = {"remove": "remove", "writer": "update_to_writer"}
+
+
+def plan_drive_changes(buckets: dict, exceptions: dict, stage2: bool = False) -> list[dict]:
     """PURE. Buckets + the exception list in, the apply set out.
 
     Reads ONLY `buckets['mismatch']`, and only rows carrying an explicit
@@ -1415,13 +1475,9 @@ def plan_drive_changes(buckets: dict, exceptions: dict) -> list[dict]:
     status of pending/revoked). Every other bucket is unreachable from here
     by design, and each for its own reason:
 
-      * ⚠️ SHADOW rows (2026-09-07) carry `would_fix` and a `drive_fix` of
-        None, so they are skipped by the `if not fix` guard below exactly
-        like an unknown tier. That is the whole enforcement gate: a rung
-        moves from shadow to live by being added to ENFORCED_RUNGS, which
-        makes classify() emit `drive_fix` instead of `would_fix`, and NOTHING
-        in this function or the Drive-mutating half changes. Read
-        `would_fix` here and the gate would be silently disarmed.
+      * ⚠️ STAGE 2 rows carry `would_fix` / `uploads_fix` and a `drive_fix` of
+        None, so the `if not fix` guard below skips them. They join the set
+        only through `stage2=True`, which main() sets from STAGE2_ENV.
       * `role_only` — a guest with no Drive access, which is the correct end
         state and not drift at all. Granting a level here would be the naive
         reconciliation ROLES.md warns against, and it would GRANT access (see
@@ -1435,7 +1491,8 @@ def plan_drive_changes(buckets: dict, exceptions: dict) -> list[dict]:
         protect real people's access get two independent checks, so that a
         future refactor of classify() cannot silently disarm one.
 
-    Returns a list of {"action", "email", "drive_account", "from", "reason"}.
+    Returns a list of {"folder", "action", "email", "drive_account", "from",
+    "reason"}, the library's changes before those of !Uploads.
     """
     excepted = set(exceptions.get("pending_outreach") or {}) | set(
         exceptions.get("permanent_exceptions") or {}
@@ -1453,68 +1510,99 @@ def plan_drive_changes(buckets: dict, exceptions: dict) -> list[dict]:
             continue  # rail: the migration queue and permanent carve-outs
         planned.append(
             {
-                "action": "remove" if fix == "remove" else "update_to_writer",
+                "folder": LIBRARY,
+                "action": LIVE_ACTIONS[fix],  # an unknown one must fail, not become `writer`
                 "email": email,
                 "drive_account": r.get("drive_account") or email,
                 "from": r.get("drive"),
                 "reason": r.get("difference", ""),
             }
         )
+    if stage2:
+        planned += [c for c in shadow_plan(buckets, exceptions) if (c["folder"], c["action"]) in STAGE2_APPLICABLE]
     return planned
 
 
 def shadow_plan(buckets: dict, exceptions: dict) -> list[dict]:
-    """PURE. The would-apply set for rungs NOT in ENFORCED_RUNGS.
+    """PURE. Everything STAGE 2 asks for, on both folders, whether or not it may
+    be applied (STAGE2_APPLICABLE decides that).
 
-    Deliberately the same shape and the same rails as plan_drive_changes()
-    (owner-protected accounts and the exception list are filtered here too),
-    so the number the owner watches while deciding whether to flip
-    enforcement is the number that would actually run — not a looser count
-    that shrinks the moment it goes live and makes the shadow period
-    worthless as evidence.
-
-    ⚠️ Nothing calls this from the apply path, and nothing should. It exists
-    to be COUNTED and PRINTED. See LADDER_ENFORCEMENT for the flip procedure.
+    The same rails as plan_drive_changes(), so the number the owner looks at is
+    the number that would run. The library's changes come first: a contributor's
+    grant on !Uploads has to follow the downgrade it makes up for.
     """
     excepted = set(exceptions.get("pending_outreach") or {}) | set(
         exceptions.get("permanent_exceptions") or {}
     )
 
-    shadowed: list[dict] = []
-    for r in buckets.get("mismatch", []):
-        email = r.get("raw_email") or r.get("email")
-        would = r.get("would_fix")
-        if not would:
-            continue
-        if email in OWNER_PROTECTED_EMAILS:
-            continue
-        if email in excepted:
-            continue
-        shadowed.append(
-            {
-                "action": would,
-                "email": email,
-                "drive_account": r.get("drive_account") or email,
-                "from": r.get("drive"),
-                "reason": r.get("difference", ""),
-            }
-        )
-    return shadowed
+    library: list[dict] = []
+    uploads: list[dict] = []
+    for name in ("mismatch", "drive_only_untriaged", "role_only", "ok"):
+        for r in buckets.get(name, []):
+            email = r.get("raw_email") or r.get("email")
+            if email in OWNER_PROTECTED_EMAILS or email in excepted:
+                continue
+            who = {"email": email, "drive_account": r.get("drive_account") or email}
+            if r.get("would_fix"):
+                library.append({**who, "folder": LIBRARY, "action": r["would_fix"],
+                                "from": r.get("drive"), "reason": r.get("difference", "")})
+            if r.get("uploads_fix"):
+                uploads.append({**who, "folder": UPLOADS, "action": r["uploads_fix"],
+                                "from": r.get("uploads"), "reason": f"rung {r.get('rung')}"})
+    return library + uploads
 
 
 def shadow_counts(shadowed: list[dict]) -> dict:
-    """PURE. Counts only, keyed by what the change would DO — the three
-    numbers LADDER_ENFORCEMENT's flip procedure asks to be watched."""
-    counts = {"grant_view": 0, "remove": 0, "downgrade": 0, "total": len(shadowed)}
+    """PURE. Counts only, never an address: they reach a public page."""
+    counts = {"grant_view": 0, "remove": 0, "downgrade": 0, "uploads_grant": 0, "uploads_remove": 0,
+              "people": len({s["email"] for s in shadowed}), "total": len(shadowed)}
     for s in shadowed:
         act = s["action"]
-        if act.startswith("grant_"):
+        if s["folder"] == UPLOADS:
+            counts["uploads_remove" if act == "remove" else "uploads_grant"] += 1
+        elif act.startswith("grant_"):
             counts["grant_view"] += 1
         elif act == "remove":
             counts["remove"] += 1
         else:
             counts["downgrade"] += 1
     return counts
+
+
+def print_stage2(buckets: dict, exceptions: dict, applying: bool) -> None:
+    """The change list the owner decides on: everybody who holds Drive or would
+    get it, with what stands in the way."""
+    print("\n" + "=" * 78)
+    print("STAGE 2 PLAN — " + (f"{STAGE2_ENV}=apply IS SET" if applying else "SHADOW, applied to NOTHING"))
+    print("=" * 78)
+    print(f"  {'Drive account':<34} {'rung':<12} {LIBRARY + ' now':<9} {UPLOADS + ' now':<13} "
+          f"{LIBRARY + ' plan':<24} {UPLOADS + ' plan':<14} blocked by")
+    blocks = {"owner_protected": "folder owner", "excepted_pending_outreach": "exception list (pending outreach)",
+              "excepted_permanent": "exception list (permanent)"}
+    for name, rows in buckets.items():
+        for r in rows:
+            library, uploads = r.get("drive_fix") or r.get("would_fix"), r.get("uploads_fix")
+            if r["drive"] == "none" and r["uploads"] in ("none", "not read") and not library and not uploads:
+                continue
+            blocked = blocks.get(name, "")
+            if not blocked and r["raw_email"] in OWNER_PROTECTED_EMAILS:
+                blocked = "owner's own account"
+            elif library and library.startswith("grant_"):
+                blocked = f"{LIBRARY} grant is listed only"
+            shown = "-" if not library else LIVE_ACTIONS.get(library, library) + (" (live)" if r.get("drive_fix") else "")
+            print(f"  {r['drive_account']:<34} {r['rung']:<12} {r['drive']:<9} {r['uploads']:<13} "
+                  f"{shown:<24} {uploads or '-':<14} {blocked}")
+            print(f"      estate: {r['estate']}")
+
+    c = shadow_counts(shadow_plan(buckets, exceptions))
+    held = [r for name in blocks for r in buckets[name] if r.get("would_fix")]
+    print(f"\n  live rungs (raised every cycle): {', '.join(sorted(ENFORCED_RUNGS))}")
+    print(f"  {LIBRARY}: remove {c['remove']}, downgrade {c['downgrade']}, grant (listed only) {c['grant_view']}")
+    print(f"  {UPLOADS}: grant {c['uploads_grant']}, remove {c['uploads_remove']}")
+    print(f"  blocked by the exception list, not counted above: {len(held)}")
+    print(f"  the fuse, if all of it ran now: {fuse_check(plan_drive_changes(buckets, exceptions, True))[1]}")
+    if not applying:
+        print(f"  Nothing marked for stage 2 is applied unless {STAGE2_ENV}=apply is set. See LADDER_ENFORCEMENT.")
 
 
 def fuse_check(planned: list[dict], cap: int = MASS_DRIFT_CAP, override: bool = False):
@@ -1525,12 +1613,12 @@ def fuse_check(planned: list[dict], cap: int = MASS_DRIFT_CAP, override: bool = 
     still a bad plan, and it is a harder one to undo because nobody can tell
     from the outside which half ran.
     """
-    n = len(planned)
+    n = len({p["email"] for p in planned})  # people: a contributor changes on two folders
     if n <= cap:
-        return True, f"{n} change(s), within the cap of {cap}"
+        return True, f"{len(planned)} change(s) to {n} people, within the cap of {cap}"
     if override:
         return True, (
-            f"{n} change(s) EXCEEDS the cap of {cap}, but {FUSE_OVERRIDE_ENV}=1 "
+            f"{len(planned)} change(s) to {n} people EXCEEDS the cap of {cap}, but {FUSE_OVERRIDE_ENV}=1 "
             "was set — a human deliberately overrode the fuse."
         )
     return False, (
@@ -1573,15 +1661,58 @@ def _live_permission(service, folder_id: str, drive_account: str):
     return None
 
 
+def _change_permission(service, folder_id: str, p: dict) -> tuple[str | None, str | None]:
+    """Make ONE planned change. Returns (role before, error). Every action is
+    named here; anything else is refused."""
+    act, account = p["action"], p["drive_account"]
+    perm = _live_permission(service, folder_id, account)
+    was = perm.get("role") if perm else None
+    if was == "owner":
+        return was, f"{p['email']} holds the folder OWNER permission — refused, unconditionally"
+
+    if p["folder"] == UPLOADS and act == "grant_writer":
+        # create, not update: the entry seen here may be the library's own,
+        # shown through inheritance, and it goes when the library's goes.
+        service.permissions().create(
+            fileId=folder_id, sendNotificationEmail=False, supportsAllDrives=True,
+            body={"type": "user", "role": "writer", "emailAddress": account},
+        ).execute()
+        now = _live_permission(service, folder_id, account)
+        if not now or now.get("role") != "writer":
+            return was, f"{account} is not writer on {UPLOADS} after the grant — run again"
+        return was, None
+
+    if perm is None:
+        # Loud skip, never a guess. The commonest cause is an alias whose Drive
+        # side moved; creating a permission for an address Drive has never seen
+        # would GRANT access to the library, which nothing here may do.
+        return was, f"no live Drive permission found for {account} — skipped, not guessed"
+    if act == "remove":
+        service.permissions().delete(
+            fileId=folder_id, permissionId=perm["id"], supportsAllDrives=True
+        ).execute()
+        return was, None
+    if p["folder"] == LIBRARY and act in ("update_to_writer", "update_to_reader"):
+        service.permissions().update(
+            fileId=folder_id,
+            permissionId=perm["id"],
+            body={"role": act.removeprefix("update_to_")},
+            supportsAllDrives=True,
+        ).execute()
+        return was, None
+    return was, f"{act} on {p['folder']} is not something this script does — refused"
+
+
 def apply_to_drive(folder_id, drive_owner_email, buckets, dry_run: bool, exceptions: dict,
-                   fuse_override: bool = False) -> dict:
+                   fuse_override: bool = False, stage2: bool = False,
+                   uploads_folder_id: str = UPLOADS_FOLDER_ID_DEFAULT) -> dict:
     """Roles win; Drive is edited to match. Returns a result dict for the
     caller's summary (the pipeline's STEP 8 reads it out of --json-summary).
 
     Never raises for an individual failure: one permission that will not
     update must not abandon the rest of the plan or the run around it.
     """
-    planned = plan_drive_changes(buckets, exceptions)
+    planned = plan_drive_changes(buckets, exceptions, stage2)
     allowed, fuse_reason = fuse_check(planned, override=fuse_override)
 
     result = {
@@ -1600,7 +1731,7 @@ def apply_to_drive(folder_id, drive_owner_email, buckets, dry_run: bool, excepti
     print(f"\napply-to-drive: {len(planned)} change(s) planned — {fuse_reason}")
     for p in planned:
         where = "" if p["email"] == p["drive_account"] else f" (Drive perm held as {p['drive_account']})"
-        print(f"  - {p['action']}: {p['email']}{where}  [currently {p['from']}]  {p['reason']}")
+        print(f"  - {p['folder']}: {p['action']}: {p['email']}{where}  [currently {p['from']}]  {p['reason']}")
 
     if not allowed:
         print("\n" + "!" * 78)
@@ -1610,7 +1741,7 @@ def apply_to_drive(folder_id, drive_owner_email, buckets, dry_run: bool, excepti
 
     if dry_run:
         for p in planned:
-            print(f"[DRY RUN] would {p['action']} Drive permission for {p['email']}")
+            print(f"[DRY RUN] would {p['action']} on {p['folder']} for {p['email']}")
         return result
 
     sys.path.insert(0, str(SCRIPT_DIR))
@@ -1624,40 +1755,17 @@ def apply_to_drive(folder_id, drive_owner_email, buckets, dry_run: bool, excepti
     service = build("drive", "v3", credentials=creds)
 
     for p in planned:
-        email, act = p["email"], p["action"]
-        perm = _live_permission(service, folder_id, p["drive_account"])
-        if perm is None:
-            # Loud skip, never a guess. The commonest cause is an alias whose
-            # Drive side moved; creating a permission for an address Drive
-            # has never seen would GRANT access, which this direction is not
-            # allowed to do unattended.
-            msg = f"no live Drive permission found for {p['drive_account']} — skipped, not guessed"
-            print(f"  [WARN] {msg}")
-            result["failed"].append({"email": email, "action": act, "error": msg})
-            continue
-        if perm.get("role") == "owner":
-            msg = f"{email} holds the folder OWNER permission — refused, unconditionally"
-            print(f"  [WARN] {msg}")
-            result["failed"].append({"email": email, "action": act, "error": msg})
-            continue
+        email, act, folder = p["email"], p["action"], p["folder"]
         try:
-            if act == "remove":
-                service.permissions().delete(
-                    fileId=folder_id, permissionId=perm["id"], supportsAllDrives=True
-                ).execute()
-            else:
-                service.permissions().update(
-                    fileId=folder_id,
-                    permissionId=perm["id"],
-                    body={"role": "writer"},
-                    supportsAllDrives=True,
-                ).execute()
+            was, error = _change_permission(service, uploads_folder_id if folder == UPLOADS else folder_id, p)
         except Exception as e:  # noqa: BLE001 — one failure must not abandon the plan
-            print(f"  [WARN] {act} FAILED for {email}: {e}")
-            result["failed"].append({"email": email, "action": act, "error": str(e)})
+            was, error = None, str(e)
+        if error:
+            print(f"  [WARN] {folder}: {act} FAILED for {email}: {error}")
+            result["failed"].append({"email": email, "folder": folder, "action": act, "error": error})
             continue
-        print(f"  [APPLIED] {act}: {email} (was {perm.get('role')})")
-        result["applied"].append({"email": email, "action": act, "from": perm.get("role")})
+        print(f"  [APPLIED] {folder}: {act}: {email} (was {was or 'none'})")
+        result["applied"].append({"email": email, "folder": folder, "action": act, "from": was})
 
     return result
 
@@ -1669,6 +1777,7 @@ def apply_to_drive(folder_id, drive_owner_email, buckets, dry_run: bool, excepti
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--folder-id", default=FOLDER_ID_DEFAULT)
+    parser.add_argument("--uploads-folder-id", default=UPLOADS_FOLDER_ID_DEFAULT)
     parser.add_argument(
         "--exceptions-file",
         default=str(EXCEPTIONS_PATH_DEFAULT),
@@ -1712,6 +1821,13 @@ def main() -> int:
 
     print("Reading Drive permissions...")
     drive_owner_email, drive_perms, non_user_perms = fetch_drive_permissions(args.folder_id)
+    uploads_perms, uploads_error = fetch_uploads_permissions(args.uploads_folder_id)
+    stage2 = stage2_apply_requested()
+    if uploads_perms is None:
+        print(f"  WARNING: {UPLOADS} unreadable — {uploads_error}")
+        if stage2:
+            print("  Stage 2 is NOT applied: contributors could be left with nowhere to upload.")
+        stage2 = False
 
     print(f"Reading estate directory ({estate_source()})...")
     estate_rows, estate_error = fetch_estate_directory()
@@ -1727,8 +1843,10 @@ def main() -> int:
         drive_perms, estate_rows, site_roles, exceptions["alias_pairs"]
     )
 
+    uploads_perms = apply_aliases(uploads_perms, None, None, exceptions["alias_pairs"])[0]
+
     buckets = classify(
-        drive_owner_email, drive_perms, estate_rows, site_roles, exceptions, alias_display
+        drive_owner_email, drive_perms, estate_rows, site_roles, exceptions, alias_display, uploads_perms
     )
 
     print_report(
@@ -1742,6 +1860,7 @@ def main() -> int:
         exceptions,
         buckets,
         alias_display,
+        stage2,
     )
 
     counts = {name: len(rows) for name, rows in buckets.items()}
@@ -1764,11 +1883,12 @@ def main() -> int:
 
         fuse_override = os.getenv(FUSE_OVERRIDE_ENV, "") == "1"
         print(f"\n--apply-to-drive requested (commit={args.commit}, "
-              f"fuse cap={MASS_DRIFT_CAP}, override={fuse_override}).")
+              f"fuse cap={MASS_DRIFT_CAP}, override={fuse_override}, "
+              f"stage 2={'APPLY' if stage2 else 'shadow'}).")
         apply_result = apply_to_drive(
             args.folder_id, drive_owner_email, buckets,
             dry_run=not args.commit, exceptions=exceptions,
-            fuse_override=fuse_override,
+            fuse_override=fuse_override, stage2=stage2, uploads_folder_id=args.uploads_folder_id,
         )
 
     if not args.commit:
@@ -1827,10 +1947,7 @@ def _emit_json_summary(args, state: str, counts: dict, apply_result, estate_erro
         "failed": (apply_result or {}).get("failed", []),
         "fuseTripped": (apply_result or {}).get("fuse_tripped", False),
         "fuseReason": (apply_result or {}).get("fuse_reason", ""),
-        # The three numbers LADDER_ENFORCEMENT's flip procedure asks to be
-        # WATCHED. Lifted to the top level rather than left nested in counts
-        # so a dashboard or a grep can read them without knowing this dict's
-        # shape — they are the evidence for a decision, not a detail.
+        # Lifted out of counts so that a grep of the log finds them.
         "enforcedRungs": sorted(ENFORCED_RUNGS),
         "shadowWouldGrantView": counts.get("ladder_shadow", {}).get("grant_view", 0),
         "shadowWouldRemove": counts.get("ladder_shadow", {}).get("remove", 0),

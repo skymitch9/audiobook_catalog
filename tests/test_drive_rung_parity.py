@@ -122,7 +122,7 @@ class MappingTestCase(unittest.TestCase):
     def test_drive_level_to_minimum_rung(self):
         self.assertEqual(
             DRIVE_LEVEL_MIN_RUNG,
-            {"none": "guest", "reader": "member", "writer": "contributor", "owner": "owner"},
+            {"none": "guest", "reader": "contributor", "writer": "moderator", "owner": "owner"},
         )
 
     def test_rung_to_minimum_drive_level(self):
@@ -130,8 +130,8 @@ class MappingTestCase(unittest.TestCase):
             RUNG_MIN_DRIVE_LEVEL,
             {
                 "guest": "none",
-                "member": "reader",
-                "contributor": "writer",
+                "member": "none",
+                "contributor": "reader",
                 "moderator": "writer",
                 "admin": "writer",
                 "owner": "owner",
@@ -145,8 +145,6 @@ class MappingTestCase(unittest.TestCase):
         for rung in ("member", "contributor"):
             self.assertIn(rung, RUNG_MIN_DRIVE_LEVEL)
             self.assertIn(rung, ROLE_LADDER)
-        self.assertEqual(RUNG_MIN_DRIVE_LEVEL["member"], "reader")
-        self.assertEqual(RUNG_MIN_DRIVE_LEVEL["contributor"], "writer")
 
     def test_no_stored_role_is_guest_never_an_invented_rung(self):
         self.assertEqual(rung_from_site_role(None), "guest")
@@ -163,8 +161,8 @@ class MappingTestCase(unittest.TestCase):
 
     def test_drive_level_none_when_absent(self):
         self.assertEqual(rung_from_drive_level("none"), "guest")
-        self.assertEqual(rung_from_drive_level("reader"), "member")
-        self.assertEqual(rung_from_drive_level("writer"), "contributor")
+        self.assertEqual(rung_from_drive_level("reader"), "contributor")
+        self.assertEqual(rung_from_drive_level("writer"), "moderator")
         self.assertEqual(rung_from_drive_level("owner"), "owner")
 
 
@@ -174,26 +172,23 @@ class MappingTestCase(unittest.TestCase):
 
 
 class ReconcileTestCase(unittest.TestCase):
-    def test_contributor_holding_drive_writer_is_matched_at_contributor(self):
-        res = _reconcile(
-            drive_perms={"c@x.com": _drive("writer")},
-            estate_rows={"c@x.com": _estate()},
-            site_roles={"c@x.com": {"role": "contributor", "uid": "u1", "displayName": ""}},
-        )
-        self.assertEqual(_bucket_emails(res, "contributor", "matched"), ["c@x.com"])
-
-    def test_contributor_holding_only_drive_reader_is_role_only_at_contributor(self):
-        """The ladder says contributor (Drive writer); Drive grants reader.
-        Before 4d this row read as 'approved, no elevated site role on file'
-        and was reported OK."""
+    def test_contributor_holding_drive_reader_is_matched_at_contributor(self):
         res = _reconcile(
             drive_perms={"c@x.com": _drive("reader")},
             estate_rows={"c@x.com": _estate()},
             site_roles={"c@x.com": {"role": "contributor", "uid": "u1", "displayName": ""}},
         )
+        self.assertEqual(_bucket_emails(res, "contributor", "matched"), ["c@x.com"])
+
+    def test_contributor_holding_no_drive_is_role_only_at_contributor(self):
+        res = _reconcile(
+            drive_perms={},
+            estate_rows={"c@x.com": _estate()},
+            site_roles={"c@x.com": {"role": "contributor", "uid": "u1", "displayName": ""}},
+        )
         self.assertEqual(_bucket_emails(res, "contributor", "role_only"), ["c@x.com"])
 
-    def test_member_holding_drive_writer_is_drive_only_at_contributor(self):
+    def test_member_holding_drive_writer_is_drive_only_at_moderator(self):
         """Drive grants more than the rung — the direction that MATTERS,
         because it is access nobody granted on the ladder."""
         res = _reconcile(
@@ -201,31 +196,31 @@ class ReconcileTestCase(unittest.TestCase):
             estate_rows={"m@x.com": _estate()},
             site_roles={"m@x.com": {"role": "member", "uid": "u2", "displayName": ""}},
         )
-        self.assertEqual(_bucket_emails(res, "contributor", "drive_only"), ["m@x.com"])
+        self.assertEqual(_bucket_emails(res, "moderator", "drive_only"), ["m@x.com"])
 
-    def test_member_with_no_drive_access_is_role_only_at_member(self):
+    def test_member_with_no_drive_access_is_matched_at_member(self):
         res = _reconcile(
             drive_perms={},
             estate_rows={"m@x.com": _estate()},
             site_roles={"m@x.com": {"role": "member", "uid": "u2", "displayName": ""}},
         )
-        self.assertEqual(_bucket_emails(res, "member", "role_only"), ["m@x.com"])
+        self.assertEqual(_bucket_emails(res, "member", "matched"), ["m@x.com"])
 
-    def test_member_with_drive_reader_is_matched_at_member(self):
+    def test_member_with_drive_reader_holds_more_than_the_rung(self):
         res = _reconcile(
             drive_perms={"m@x.com": _drive("reader")},
             estate_rows={"m@x.com": _estate()},
             site_roles={"m@x.com": {"role": "member", "uid": "u2", "displayName": ""}},
         )
-        self.assertEqual(_bucket_emails(res, "member", "matched"), ["m@x.com"])
+        self.assertEqual(_bucket_emails(res, "contributor", "drive_only"), ["m@x.com"])
 
-    def test_no_role_doc_with_drive_reader_is_drive_only_at_member(self):
+    def test_no_role_doc_with_drive_reader_is_drive_only_at_contributor(self):
         res = _reconcile(
             drive_perms={"g@x.com": _drive("reader")},
             estate_rows={"g@x.com": _estate()},
             site_roles={},
         )
-        self.assertEqual(_bucket_emails(res, "member", "drive_only"), ["g@x.com"])
+        self.assertEqual(_bucket_emails(res, "contributor", "drive_only"), ["g@x.com"])
 
     def test_admin_and_moderator_still_imply_drive_writer(self):
         """No regression against the direction drive_role_parity.py already
@@ -300,7 +295,7 @@ class ExceptionRailTestCase(unittest.TestCase):
             site_roles={},
             exceptions=exc,
         )
-        rows = res["by_rung"]["contributor"]["drive_only"]
+        rows = res["by_rung"]["moderator"]["drive_only"]
         self.assertEqual([r["raw_email"] for r in rows], ["p@x.com"])
         self.assertEqual(rows[0]["excepted"], "pending_outreach")
         self.assertEqual(summarize(res)["actionable"], 0)
@@ -313,7 +308,7 @@ class ExceptionRailTestCase(unittest.TestCase):
             site_roles={},
             exceptions=exc,
         )
-        rows = res["by_rung"]["member"]["drive_only"]
+        rows = res["by_rung"]["contributor"]["drive_only"]
         self.assertEqual(rows[0]["excepted"], "permanent")
 
     def test_the_owners_own_accounts_are_flagged(self):
@@ -322,7 +317,7 @@ class ExceptionRailTestCase(unittest.TestCase):
             estate_rows={},
             site_roles={},
         )
-        rows = res["by_rung"]["contributor"]["drive_only"]
+        rows = res["by_rung"]["moderator"]["drive_only"]
         self.assertEqual(rows[0]["excepted"], "owner_protected")
 
     def test_the_drive_folder_owner_is_flagged(self):
@@ -370,16 +365,16 @@ class HonestyTestCase(unittest.TestCase):
             site_roles={},
         )
         self.assertTrue(res["estate_unreadable"])
-        row = res["by_rung"]["member"]["drive_only"][0]
+        row = res["by_rung"]["contributor"]["drive_only"][0]
         self.assertIn("UNKNOWN", row["estate"])
 
     def test_a_non_approved_estate_status_is_carried_on_the_row(self):
         res = _reconcile(
             drive_perms={"r@x.com": _drive("reader")},
             estate_rows={"r@x.com": _estate("revoked")},
-            site_roles={"r@x.com": {"role": "member", "uid": "u1", "displayName": ""}},
+            site_roles={"r@x.com": {"role": "contributor", "uid": "u1", "displayName": ""}},
         )
-        row = res["by_rung"]["member"]["matched"][0]
+        row = res["by_rung"]["contributor"]["matched"][0]
         self.assertIn("revoked", row["estate"])
         self.assertEqual(
             [r["raw_email"] for r in res["role_rungs_without_approved_estate"]],

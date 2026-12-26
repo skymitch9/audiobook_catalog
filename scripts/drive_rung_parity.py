@@ -12,12 +12,11 @@ then the ladder gained two STORED rungs — `member` and `contributor`
 ⚠️ UPDATE 2026-09-07 — THE SIBLING SCRIPT HAS NOW LEARNED THEM, so the
 paragraph below is history rather than a live finding. drive_role_parity.py
 routes every rung through the same tables this module introduced (they now
-LIVE there and are re-exported here — see the import block), and it splits
-them on one axis: `contributor` joined `moderator`/`admin` as an ENFORCED
-rung applied live behind MASS_DRIFT_CAP, while `member` and `guest` are
-computed as SHADOW and applied to nothing. That leaves this module as the
-per-rung REPORT — the same numbers, partitioned by rung rather than by
-problem class, and still writing nothing in either direction.
+LIVE there and are re-exported here — see the import block). Since stage 2
+(2026-12-26) those tables say: member and guest hold no Drive, contributor
+views the library and uploads into !Uploads, moderator and admin edit. This
+report reads the library folder only; the !Uploads half and the list of
+changes are in the sibling script. The two examples below are from before.
 
 ⚠️ WHAT THAT COST WHILE IT LASTED, and it was not cosmetic. In the sibling
 script a person whose `site_roles` doc said `member` or `contributor` matched
