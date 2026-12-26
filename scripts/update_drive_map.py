@@ -14,6 +14,7 @@ try:
 except ImportError:
     pass
 
+from app.core.library_layout import is_author_folder
 from drive_auth import build_drive_service
 
 DRIVE_PARENT_FOLDER_ID = "1yZHU_UryCZkuhg9zFzu5uOadx3NI0FJv"
@@ -47,7 +48,7 @@ def main():
         # Not author folders (owner 2026-12-25): "!Uploads" is the contributors'
         # drop folder, and "<name>_bak" are the emptied, other-owned originals
         # kept after their books moved into owner-owned folders.
-        if name.startswith("!") or name.endswith("_bak"):
+        if not is_author_folder(name):
             continue
         author_map[name] = f"https://drive.google.com/drive/folders/{fid}"
 

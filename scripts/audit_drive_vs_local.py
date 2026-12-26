@@ -32,6 +32,7 @@ try:
 except ImportError:
     pass
 
+from app.core.library_layout import is_author_folder
 from drive_auth import build_drive_service
 from googleapiclient.http import MediaIoBaseDownload
 
@@ -55,7 +56,9 @@ def get_all_drive_files(service) -> dict[str, list[dict]]:
             fields="nextPageToken, files(id, name)",
             pageToken=page_token,
         ).execute()
-        folders.extend(results.get("files", []))
+        # Not "!Uploads" or "<name>_bak": drive_pull and --fix would download them
+        # into the library under that name.
+        folders.extend(f for f in results.get("files", []) if is_author_folder(f["name"]))
         page_token = results.get("nextPageToken")
         if not page_token:
             break

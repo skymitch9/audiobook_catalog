@@ -95,6 +95,7 @@ from app.core import path_keys
 # Every subprocess a run starts: its timeout ends the whole tree, and it can
 # neither prompt nor hold this process on an inherited pipe.
 from app.core import proc_tree
+from app.core.library_layout import is_author_folder
 
 # OpenAudible export location.
 #
@@ -326,7 +327,9 @@ def resolve_alias(author_name: str, aliases: dict[str, str]) -> tuple[str, str |
 def fetch_all_drive_folders(service) -> dict[str, str]:
     """
     Fetch all folders in the Drive parent directory.
-    Returns {folder_name: folder_id} for every folder.
+    Returns {folder_name: folder_id} for every AUTHOR folder: "!Uploads" and
+    "<name>_bak" are not (library_layout.is_author_folder), so no caller can match
+    a book to them, upload into them or poll them.
     """
     print("  Scanning Google Drive for existing folders...")
     folders = {}
@@ -347,7 +350,8 @@ def fetch_all_drive_folders(service) -> dict[str, str]:
         ).execute()
 
         for f in results.get("files", []):
-            folders[f["name"]] = f["id"]
+            if is_author_folder(f["name"]):
+                folders[f["name"]] = f["id"]
 
         page_token = results.get("nextPageToken")
         if not page_token:
@@ -383,7 +387,10 @@ def load_drive_folders_cache() -> dict | None:
         # fall back to a fresh Drive listing (F3, 2026-08-24).
         print(f"  [WARN] Drive folder cache unreadable ({e}); re-listing from Drive.")
         return None
-    return data if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        return None
+    # A cache from before the rule existed may still hold one.
+    return {name: fid for name, fid in data.items() if is_author_folder(name)}
 
 
 # ---------------------------------------------------------------------------

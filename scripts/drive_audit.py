@@ -41,6 +41,7 @@ try:
 except ImportError:
     pass
 
+from app.core.library_layout import is_author_folder
 from drive_auth import build_drive_service
 
 DRIVE_PARENT_FOLDER_ID = "1yZHU_UryCZkuhg9zFzu5uOadx3NI0FJv"
@@ -67,7 +68,7 @@ def fetch_all_folders(service) -> list[dict]:
             fields="nextPageToken, files(id, name, owners)",
             pageToken=page_token,
         ).execute()
-        folders.extend(results.get("files", []))
+        folders.extend(f for f in results.get("files", []) if is_author_folder(f["name"]))
         page_token = results.get("nextPageToken")
         if not page_token:
             break
