@@ -1341,9 +1341,15 @@ function wireAppearance(container){
     }
 
     var author=payload.author||"";
-    var folderHref=_authorFolderHref(author);
-    var authorSearchHref=_authorSearchHref(author);
-    var bookHref=_bookSearchHref(payload.title||"");
+    // ⚠️ Drive buttons are moderator+ only (owner 2026-12-25: "hide the drive
+    // links to anyone below maybe moderator level so they only see shelf").
+    // The flag is set by the module script from /api/me's `openDrive`
+    // capability; until it lands, or for anyone without it, all three stay
+    // hidden — fails CLOSED. Readers use the Shelf button instead.
+    var canDrive=window.__abCanOpenDrive===true;
+    var folderHref=canDrive?_authorFolderHref(author):null;
+    var authorSearchHref=canDrive?_authorSearchHref(author):null;
+    var bookHref=canDrive?_bookSearchHref(payload.title||""):null;
 
     if(folderHref){
       mAuthorFolder.href=folderHref;
@@ -2155,7 +2161,7 @@ function wireAppearance(container){
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
   import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
   import { coverUrl } from './covers-base.js';
-  import { getSession, getLiveUser, signInWithGoogle, signOutGoogle, whenAdmin, handleRedirectResult, renderDevSiteLink, getSiteRole, resolveSiteAccess } from './identity.js';
+  import { getSession, getLiveUser, signInWithGoogle, signOutGoogle, whenAdmin, handleRedirectResult, renderDevSiteLink, getSiteRole, resolveSiteAccess, mountViewAsPicker } from './identity.js';
   import { submitReview, getReviews, renderStars, bookIdFromTitle, computeAverageRating, formatDate, deleteReview, readingListDocId, ownsReadingListDoc } from './reviews.js';
   import { addUserWarning, getUserWarnings, deleteUserWarning, requestWarningCheck, getWarningRequest } from './user-warnings.js';
   import { col, FIREBASE_CONFIG } from './fb-env.js';
@@ -2232,6 +2238,20 @@ function wireAppearance(container){
   }
   const canModerateWarnings = () =>
     !!_siteAccess && _siteAccess.capabilities.includes('operateClub');
+
+  // Drive links: moderator+ only (owner 2026-12-25 — readers get the shelf).
+  // The non-module modal code reads window.__abCanOpenDrive; the header's
+  // "Google Drive folder" link ships `hidden` and is unhidden here. A curtain,
+  // not a lock — the Drive share list is the lock.
+  if (db && app) {
+    resolveSiteAccess(db, app).then((a) => {
+      const ok = !!a && Array.isArray(a.capabilities) && a.capabilities.includes('openDrive');
+      window.__abCanOpenDrive = ok;
+      if (ok) document.querySelectorAll('[data-drive-link]').forEach((el) => { el.hidden = false; });
+    }).catch(() => { window.__abCanOpenDrive = false; });
+  }
+  // Dev lane only: the "View as" role mimic (owner 2026-12-25). No-op on prod.
+  if (db && app) mountViewAsPicker(db, app);
 
   // Collect a redirect sign-in on the way back from Google.
   //

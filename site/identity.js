@@ -911,9 +911,67 @@ export const SITE_ME_URL = 'https://audiobook-api.heygabi.ai/api/me';
  * always the complete list.
  */
 const FALLBACK_CAPABILITIES = {
-  admin: ['operateClub', 'manageClub', 'administerClub', 'removeAnyReview'],
-  moderator: ['operateClub'],
+  admin: ['operateClub', 'manageClub', 'administerClub', 'removeAnyReview', 'openDrive'],
+  moderator: ['operateClub', 'openDrive'],
 };
+
+// ==================== Dev lane: VIEW AS (role mimic) ====================
+//
+// Owner 2026-12-25: "I'm not sure if we can a role mimic feature for dev but
+// make one so I can see what it looks like". On /dev/ ONLY, a picker sets
+// localStorage `ab_view_as`; resolveSiteAccess then asks /api/me?view_as=,
+// which answers AS that rung only when it is strictly below the caller's real
+// one (catalog-platform audiobook-worker src/me.ts). ⚠️ Presentation only:
+// no server gate reads /api/me, so the mimic can hide controls, never grant.
+
+export const VIEW_AS_KEY = 'ab_view_as';
+export const VIEW_AS_RUNGS = ['guest', 'member', 'contributor', 'moderator', 'admin'];
+
+/** The mimicked rung, or null. Always null off the dev lane. */
+export function viewAsRole() {
+  if (!IS_DEV_LANE) return null;
+  try {
+    const v = localStorage.getItem(VIEW_AS_KEY);
+    return VIEW_AS_RUNGS.includes(v) ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Mount the "View as" picker (dev lane, signed in). Changing it reloads. */
+export function mountViewAsPicker(db, app) {
+  if (!IS_DEV_LANE || typeof document === 'undefined') return;
+  resolveSiteAccess(db, app).then((access) => {
+    if (!access) return;
+    const current = viewAsRole();
+    const wrap = document.createElement('label');
+    wrap.id = 'ab-view-as';
+    wrap.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9999;display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:8px;font-size:12px;background:' + (current ? '#7a3b00' : 'rgba(20,20,30,.85)') + ';color:#fff;border:1px solid rgba(255,255,255,.2)';
+    wrap.textContent = current ? 'Viewing as' : 'View as';
+    const sel = document.createElement('select');
+    sel.style.cssText = 'font-size:12px';
+    const me = document.createElement('option');
+    me.value = '';
+    me.textContent = 'me';
+    sel.appendChild(me);
+    for (const r of VIEW_AS_RUNGS) {
+      const o = document.createElement('option');
+      o.value = r;
+      o.textContent = r;
+      if (r === current) o.selected = true;
+      sel.appendChild(o);
+    }
+    sel.addEventListener('change', () => {
+      try {
+        if (sel.value) localStorage.setItem(VIEW_AS_KEY, sel.value);
+        else localStorage.removeItem(VIEW_AS_KEY);
+      } catch (e) { /* storage blocked: nothing to persist */ }
+      location.reload();
+    });
+    wrap.appendChild(sel);
+    document.body.appendChild(wrap);
+  }).catch(() => {});
+}
 
 /** One in-flight/settled promise per page load (the resolveAdmin idiom);
  * reset alongside the admin cache whenever WHO is signed in may have changed. */
@@ -941,17 +999,27 @@ export function resolveSiteAccess(db, app) {
     // an incident that empties site_roles, or misconfigures the worker,
     // must not lock the owner out of the page he'd fix it from. EMAIL from
     // the live token only; see ADMIN_EMAILS above.
-    if (ADMIN_EMAILS.includes((user.email || '').trim().toLowerCase())) {
+    // ⚠️ Skipped while the dev lane's VIEW AS mimic is set (the worker does
+    // the downgrade), and re-applied below if the worker cannot answer.
+    const isBreakGlass = ADMIN_EMAILS.includes((user.email || '').trim().toLowerCase());
+    const viewAs = viewAsRole();
+    if (isBreakGlass && !viewAs) {
       return { role: 'admin', capabilities: FALLBACK_CAPABILITIES.admin, source: 'break-glass' };
     }
 
     try {
       const token = await user.getIdToken();
-      const res = await fetch(SITE_ME_URL, { headers: { Authorization: 'Bearer ' + token } });
+      const url = viewAs ? SITE_ME_URL + '?view_as=' + encodeURIComponent(viewAs) : SITE_ME_URL;
+      const res = await fetch(url, { headers: { Authorization: 'Bearer ' + token } });
       if (res.ok) {
         const me = await res.json();
         if (me && typeof me.role === 'string' && Array.isArray(me.capabilities)) {
-          return { role: me.role, capabilities: me.capabilities, source: 'worker' };
+          return {
+            role: me.role,
+            capabilities: me.capabilities,
+            source: me.viewingAs ? 'view-as' : 'worker',
+            realRole: me.viewingAs ? me.viewingAs.realRole : me.role,
+          };
         }
         // A 200 with an unrecognisable body is a worker bug — treat as outage.
       } else if (res.status === 401 || res.status === 403) {
@@ -963,6 +1031,10 @@ export function resolveSiteAccess(db, app) {
       // Any other status (502 role-store outage, 503, 500) falls through.
     } catch (e) {
       // fetch unavailable / network down / CORS — fall through to fallback.
+    }
+
+    if (isBreakGlass) {
+      return { role: 'admin', capabilities: FALLBACK_CAPABILITIES.admin, source: 'break-glass' };
     }
 
     // The pre-Phase-2 behaviour, verbatim: the own site_roles doc via the

@@ -347,7 +347,7 @@ def render_index_html(
         .replace("{{CSV_LINK}}", _esc(csv_link))
         .replace(
             "{{DRIVE_LINK_BLOCK}}",
-            (f' · <a href="{_esc(drive_link)}" target="_blank" rel="noopener">Google Drive folder</a>' if drive_link else ""),
+            (f'<span data-drive-link hidden> · <a href="{_esc(drive_link)}" target="_blank" rel="noopener">Google Drive folder</a></span>' if drive_link else ""),  # moderator+ only, unhidden by the page (owner 2026-12-25)
         )
         .replace("{{TABLE_ROWS}}", table_rows)
         .replace("{{CARDS}}", cards)
