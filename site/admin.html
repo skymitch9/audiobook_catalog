@@ -268,8 +268,9 @@
     } else if (role && role.role === 'moderator') {
       card.innerHTML = '<div><strong style="color:#4fd1c5">moderator</strong> — rules-enforced '
         + '(<code>site_roles/' + role.uid + '</code>). Club pages show the operational controls on every '
-        + 'club: membership, content removal, schedule, polls and meetings. Structural settings '
-        + '(features/webhook/identity/roster/deletes) and site-wide review removal stay admin-only.</div>';
+        + 'club: membership, content removal, schedule, polls, meetings and the Discord webhook, and can add '
+        + 'themselves as a club manager. Features, join mode, archiving a club and site-wide review removal '
+        + 'stay admin-only.</div>';
     } else {
       card.innerHTML = '<div>No rules-enforced site role for this Google account.</div>'
         + '<p class="pl-hint">Roles are granted at heygabi.ai/admin (or scripts/seed_site_admin.py as '
