@@ -1113,14 +1113,23 @@ export async function getEstateStatus(app) {
  * Shelf login"). Pure, for the tests; a null answer (signed out, outage) is no.
  * ⚠️ If decideShelf changes, change this with it.
  */
-export function shelfDoorAllows(answer) {
+export const SHELF_ROLE_FLOOR = 'member';
+
+export function shelfDoorAllows(answer, role) {
+  // Owner 2026-12-25 "Keep guests off": decideShelf also requires the ladder
+  // role to be member+ (auth-worker SHELF_ROLE_FLOOR). `role` here is the
+  // site-access role, so the dev lane's View as previews it.
+  const ladder = ['guest', 'member', 'contributor', 'moderator', 'admin', 'owner'];
+  const rank = ladder.indexOf(role);
   return !!answer && answer.status === 'approved'
-    && Array.isArray(answer.visibility) && answer.visibility.includes('audiobook');
+    && Array.isArray(answer.visibility) && answer.visibility.includes('audiobook')
+    && rank >= ladder.indexOf(SHELF_ROLE_FLOOR);
 }
 
-/** Shelf door answer for the live session (shelfDoorAllows over /seen). */
-export async function canEnterShelf(app) {
-  return shelfDoorAllows(await getEstateStatus(app));
+/** Shelf door answer for the live session (/seen + the site role). */
+export async function canEnterShelf(db, app) {
+  const [answer, access] = await Promise.all([getEstateStatus(app), resolveSiteAccess(db, app)]);
+  return shelfDoorAllows(answer, access ? access.role : null);
 }
 
 /** Approved in the estate directory? The one question the dev-site link asks. */

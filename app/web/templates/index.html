@@ -2252,7 +2252,7 @@ function wireAppearance(container){
     }).catch(() => { window.__abCanOpenDrive = false; });
     // Shelf button: the same test Shelf's login uses. Re-render in case a
     // modal is already open.
-    canEnterShelf(app).then((ok) => { _canOpenShelf = ok; renderShelfButton(_lastModalTitle); })
+    canEnterShelf(db, app).then((ok) => { _canOpenShelf = ok; renderShelfButton(_lastModalTitle); })
       .catch(() => { _canOpenShelf = false; });
   }
   // Dev lane only: the "View as" role mimic (owner 2026-12-25). No-op on prod.

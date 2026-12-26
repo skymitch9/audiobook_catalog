@@ -954,13 +954,17 @@ describe('Site access — /api/me is the source, site_roles the fallback', () =>
     expect(await resolveAdmin({}, fakeApp)).toBe(true);
   });
 
-  it('the Shelf button follows the Shelf DOOR: approved + audiobook grant, no role', () => {
-    // Owner 2026-12-25: "Same as Shelf login" — mirrors auth-worker decideShelf.
-    expect(shelfDoorAllows({ status: 'approved', visibility: ['audiobook', 'library'] })).toBe(true);
-    expect(shelfDoorAllows({ status: 'approved', visibility: ['library'] })).toBe(false);
-    expect(shelfDoorAllows({ status: 'pending', visibility: ['audiobook'] })).toBe(false);
-    expect(shelfDoorAllows({ status: 'revoked', visibility: [] })).toBe(false);
-    expect(shelfDoorAllows(null)).toBe(false);
+  it('the Shelf button follows the Shelf DOOR: approved + audiobook grant + member role', () => {
+    // Owner 2026-12-25: "Same as Shelf login", then "Keep guests off" — mirrors auth-worker decideShelf + SHELF_ROLE_FLOOR.
+    const ok = { status: 'approved', visibility: ['audiobook', 'library'] };
+    expect(shelfDoorAllows(ok, 'member')).toBe(true);
+    expect(shelfDoorAllows(ok, 'admin')).toBe(true);
+    expect(shelfDoorAllows(ok, 'guest')).toBe(false);
+    expect(shelfDoorAllows(ok, null)).toBe(false);
+    expect(shelfDoorAllows({ status: 'approved', visibility: ['library'] }, 'member')).toBe(false);
+    expect(shelfDoorAllows({ status: 'pending', visibility: ['audiobook'] }, 'member')).toBe(false);
+    expect(shelfDoorAllows({ status: 'revoked', visibility: [] }, 'owner')).toBe(false);
+    expect(shelfDoorAllows(null, 'owner')).toBe(false);
   });
 
   it('VIEW AS offers your own rung and every one below it, nothing above', () => {

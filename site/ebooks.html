@@ -1698,7 +1698,7 @@ h1 .tail{color:var(--accent)}
     app = initializeApp(FIREBASE_CONFIG);
     db = getFirestore(app);
     mountAccountModal(db, app, document.getElementById('identity-bar'));
-    canEnterShelf(app).then((ok) => _resolveShelfDoor(ok), () => _resolveShelfDoor(false));
+    canEnterShelf(db, app).then((ok) => _resolveShelfDoor(ok), () => _resolveShelfDoor(false));
   } catch (e) {
     console.warn('[ebooks] identity failed to initialise:', e);
     closed(
