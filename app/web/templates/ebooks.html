@@ -1491,7 +1491,7 @@ h1 .tail{color:var(--accent)}
   import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
   import { FIREBASE_CONFIG, col } from './fb-env.js';
   import { mountAccountModal } from './account-modal.js';
-  import { getLiveUser, getIdToken, signInWithGoogle, handleRedirectResult, getSession, resolveSiteAccess } from './identity.js';
+  import { getLiveUser, getIdToken, signInWithGoogle, handleRedirectResult, getSession, resolveSiteAccess, canEnterShelf } from './identity.js';
   import { renderEbookNotes } from './ebook-notes.js';
   import { bookIdFromTitle, readingListDocId } from './reviews.js';
   // ⚠️ THE canonical catalog->Audiobookshelf join — one implementation for this
@@ -1601,9 +1601,16 @@ h1 .tail{color:var(--accent)}
   // ⚠️ A failed fetch registers NOTHING, which leaves every card with the plain
   // "Read →" link. That is the intended failure: the same thing a book with no
   // shelf counterpart gets, rather than a button into an empty search.
+  // ⚠️ Shelf links only for people Shelf's own login lets in (owner
+  // 2026-12-25: "Same as Shelf login") — canEnterShelf mirrors auth-worker
+  // decideShelf. Resolved after Firebase initialises below; if it never does,
+  // no Shelf link is drawn (fails closed).
+  let _resolveShelfDoor;
+  const shelfDoorReady = new Promise((r) => { _resolveShelfDoor = r; });
   fetch('shelf_book_map.json')
     .then((r) => (r.ok ? r.json() : null))
-    .then((raw) => {
+    .then(async (raw) => {
+      if (!(await shelfDoorReady)) return;
       const map = normalizeShelfMap(raw);
       // The READ join first, and on its own test: it keys on the map's
       // `ebookAnchors`, which can exist while `books` is empty and vice versa.
@@ -1691,6 +1698,7 @@ h1 .tail{color:var(--accent)}
     app = initializeApp(FIREBASE_CONFIG);
     db = getFirestore(app);
     mountAccountModal(db, app, document.getElementById('identity-bar'));
+    canEnterShelf(app).then((ok) => _resolveShelfDoor(ok), () => _resolveShelfDoor(false));
   } catch (e) {
     console.warn('[ebooks] identity failed to initialise:', e);
     closed(
