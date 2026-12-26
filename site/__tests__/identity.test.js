@@ -939,7 +939,7 @@ describe('Site access — /api/me is the source, site_roles the fallback', () =>
     expect(access.source).toBe('fallback');
     expect(access.role).toBe('moderator');
     // openDrive joined the moderator fallback 2026-12-25 (owner: Drive links moderator+ only).
-    expect(access.capabilities).toEqual(['operateClub', 'openDrive']);
+    expect(access.capabilities).toEqual(['operateClub', 'openDrive', 'openShelf']);
     expect(await resolveAdmin({}, fakeApp)).toBe(false); // moderator is not admin
   });
 

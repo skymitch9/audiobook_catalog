@@ -911,8 +911,8 @@ export const SITE_ME_URL = 'https://audiobook-api.heygabi.ai/api/me';
  * always the complete list.
  */
 const FALLBACK_CAPABILITIES = {
-  admin: ['operateClub', 'manageClub', 'administerClub', 'removeAnyReview', 'openDrive'],
-  moderator: ['operateClub', 'openDrive'],
+  admin: ['operateClub', 'manageClub', 'administerClub', 'removeAnyReview', 'openDrive', 'openShelf'],
+  moderator: ['operateClub', 'openDrive', 'openShelf'],
 };
 
 // ==================== Dev lane: VIEW AS (role mimic) ====================

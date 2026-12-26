@@ -47108,6 +47108,7 @@ function wireAppearance(container){
   import { normalizeShelfMap, shelfLinkFor } from './shelf-link.js';
 
   let _shelfMap = normalizeShelfMap(null);   // empty until the fetch lands
+  let _canOpenShelf = false;                 // member+ only; set from /api/me (openShelf)
   fetch('shelf_book_map.json').then(r => r.ok ? r.json() : null)
     .then(d => { _shelfMap = normalizeShelfMap(d); renderShelfButton(_lastModalTitle); })
     // ⚠️ An outage leaves the map EMPTY, which renders NO button. That is the
@@ -47178,7 +47179,10 @@ function wireAppearance(container){
       const ok = !!a && Array.isArray(a.capabilities) && a.capabilities.includes('openDrive');
       window.__abCanOpenDrive = ok;
       if (ok) document.querySelectorAll('[data-drive-link]').forEach((el) => { el.hidden = false; });
-    }).catch(() => { window.__abCanOpenDrive = false; });
+      // Shelf button: member+ (openShelf). Re-render in case a modal is open.
+      _canOpenShelf = !!a && Array.isArray(a.capabilities) && a.capabilities.includes('openShelf');
+      renderShelfButton(_lastModalTitle);
+    }).catch(() => { window.__abCanOpenDrive = false; _canOpenShelf = false; });
   }
   // Dev lane only: the "View as" role mimic (owner 2026-12-25). No-op on prod.
   if (db && app) mountViewAsPicker(db, app);
@@ -47914,7 +47918,10 @@ function wireAppearance(container){
 
     const link = shelfLinkFor(_lastModalTitle, _shelfMap);
 
-    if (!link) {
+    // ⚠️ Member+ only (owner 2026-12-25: "guest shouldnt be able to see view
+    // on shelf"). Signed-out visitors and guests get no button; the flag comes
+    // from /api/me's `openShelf`, so until it lands the button stays hidden.
+    if (!link || !_canOpenShelf) {
       // ⚠️ No counterpart on the shelf (5 of 1,087 as measured 2026-09-02), or
       // the map has not loaded yet. Either way: no button. A dead link is worse
       // than an absent one, and a button that searches for a book the shelf
