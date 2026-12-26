@@ -69,7 +69,7 @@ import {
   getEstateStatus, isEstateApproved, renderDevSiteLink,
   getLiveUser, getIdToken, getSiteRole, isSiteAdmin, isSiteModerator,
   resolveAdmin, whenAdmin, resolveSiteAccess, SITE_ME_URL,
-  publishEstateSession, inheritEstateSession, startEstateSso, viewAsOptions,
+  publishEstateSession, inheritEstateSession, startEstateSso, viewAsOptions, shelfDoorAllows,
 } from '../identity.js';
 
 const fakeApp = {};
@@ -939,7 +939,7 @@ describe('Site access — /api/me is the source, site_roles the fallback', () =>
     expect(access.source).toBe('fallback');
     expect(access.role).toBe('moderator');
     // openDrive joined the moderator fallback 2026-12-25 (owner: Drive links moderator+ only).
-    expect(access.capabilities).toEqual(['operateClub', 'openDrive', 'openShelf']);
+    expect(access.capabilities).toEqual(['operateClub', 'openDrive']);
     expect(await resolveAdmin({}, fakeApp)).toBe(false); // moderator is not admin
   });
 
@@ -952,6 +952,15 @@ describe('Site access — /api/me is the source, site_roles the fallback', () =>
     expect(access.role).toBe('admin');
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await resolveAdmin({}, fakeApp)).toBe(true);
+  });
+
+  it('the Shelf button follows the Shelf DOOR: approved + audiobook grant, no role', () => {
+    // Owner 2026-12-25: "Same as Shelf login" — mirrors auth-worker decideShelf.
+    expect(shelfDoorAllows({ status: 'approved', visibility: ['audiobook', 'library'] })).toBe(true);
+    expect(shelfDoorAllows({ status: 'approved', visibility: ['library'] })).toBe(false);
+    expect(shelfDoorAllows({ status: 'pending', visibility: ['audiobook'] })).toBe(false);
+    expect(shelfDoorAllows({ status: 'revoked', visibility: [] })).toBe(false);
+    expect(shelfDoorAllows(null)).toBe(false);
   });
 
   it('VIEW AS offers your own rung and every one below it, nothing above', () => {

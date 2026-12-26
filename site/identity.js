@@ -911,8 +911,8 @@ export const SITE_ME_URL = 'https://audiobook-api.heygabi.ai/api/me';
  * always the complete list.
  */
 const FALLBACK_CAPABILITIES = {
-  admin: ['operateClub', 'manageClub', 'administerClub', 'removeAnyReview', 'openDrive', 'openShelf'],
-  moderator: ['operateClub', 'openDrive', 'openShelf'],
+  admin: ['operateClub', 'manageClub', 'administerClub', 'removeAnyReview', 'openDrive'],
+  moderator: ['operateClub', 'openDrive'],
 };
 
 // ==================== Dev lane: VIEW AS (role mimic) ====================
@@ -1102,6 +1102,25 @@ export async function getEstateStatus(app) {
   } catch (e) {
     return null; // fetch failed / offline — the gate simply stays closed
   }
+}
+
+/**
+ * Would Shelf's own login let this person in? The CLIENT MIRROR of
+ * `decideShelf` (catalog-platform apps/auth-worker/src/access-eval.ts): the
+ * Cloudflare Access External Evaluation allows iff estate status is
+ * 'approved' AND the effective visibility includes 'audiobook'. Owner
+ * 2026-12-25: the "View on Shelf" button follows this, not a role ("Same as
+ * Shelf login"). Pure, for the tests; a null answer (signed out, outage) is no.
+ * ⚠️ If decideShelf changes, change this with it.
+ */
+export function shelfDoorAllows(answer) {
+  return !!answer && answer.status === 'approved'
+    && Array.isArray(answer.visibility) && answer.visibility.includes('audiobook');
+}
+
+/** Shelf door answer for the live session (shelfDoorAllows over /seen). */
+export async function canEnterShelf(app) {
+  return shelfDoorAllows(await getEstateStatus(app));
 }
 
 /** Approved in the estate directory? The one question the dev-site link asks. */

@@ -2161,7 +2161,7 @@ function wireAppearance(container){
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
   import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
   import { coverUrl } from './covers-base.js';
-  import { getSession, getLiveUser, signInWithGoogle, signOutGoogle, whenAdmin, handleRedirectResult, renderDevSiteLink, getSiteRole, resolveSiteAccess, mountViewAsPicker } from './identity.js';
+  import { getSession, getLiveUser, signInWithGoogle, signOutGoogle, whenAdmin, handleRedirectResult, renderDevSiteLink, getSiteRole, resolveSiteAccess, mountViewAsPicker, canEnterShelf } from './identity.js';
   import { submitReview, getReviews, renderStars, bookIdFromTitle, computeAverageRating, formatDate, deleteReview, readingListDocId, ownsReadingListDoc } from './reviews.js';
   import { addUserWarning, getUserWarnings, deleteUserWarning, requestWarningCheck, getWarningRequest } from './user-warnings.js';
   import { col, FIREBASE_CONFIG } from './fb-env.js';
@@ -2178,7 +2178,7 @@ function wireAppearance(container){
   import { normalizeShelfMap, shelfLinkFor } from './shelf-link.js';
 
   let _shelfMap = normalizeShelfMap(null);   // empty until the fetch lands
-  let _canOpenShelf = false;                 // member+ only; set from /api/me (openShelf)
+  let _canOpenShelf = false;                 // Shelf login test (canEnterShelf)
   fetch('shelf_book_map.json').then(r => r.ok ? r.json() : null)
     .then(d => { _shelfMap = normalizeShelfMap(d); renderShelfButton(_lastModalTitle); })
     // ⚠️ An outage leaves the map EMPTY, which renders NO button. That is the
@@ -2249,10 +2249,11 @@ function wireAppearance(container){
       const ok = !!a && Array.isArray(a.capabilities) && a.capabilities.includes('openDrive');
       window.__abCanOpenDrive = ok;
       if (ok) document.querySelectorAll('[data-drive-link]').forEach((el) => { el.hidden = false; });
-      // Shelf button: member+ (openShelf). Re-render in case a modal is open.
-      _canOpenShelf = !!a && Array.isArray(a.capabilities) && a.capabilities.includes('openShelf');
-      renderShelfButton(_lastModalTitle);
-    }).catch(() => { window.__abCanOpenDrive = false; _canOpenShelf = false; });
+    }).catch(() => { window.__abCanOpenDrive = false; });
+    // Shelf button: the same test Shelf's login uses. Re-render in case a
+    // modal is already open.
+    canEnterShelf(app).then((ok) => { _canOpenShelf = ok; renderShelfButton(_lastModalTitle); })
+      .catch(() => { _canOpenShelf = false; });
   }
   // Dev lane only: the "View as" role mimic (owner 2026-12-25). No-op on prod.
   if (db && app) mountViewAsPicker(db, app);
@@ -2988,9 +2989,10 @@ function wireAppearance(container){
 
     const link = shelfLinkFor(_lastModalTitle, _shelfMap);
 
-    // ⚠️ Member+ only (owner 2026-12-25: "guest shouldnt be able to see view
-    // on shelf"). Signed-out visitors and guests get no button; the flag comes
-    // from /api/me's `openShelf`, so until it lands the button stays hidden.
+    // ⚠️ Only for people Shelf's own login would let in (owner 2026-12-25:
+    // "guest shouldnt be able to see view on shelf", then "Same as Shelf
+    // login"): estate-approved + audiobook grant, via canEnterShelf (the
+    // client mirror of auth-worker decideShelf). Hidden until that answers.
     if (!link || !_canOpenShelf) {
       // ⚠️ No counterpart on the shelf (5 of 1,087 as measured 2026-09-02), or
       // the map has not loaded yet. Either way: no button. A dead link is worse
