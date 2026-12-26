@@ -45689,7 +45689,6 @@ A Macmillan Audio production" data-library-work-id="" data-library-formats="" da
       <!-- Action buttons -->
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 6px;">
         <a id="m-author-folder" class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">Open author folder</a>
-        <a id="m-author-drive" class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">Search author in Drive</a>
         <a id="m-book-drive"   class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">Search book in Drive</a>
         <!-- The FOURTH button (owner ask, 2026-08-21): "another link next to
              the go to author folder, for going to the book page on the server
@@ -46116,11 +46115,6 @@ function wireAppearance(container){
     if (val.startsWith("http")) return val;
     return "https://drive.google.com/drive/folders/"+encodeURIComponent(val);
   }
-  function _authorSearchHref(author){
-    return author && author.trim()
-      ? ("https://drive.google.com/drive/search?q="+encodeURIComponent(author.trim()))
-      : null;
-  }
   function _bookSearchHref(title){
     var clean=(title||"").toString().trim();
     if(clean.startsWith('"') && clean.endsWith('"')) clean=clean.slice(1,-1).trim();
@@ -46165,7 +46159,6 @@ function wireAppearance(container){
     })
     .catch(function(){});
 
-  var mAuthorDrive=document.getElementById("m-author-drive");
   var mAuthorFolder=document.getElementById("m-author-folder");
   var mBookDrive=document.getElementById("m-book-drive");
   var modalClose=document.getElementById("modal-close");
@@ -46278,7 +46271,6 @@ function wireAppearance(container){
     // hidden — fails CLOSED. Readers use the Shelf button instead.
     var canDrive=window.__abCanOpenDrive===true;
     var folderHref=canDrive?_authorFolderHref(author):null;
-    var authorSearchHref=canDrive?_authorSearchHref(author):null;
     var bookHref=canDrive?_bookSearchHref(payload.title||""):null;
 
     if(folderHref){
@@ -46289,13 +46281,9 @@ function wireAppearance(container){
       mAuthorFolder.style.display="none";
     }
 
-    if(authorSearchHref){
-      mAuthorDrive.href=authorSearchHref;
-      mAuthorDrive.style.display="inline-block";
-    } else {
-      mAuthorDrive.removeAttribute("href");
-      mAuthorDrive.style.display="none";
-    }
+    // "Search author in Drive" dropped 2026-12-26 (owner: "drop search author
+    // in drive"): every author resolves to a folder (0 of 520 missing, measured
+    // that day), so the folder button covers it.
 
     if(bookHref){
       mBookDrive.href=bookHref;
