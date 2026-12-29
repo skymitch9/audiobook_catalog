@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-25T21:29:02Z",
+ "generatedAt": "2026-12-29T21:28:31Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -81,7 +81,7 @@
   },
   "a-parade-of-horribles-dungeon-crawler-carl-book-8": {
    "t": "A Parade of Horribles",
-   "m": "audio"
+   "m": "both"
   },
   "a-pirate-s-life-for-tea-tomes-tea-book-2": {
    "t": "A Pirate's Life for Tea",
@@ -165,6 +165,10 @@
   },
   "air-awakens-the-complete-series": {
    "t": "Air Awakens: The Complete Series",
+   "m": "audio"
+  },
+  "ajax-s-ascension-the-divine-witness": {
+   "t": "Ajax's Ascension: The Divine Witness",
    "m": "audio"
   },
   "alchemised": {
@@ -405,7 +409,7 @@
   },
   "awakening-horde-shieldwall-academy-book-1-unabridged": {
    "t": "Awakening Horde (Unabridged)",
-   "m": "audio"
+   "m": "both"
   },
   "axe-druid-omnibus-books-1-3": {
    "t": "Axe Druid Omnibus: Books 1-3",
@@ -491,6 +495,10 @@
    "t": "Behind Her Eyes",
    "m": "audio"
   },
+  "beware-of-chicken-a-xianxia-cultivation-novel-beware-of-chicken-book-1": {
+   "t": "Beware of Chicken: A Xianxia Cultivation Novel: Beware of Chicken, Book 1",
+   "m": "audio"
+  },
   "beyond-respawn-a-gamer-s-rebirth-volume-1": {
    "t": "Beyond Respawn: A Gamer's Rebirth (Volume 1)",
    "m": "audio"
@@ -550,6 +558,10 @@
   "board-conquest-a-kingdom-building-litrpg": {
    "t": "Board & Conquest",
    "m": "both"
+  },
+  "body-refinement-in-a-beast-tamer-s-world-book-1-a-litrpg-adventure": {
+   "t": "Body Refinement in a Beast Tamer’s World, Book 1: A LitRPG Adventure",
+   "m": "audio"
   },
   "bog-standard-isekai-benighted": {
    "t": "Bog Standard Isekai: Benighted",
@@ -785,7 +797,7 @@
   },
   "countdown-welcome-to-the-multiverse-book-2": {
    "t": "Countdown",
-   "m": "audio"
+   "m": "both"
   },
   "crooked-kingdom": {
    "t": "Crooked Kingdom",
@@ -1709,7 +1721,7 @@
   },
   "he-who-fights-with-monsters-a-litrpg-adventure-he-who-fights-with-monsters-book-1": {
    "t": "He Who Fights with Monsters: A LitRPG Adventure",
-   "m": "audio"
+   "m": "both"
   },
   "heads-will-roll-heir-apparent": {
    "t": "Heads Will Roll: Heir Apparent",
@@ -2007,6 +2019,10 @@
    "t": "Knightmare Arcanist",
    "m": "audio"
   },
+  "kuma-kuma-kuma-bear-light-novel-vol-1": {
+   "t": "Kuma Kuma Kuma Bear (Light Novel) Vol. 1",
+   "m": "audio"
+  },
   "lady-and-the-tramp-barking-up-the-right-tree": {
    "t": "Lady and the Tramp: Barking Up the Right Tree",
    "m": "audio"
@@ -2169,7 +2185,7 @@
   },
   "mage-tank-2-a-litrpg-adventure": {
    "t": "Mage Tank 2: A LitRPG Adventure",
-   "m": "audio"
+   "m": "both"
   },
   "mage-tank-a-litrpg-adventure": {
    "t": "Mage Tank: A LitRPG Adventure",
@@ -2653,7 +2669,7 @@
   },
   "portal-to-nova-roma-empire": {
    "t": "Portal to Nova Roma: Empire",
-   "m": "audio"
+   "m": "both"
   },
   "portal-to-nova-roma-paris": {
    "t": "Portal to Nova Roma: Paris",
@@ -3033,7 +3049,7 @@
   },
   "sense-a-fantasy-litrpg-saga-a-touch-of-power-book-3": {
    "t": "Sense (A Fantasy LitRPG Saga)",
-   "m": "audio"
+   "m": "both"
   },
   "sense-and-sensibility-unabridged": {
    "t": "Sense and Sensibility (Unabridged)",
@@ -4247,6 +4263,10 @@
    "t": "The Law",
    "m": "audio"
   },
+  "the-legend-of-randidly-ghosthound-a-litrpg-adventure": {
+   "t": "The Legend of Randidly Ghosthound: A LitRPG Adventure",
+   "m": "audio"
+  },
   "the-legend-of-sleepy-hollow-disney-classic-stories": {
    "t": "The Legend of Sleepy Hollow",
    "m": "audio"
@@ -4555,6 +4575,10 @@
    "t": "The Two Week Curse",
    "m": "audio"
   },
+  "the-unwanted-undead-adventurer-volume-1": {
+   "t": "The Unwanted Undead Adventurer: Volume 1",
+   "m": "audio"
+  },
   "the-wandering-inn-the-wandering-inn-book-1": {
    "t": "The Wandering Inn",
    "m": "both"
@@ -4705,6 +4729,10 @@
   },
   "transformation-a-fantasy-litrpg-adventure-battle-mage-farmer-book-5": {
    "t": "Transformation",
+   "m": "audio"
+  },
+  "trapped-in-a-dating-sim-the-world-of-otome-games-is-tough-for-mobs-light-novel-vol-1": {
+   "t": "Trapped in a Dating Sim: The World of Otome Games is Tough for Mobs (Light Novel), Vol. 1",
    "m": "audio"
   },
   "tress-of-the-emerald-sea": {
@@ -5052,11 +5080,18 @@
   "b-0510263c35b8": "ebook",
   "b-05baa7c6ab1c": "ebook",
   "b-06c77ff431fe": "ebook",
+  "b-06d2b226ef22": "ebook",
+  "b-07c2c99d9952": "ebook",
   "b-0829aa4ecf61": "ebook",
   "b-08522c841e5d": "ebook",
   "b-0881b1327b34": "ebook",
+  "b-08ddfb9643ce": "ebook",
+  "b-0a7077b1e7fe": "ebook",
+  "b-0ab2045295b5": "ebook",
   "b-0c1dc61d44b8": "ebook",
   "b-0c5951765fd7": "ebook",
+  "b-0d2103c9cc5b": "ebook",
+  "b-0dba176e1388": "ebook",
   "b-0dbf148bf4a4": "ebook",
   "b-0defa98317d2": "ebook",
   "b-0e38b3298223": "ebook",
@@ -5065,6 +5100,8 @@
   "b-1113bc58edae": "ebook",
   "b-11c1d5fccffb": "ebook",
   "b-11e62ddb5df0": "ebook",
+  "b-123576c1b37f": "ebook",
+  "b-12e940bcd2ef": "ebook",
   "b-134b163cae48": "ebook",
   "b-140bd85eeaad": "ebook",
   "b-14940a87138a": "ebook",
@@ -5072,48 +5109,78 @@
   "b-15a862a4a16e": "ebook",
   "b-160652edc65c": "audio",
   "b-16740474ef43": "ebook",
+  "b-16d03f9b6f64": "ebook",
   "b-17585905d703": "ebook",
+  "b-1848a0c2a711": "ebook",
+  "b-194a03ed021e": "ebook",
+  "b-19e86de2c5aa": "ebook",
   "b-1a5937c4b641": "ebook",
   "b-1a5bdd81fef6": "ebook",
+  "b-1b225d7caeb2": "ebook",
   "b-1b9f9588fd49": "ebook",
+  "b-1bdedb01c829": "ebook",
   "b-1bf414f2d68f": "audio",
   "b-1d601d712853": "ebook",
+  "b-1de1dadae01b": "ebook",
   "b-1ea9d38d89bc": "ebook",
   "b-1faac109ccbd": "ebook",
+  "b-204c0bebf0fe": "ebook",
   "b-2171f8e775b6": "ebook",
+  "b-223aa3caca23": "ebook",
   "b-2310d48a350d": "ebook",
+  "b-235b931883d6": "ebook",
+  "b-23e74f06e134": "ebook",
   "b-25e3cfe93e5e": "ebook",
+  "b-25e9125cb111": "ebook",
   "b-267ccddaed23": "ebook",
   "b-26a3ffc1104a": "audio",
   "b-270e2c6867d9": "ebook",
+  "b-2738d2bda4fc": "ebook",
   "b-2787105c3394": "ebook",
   "b-2793574edae1": "ebook",
   "b-289c08153c71": "ebook",
+  "b-2befc999aa51": "ebook",
   "b-2c2b75cffa52": "ebook",
   "b-2c38c7a29bd4": "ebook",
   "b-2dc1b513062a": "ebook",
   "b-2e6490725854": "ebook",
+  "b-2fba238b4b1e": "ebook",
   "b-31e5bf9ac43f": "ebook",
+  "b-33d6c19426f6": "ebook",
   "b-3587cb3a4665": "audio",
   "b-35fec2e08274": "ebook",
+  "b-360131f13773": "ebook",
+  "b-360994b6cf9c": "ebook",
   "b-3649398411e5": "ebook",
   "b-36c02d9022cb": "ebook",
+  "b-3799e1643bb3": "ebook",
   "b-3958bbb729b6": "ebook",
   "b-39ab13ebdca3": "audio",
+  "b-39ae5840cb03": "ebook",
+  "b-3c015c23fd0f": "ebook",
+  "b-3cb98d82f3a9": "ebook",
   "b-3ed7dabcfcb9": "ebook",
+  "b-3f0c5e895696": "ebook",
   "b-3f3c3cdb0a62": "ebook",
   "b-40d92258e03f": "ebook",
   "b-411f5d2da8d5": "ebook",
+  "b-428f2c6adeca": "ebook",
+  "b-44dfb8af8ea1": "ebook",
+  "b-47a5416787ab": "ebook",
   "b-47bd240a3758": "ebook",
+  "b-489d9acd2de8": "ebook",
   "b-4b06059fa53e": "ebook",
+  "b-4b7297241eeb": "ebook",
   "b-4c55f64abccc": "ebook",
   "b-4e9225eb694d": "ebook",
+  "b-4eb6046e3568": "ebook",
   "b-4fd8bfbd11f2": "ebook",
   "b-4ffb4f36fa34": "ebook",
   "b-512e0a443916": "ebook",
   "b-5194e01c829a": "ebook",
   "b-519838f29bc0": "ebook",
   "b-52235787da6c": "ebook",
+  "b-52446139f0fd": "ebook",
   "b-53dee963b7e4": "ebook",
   "b-5646621dc9d4": "ebook",
   "b-567a788376f0": "ebook",
@@ -5126,18 +5193,23 @@
   "b-5aaf7da90836": "ebook",
   "b-5b37e8b28f09": "audio",
   "b-5c3f456d44b1": "ebook",
+  "b-5c62d613572f": "ebook",
   "b-5c938f1e7d70": "ebook",
+  "b-5caeccb2ca18": "ebook",
   "b-5d08cf802171": "ebook",
   "b-5de1764ae68c": "ebook",
+  "b-5e379e254323": "ebook",
   "b-5f28d6bbebdc": "ebook",
   "b-5f57c5436aac": "ebook",
   "b-600be03f89b0": "ebook",
   "b-62ffcad9aed8": "ebook",
   "b-63c540aeb3a3": "ebook",
   "b-6488d401cf55": "audio",
+  "b-672f9aafca64": "ebook",
   "b-67f8d12111ea": "ebook",
   "b-68d0b1a37fb8": "ebook",
   "b-6ad2888b44cc": "ebook",
+  "b-6b8d8bc64c35": "ebook",
   "b-6baa8dff45bc": "ebook",
   "b-6d3295496c49": "ebook",
   "b-6d503425e3bf": "ebook",
@@ -5145,34 +5217,44 @@
   "b-6de277fc7f25": "ebook",
   "b-6e0f5ebce3c5": "ebook",
   "b-6e25da67a885": "audio",
+  "b-6f392665d3e9": "ebook",
+  "b-700f2659efc3": "ebook",
   "b-7019fe4217e8": "ebook",
   "b-706eb1946077": "ebook",
   "b-723eac8069f1": "ebook",
   "b-72b8dbae84f9": "ebook",
   "b-72f4710264a2": "ebook",
   "b-74992f207ccb": "ebook",
+  "b-76bcbf54f07f": "ebook",
   "b-76f2ab1614cf": "ebook",
   "b-775f9d4d3ffe": "ebook",
   "b-77e07662ba8c": "ebook",
   "b-7aa1c004870a": "ebook",
   "b-7ba7c08a5956": "ebook",
+  "b-7bac98d00c4a": "ebook",
   "b-7cee7ba12cf4": "ebook",
   "b-7dbc2f61490f": "ebook",
   "b-7de7206bfa03": "ebook",
+  "b-7df682962c3a": "ebook",
   "b-7f7b84ec1fb8": "ebook",
   "b-7f98d8fe1cbd": "ebook",
   "b-806569a6dc99": "ebook",
   "b-81887dc59904": "ebook",
+  "b-81e170fd751f": "ebook",
   "b-85a3556e1f44": "ebook",
   "b-86887aef68af": "ebook",
+  "b-889eb0b51fb8": "ebook",
+  "b-88d808e52836": "ebook",
   "b-88fe9792740e": "ebook",
   "b-892927cd87e7": "ebook",
   "b-8a1e7a796e79": "ebook",
+  "b-8ab642cc96c3": "ebook",
   "b-8b634b117fd2": "ebook",
   "b-8ba27a9cd3e5": "ebook",
   "b-8bc5b0c1310c": "ebook",
   "b-8c00e46b9e05": "ebook",
   "b-8c7c3c3139ba": "ebook",
+  "b-8ce722295c55": "ebook",
   "b-8cfd3bc7d47f": "ebook",
   "b-8dedfde0dfa5": "ebook",
   "b-8e35a63ff5df": "audio",
@@ -5183,26 +5265,39 @@
   "b-926a06ea0e51": "ebook",
   "b-9371b9953071": "ebook",
   "b-9396aeb93b87": "ebook",
+  "b-93a6f391cfff": "ebook",
   "b-94d1ca5d3c5d": "ebook",
   "b-9596451cd2a8": "ebook",
+  "b-95c6a7a311c1": "ebook",
+  "b-9728d3a1bd73": "ebook",
+  "b-984de03296cb": "ebook",
   "b-995145383aed": "ebook",
   "b-9acb0cfd5c45": "ebook",
   "b-9b5bf9902ed6": "ebook",
+  "b-9b9050ca75c4": "ebook",
+  "b-9bfbc10147af": "ebook",
+  "b-9cef60424f81": "ebook",
   "b-9d62b69ffcc8": "ebook",
   "b-9dae7eae1431": "ebook",
   "b-9e97b400b0e5": "ebook",
+  "b-9f76d50c9c16": "ebook",
   "b-9fb2fb0abe62": "ebook",
   "b-9fb7b33798b0": "ebook",
+  "b-a10696c40b5b": "ebook",
   "b-a4355bbd8c93": "ebook",
+  "b-a43c326d46f5": "ebook",
   "b-a49cd096d824": "audio",
   "b-a4a5f689e727": "audio",
   "b-a4d4769dc370": "ebook",
   "b-a5504fdf6917": "ebook",
+  "b-a87353395778": "ebook",
   "b-a93af3be7372": "ebook",
   "b-a9e4741735ea": "ebook",
   "b-abe116c7d664": "ebook",
   "b-ad28d53e1e4f": "ebook",
   "b-adaca9f73089": "ebook",
+  "b-addec0538b9e": "ebook",
+  "b-ae126a309156": "ebook",
   "b-ae26fd395607": "audio",
   "b-aeb899b2db2a": "ebook",
   "b-aef70a16e398": "ebook",
@@ -5217,19 +5312,25 @@
   "b-b638cec8abcb": "ebook",
   "b-b6ff5e2e94ff": "ebook",
   "b-b7ac580aaeec": "ebook",
+  "b-b7c4c48b94ae": "ebook",
   "b-b84e1cb93e3e": "ebook",
   "b-b84fb0338397": "ebook",
   "b-b86ae0d61a22": "ebook",
   "b-b92cc1f19cd7": "ebook",
   "b-b9587a9f7612": "ebook",
+  "b-b95e743ca909": "ebook",
   "b-b9d16a35fd4f": "ebook",
   "b-b9f1414601bd": "ebook",
+  "b-bb4d8352cb25": "ebook",
   "b-bbdc65ebaad4": "ebook",
+  "b-bd25f58e1c72": "ebook",
   "b-bd62620a97be": "ebook",
   "b-be8902b84941": "ebook",
   "b-bf45499412c7": "ebook",
   "b-bf765c922f09": "ebook",
   "b-c0043a22638d": "ebook",
+  "b-c08ff29b1005": "ebook",
+  "b-c107e86f1f6f": "ebook",
   "b-c1f1a9981363": "ebook",
   "b-c2eee4d93ce6": "ebook",
   "b-c41f5c0d2425": "ebook",
@@ -5238,13 +5339,18 @@
   "b-c5c472c62fc6": "ebook",
   "b-c68642c6dd49": "audio",
   "b-c72074857cbe": "ebook",
+  "b-c80f5842e831": "ebook",
   "b-c8710ac4b3c5": "ebook",
   "b-c8db158dc586": "ebook",
   "b-cc2a9b7a5f34": "ebook",
+  "b-cc6ee097cb29": "ebook",
   "b-cc755eab707f": "ebook",
   "b-ccdfa74a7f8a": "ebook",
   "b-cfd295b56648": "audio",
+  "b-cffa1d6aff8c": "ebook",
+  "b-d16a24d11cfd": "ebook",
   "b-d24c8c57a236": "ebook",
+  "b-d423ac286d5d": "ebook",
   "b-d5672fab3d3e": "ebook",
   "b-d58cd484be5f": "ebook",
   "b-d59254c26836": "ebook",
@@ -5252,7 +5358,9 @@
   "b-d636da147a72": "ebook",
   "b-d737dc01a527": "ebook",
   "b-d7a6a1ee4f7d": "ebook",
+  "b-d9708e8debd6": "ebook",
   "b-d98a839e55c9": "ebook",
+  "b-d9e92997898c": "ebook",
   "b-d9f9f8643354": "ebook",
   "b-db0322d778e5": "ebook",
   "b-dbc6222418b1": "ebook",
@@ -5261,21 +5369,32 @@
   "b-dc70194df65f": "audio",
   "b-ddc9f754f89b": "ebook",
   "b-dec45a63879d": "ebook",
+  "b-df254a10f866": "ebook",
   "b-e232093bca07": "ebook",
+  "b-e25757fb30ba": "ebook",
   "b-e25f4b29baa1": "ebook",
   "b-e3243c114ef0": "ebook",
   "b-e3451974ea54": "ebook",
   "b-e3b3c2e1011c": "ebook",
   "b-e53f82b323ec": "ebook",
+  "b-e60415a87009": "ebook",
   "b-e633438ff59f": "ebook",
   "b-e75cbb215738": "ebook",
   "b-e7dd47513421": "ebook",
   "b-e83a3afc7fe5": "ebook",
+  "b-e86e2749cd8a": "ebook",
+  "b-e876a75bdca8": "ebook",
+  "b-eaa2425dd1cc": "ebook",
+  "b-eb898e4f0725": "ebook",
   "b-ec0808d83f0b": "ebook",
   "b-eedaebc8f8dc": "ebook",
   "b-ef02a2082e48": "ebook",
+  "b-ef88f0016dfc": "ebook",
+  "b-f0c9ff41da10": "ebook",
+  "b-f0cd61905457": "ebook",
   "b-f1612e2575a0": "ebook",
   "b-f1a0dcae5b44": "ebook",
+  "b-f1a39619f647": "ebook",
   "b-f226bfd5be06": "ebook",
   "b-f2adec176458": "audio",
   "b-f33fd9ff577e": "audio",
@@ -5283,13 +5402,19 @@
   "b-f4d1177f63e2": "ebook",
   "b-f52df805b6a6": "ebook",
   "b-f5de1a456dfd": "ebook",
+  "b-f709e63176e5": "ebook",
   "b-f70c306e616e": "ebook",
   "b-f9316937f585": "ebook",
   "b-f963cdc86047": "ebook",
   "b-f968f735ded8": "ebook",
+  "b-f9ff4d1c3b0c": "ebook",
+  "b-fa8032f4426c": "ebook",
   "b-faa407ab05bc": "ebook",
+  "b-fab790d1552b": "ebook",
   "b-fc64c265d47d": "ebook",
+  "b-fc7e00eaf9dd": "ebook",
   "b-fcc1744375fd": "ebook",
-  "b-fd62d12b0609": "audio"
+  "b-fd62d12b0609": "audio",
+  "b-ffef327d36a8": "ebook"
  }
 }
