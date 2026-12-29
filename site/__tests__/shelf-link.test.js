@@ -181,19 +181,19 @@ describe('url construction', () => {
     expect(u).not.toContain(' ');
   });
 
-  // Owner call 2026-09-02: the verb is what the shelf can DO — "Play" for
-  // audio, "Read" for an ebook, and a book held both ways says both rather
-  // than hiding one (Isles of the Emberdark shipped as "Read" while the shelf
-  // held two audio editions of it).
-  it('labels audio, ebook and both with the verb the shelf can do', () => {
+  // Owner call 2026-12-29: one wording, "View on Shelf". The icon still says
+  // which kind, so a book held both ways shows both rather than hiding one
+  // (Isles of the Emberdark once shipped as "Read" while the shelf held two
+  // audio editions of it).
+  it('says "View on Shelf" for every kind, with the icon naming the kind', () => {
     const map = normalizeShelfMap(CURRENT);
-    expect(shelfLinkFor('A Brief History of Time', map).label).toBe('🎧 Play on the shelf');
-    expect(shelfLinkFor('Unsouled', map).label).toBe('📖 Read on the shelf');
-    expect(shelfLinkFor('Isles of the Emberdark', map).label).toBe('🎧📖 Play or read on the shelf');
+    expect(shelfLinkFor('A Brief History of Time', map).label).toBe('🎧 View on Shelf');
+    expect(shelfLinkFor('Unsouled', map).label).toBe('📖 View on Shelf');
+    expect(shelfLinkFor('Isles of the Emberdark', map).label).toBe('🎧📖 View on Shelf');
     expect(SHELF_LABELS.audio).not.toContain('Listen');
   });
 
-  it('a legacy flat map — no media kind — still says Play, never Read', () => {
+  it('a legacy flat map — no media kind — still shows the audio label, never the ebook one', () => {
     const map = normalizeShelfMap(LEGACY);
     expect(shelfLinkFor('A Brief History of Time', map).label).toBe(SHELF_LABELS.audio);
   });

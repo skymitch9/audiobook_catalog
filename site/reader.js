@@ -1574,7 +1574,7 @@ const READER_OFF = window.ESTATE_BUILT_IN_READER !== true;
 if (READER_OFF) {
   closed(
     'Books open in Audiobookshelf now',
-    'This reader is switched off. Go back to the ebooks page and press “Read on the shelf” on the book; it opens in Audiobookshelf in a new tab.',
+    'This reader is switched off. Go back to the ebooks page and press “View on Shelf” on the book; it opens in Audiobookshelf in a new tab.',
   );
 } else {
   try {

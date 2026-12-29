@@ -189,14 +189,14 @@ function normalizeEbookAnchors(raw) {
 }
 
 /**
- * One button, three labels — the verb says what the shelf can DO with the
- * book. Owner call 2026-09-02: "Play", not "Listen", and a book held as both
- * audio and ebook says so rather than hiding one behind the other.
+ * One button, one wording (owner 2026-12-29: "can we update the play or read
+ * on shelf to view on shelf? thats more concise"). Only the icon says what the
+ * shelf holds: audio, an ebook, or both.
  */
 export const SHELF_LABELS = Object.freeze({
-  audio: '🎧 Play on the shelf',
-  ebook: '📖 Read on the shelf',
-  both: '🎧📖 Play or read on the shelf',
+  audio: '🎧 View on Shelf',
+  ebook: '📖 View on Shelf',
+  both: '🎧📖 View on Shelf',
 });
 
 export function shelfLabelFor(media) {
