@@ -29,7 +29,7 @@
       "why": "Fixed-layout landscape picture book (comic-type EPUB): 14 interior images, no cover declared in the OPF and no sibling audiobook, so both automatic sources correctly return null. The ASIN is the EPUB's OWN dc:identifier (urn:asin:B078JR36SH), so the art is keyed to this exact edition rather than a guessed match. Verified by eye before staging: title, author and illustrator on the jacket all match.",
       "not_verified": "openlibrary.org was unreachable from this machine and the Google Books API answered 429 on every retry (2026-08-17), so neither of those two sources could be consulted for a comparison."
     },
-    "Brandon Sanderson/MB001_Mistborn_Handbook_digital.pdf": {
+    "Brandon Sanderson/Mistborn Handbook.pdf": {
       "key": "ebooks/2063fb3ac788b2cdc4fee2f081e42681359eda048d054fb660b6d549a8d233cf.jpg",
       "sha256": "2063fb3ac788b2cdc4fee2f081e42681359eda048d054fb660b6d549a8d233cf",
       "bytes": 343158,
@@ -38,7 +38,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the front cover art (Mistborn Handbook title, two characters). Looked at by eye before staging."
     },
-    "Brandon Sanderson/MB003_Mistborn_Legacy_GM_maps_and_art.pdf": {
+    "Brandon Sanderson/Mistborn Legacy GM Maps and Art.pdf": {
       "key": "ebooks/fe7ba57c398e837cc8fd77dae1d16cf4261e57f1b5989c343feb75e5f91d328a.jpg",
       "sha256": "fe7ba57c398e837cc8fd77dae1d16cf4261e57f1b5989c343feb75e5f91d328a",
       "bytes": 96430,
@@ -47,7 +47,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the publisher title page (Cosmere RPG logo + 'Mistborn Legacy GM Maps & Art'). Looked at by eye before staging."
     },
-    "Brandon Sanderson/MB003_Mistborn_Legacy_battlemaps_and_tokens.pdf": {
+    "Brandon Sanderson/Mistborn Legacy Battlemaps and Tokens.pdf": {
       "key": "ebooks/4870978c46dd36f3e24a5759a09a12a93ab55178a512f702b86554c1697e869d.jpg",
       "sha256": "4870978c46dd36f3e24a5759a09a12a93ab55178a512f702b86554c1697e869d",
       "bytes": 112067,
@@ -56,7 +56,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the publisher title page (Cosmere RPG logo + 'Mistborn Legacy Battlemaps & Tokens'). Looked at by eye before staging."
     },
-    "Brandon Sanderson/MB003_Mistborn_Legacy_player_handouts.pdf": {
+    "Brandon Sanderson/Mistborn Legacy Player Handouts.pdf": {
       "key": "ebooks/6e343341a0c1c8fe4b873f0a040dbcf752583da5a90593af7f9d24cf49403933.jpg",
       "sha256": "6e343341a0c1c8fe4b873f0a040dbcf752583da5a90593af7f9d24cf49403933",
       "bytes": 99720,
@@ -65,7 +65,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the publisher title page (Cosmere RPG logo + 'Mistborn Legacy Player Handouts'). Looked at by eye before staging."
     },
-    "Brandon Sanderson/MB005_Mistborn_Scenarios_digital.pdf": {
+    "Brandon Sanderson/Mistborn Scenarios.pdf": {
       "key": "ebooks/8fe0402e66850f2c3175a9a105c4bceb6548ca47859d82a662d98c064883d31a.jpg",
       "sha256": "8fe0402e66850f2c3175a9a105c4bceb6548ca47859d82a662d98c064883d31a",
       "bytes": 378021,
@@ -74,7 +74,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the front cover art (Mistborn Scenarios title, Mistborn character). Looked at by eye before staging."
     },
-    "Brandon Sanderson/MB005_Mistborn_Scenarios_handouts.pdf": {
+    "Brandon Sanderson/Mistborn Scenarios Handouts.pdf": {
       "key": "ebooks/04d9ae053bef107fa543efc8ab23e3a0bc834519fe54d89ab809249154d0b514.jpg",
       "sha256": "04d9ae053bef107fa543efc8ab23e3a0bc834519fe54d89ab809249154d0b514",
       "bytes": 101203,
@@ -83,7 +83,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the publisher title page (Cosmere RPG logo + 'Mistborn Scenarios Handouts'). Looked at by eye before staging."
     },
-    "Brandon Sanderson/MB017_Mistborn_Legacy_GM_Tools.pdf": {
+    "Brandon Sanderson/Mistborn Legacy GM Tools.pdf": {
       "key": "ebooks/1c8b4c33e0346933389b5b71f91d361a8b01dab007beae2f969f6a12dc39e207.jpg",
       "sha256": "1c8b4c33e0346933389b5b71f91d361a8b01dab007beae2f969f6a12dc39e207",
       "bytes": 91955,
@@ -92,7 +92,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the publisher title page (Cosmere RPG logo + 'Mistborn Legacy GM Tools'). Looked at by eye before staging."
     },
-    "Brandon Sanderson/SL016_Stonewalkers_GM_Tools_digital.pdf": {
+    "Brandon Sanderson/Stonewalkers GM Tools.pdf": {
       "key": "ebooks/37f5a83f63bfe1b1a18dc1b0eb81c5a35b92f269315ed1a540d39387b94f1c15.jpg",
       "sha256": "37f5a83f63bfe1b1a18dc1b0eb81c5a35b92f269315ed1a540d39387b94f1c15",
       "bytes": 89750,
@@ -101,7 +101,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the publisher title page (Stormlight logo + 'Stonewalkers GM Tools'). Looked at by eye before staging."
     },
-    "Brandon Sanderson/SL016_Stonewalkers_Handouts_digital.pdf": {
+    "Brandon Sanderson/Stonewalkers Handouts.pdf": {
       "key": "ebooks/e3dcf82c4437ef08745734b280d158171ee7584c449ce86e049135274af0f2a3.jpg",
       "sha256": "e3dcf82c4437ef08745734b280d158171ee7584c449ce86e049135274af0f2a3",
       "bytes": 93880,
@@ -110,7 +110,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the publisher title page (Stormlight logo + 'Stonewalkers Handouts'). Looked at by eye before staging."
     },
-    "DnD Shorts/ArtOfRyokos-v1.4a.pdf": {
+    "DnD Shorts/The Art of Ryoko's Guide.pdf": {
       "key": "ebooks/f033273c4bc4f5cca2c3cc9f8925f06e7e3c233d98af45e43a5aed66a2801143.jpg",
       "sha256": "f033273c4bc4f5cca2c3cc9f8925f06e7e3c233d98af45e43a5aed66a2801143",
       "bytes": 182082,
@@ -119,7 +119,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the title page art ('The Art of Ryoko's Guide' + pencil sketch); pale, so the pixel gate's ink test fails. Looked at by eye before staging."
     },
-    "Matt Dinniman/Mordecai's Dungeon Almanac 2027_Digital_Hi-Res.pdf": {
+    "Matt Dinniman/Mordecai's Dungeon Almanac 2027.pdf": {
       "key": "ebooks/6055b35e0d502aad254116d25855e55556871e54eef05b12ac381cf6ce910bef.jpg",
       "sha256": "6055b35e0d502aad254116d25855e55556871e54eef05b12ac381cf6ce910bef",
       "bytes": 567247,
@@ -128,7 +128,7 @@
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the front cover art (DCC RPG logo, 'Mordecai's Dungeon Almanac 2027', Carl and Mordecai). Looked at by eye before staging."
     },
-    "One Dollar One Shots/ODOS_202301_CuChulainn_HQ.pdf": {
+    "One Dollar One Shots/The Curse of King Culainn.pdf": {
       "key": "ebooks/e4c06b152f9adfb7b2881d1d382767a13e90ff734c96d40a47f93687b3aeaf65.jpg",
       "sha256": "e4c06b152f9adfb7b2881d1d382767a13e90ff734c96d40a47f93687b3aeaf65",
       "bytes": 353936,
@@ -136,6 +136,96 @@
       "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
       "fetched_on": "2026-12-21",
       "why": "Cover audit 2026-12-21 (owner: 'You handle the cover audit'). The automatic page-1 gate refused it and the optional AI rung is off, so a person looked at pages 1-3: page 1 is the title page ('The Curse of King Culainn', blurb, Penny Dragon logo); the blurb pushes it past the 300-char cover limit. Looked at by eye before staging."
+    },
+    "Brandon Sanderson/Cosmere RPG Player Quick Reference.pdf": {
+      "key": "ebooks/3571c0304288888da1805d8d678da5aea03043601ceda0bc9c1b85039fb19bed.jpg",
+      "sha256": "3571c0304288888da1805d8d678da5aea03043601ceda0bc9c1b85039fb19bed",
+      "bytes": 430278,
+      "dimensions": "1233x1595",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Brandon Sanderson/Cosmere RPG GM Rules Overview.pdf": {
+      "key": "ebooks/28afe2c7c43d5d1401099b0234a2a333d5fd63a0d2c23c2fd53ec6846d9eda0c.jpg",
+      "sha256": "28afe2c7c43d5d1401099b0234a2a333d5fd63a0d2c23c2fd53ec6846d9eda0c",
+      "bytes": 415590,
+      "dimensions": "1225x1598",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Brandon Sanderson/Mistborn Character Sheet.pdf": {
+      "key": "ebooks/a3e90c3f0ef68c4aad8fc7c2f18c7217b523677690fdd60e383950a0956220b6.jpg",
+      "sha256": "a3e90c3f0ef68c4aad8fc7c2f18c7217b523677690fdd60e383950a0956220b6",
+      "bytes": 181891,
+      "dimensions": "1233x1595",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Brandon Sanderson/Mistborn Player Quick Reference.pdf": {
+      "key": "ebooks/572636a0e0bb3c306066f840e97eca2687c11ae90a34a5185b5b03c0d8ed5740.jpg",
+      "sha256": "572636a0e0bb3c306066f840e97eca2687c11ae90a34a5185b5b03c0d8ed5740",
+      "bytes": 401798,
+      "dimensions": "1233x1595",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Brandon Sanderson/Mistborn GM Rules Overview.pdf": {
+      "key": "ebooks/5a439e8c4cde6639b20bb29572b2a8aaa76ed172f72d997747c3f6a4af43f364.jpg",
+      "sha256": "5a439e8c4cde6639b20bb29572b2a8aaa76ed172f72d997747c3f6a4af43f364",
+      "bytes": 366318,
+      "dimensions": "1233x1595",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Brandon Sanderson/Bridge Nine Ready-Made Characters.pdf": {
+      "key": "ebooks/9c95e13c0a5c286e2a34114078b25e83d239c31a0b9f74b32bea3d477bae7dbf.jpg",
+      "sha256": "9c95e13c0a5c286e2a34114078b25e83d239c31a0b9f74b32bea3d477bae7dbf",
+      "bytes": 277746,
+      "dimensions": "1243x1598",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Brandon Sanderson/Stormlight Initiative Cards.pdf": {
+      "key": "ebooks/07039c086d0c3ed7ceca8807517a6510144c273ed0639a5c8ae27afc93eeb900.jpg",
+      "sha256": "07039c086d0c3ed7ceca8807517a6510144c273ed0639a5c8ae27afc93eeb900",
+      "bytes": 329834,
+      "dimensions": "1233x1595",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Matt Dinniman/Dungeon Crawler Carl RPG Character Journal.pdf": {
+      "key": "ebooks/be193a779894cb7acd3b97c526aa6772622cd8d832e7905af5000d4bf363a526.jpg",
+      "sha256": "be193a779894cb7acd3b97c526aa6772622cd8d832e7905af5000d4bf363a526",
+      "bytes": 344747,
+      "dimensions": "1200x1600",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Matt Dinniman/Dungeon Crawler Carl RPG Character Sheet.pdf": {
+      "key": "ebooks/5a5c4d736f28e61012fdf5e480a5c7cdc6a02318fd5b5fb96456f2f0e4ffb49d.jpg",
+      "sha256": "5a5c4d736f28e61012fdf5e480a5c7cdc6a02318fd5b5fb96456f2f0e4ffb49d",
+      "bytes": 258797,
+      "dimensions": "1595x1233",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Matt Dinniman/Dungeon Crawler Carl RPG Par for the Course Characters.pdf": {
+      "key": "ebooks/5b2dab4791fe5f7408fa4440c58186251f34ddb78218a28ea3e01bb1a1f1e59d.jpg",
+      "sha256": "5b2dab4791fe5f7408fa4440c58186251f34ddb78218a28ea3e01bb1a1f1e59d",
+      "bytes": 307645,
+      "dimensions": "1595x1233",
+      "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
+      "fetched_on": "2026-12-29",
+      "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
     }
   }
 }
