@@ -932,7 +932,7 @@ def test_a_page_that_is_no_cover_is_used_anyway_and_the_log_says_so(tmp_path):
     covers = tmp_path / "covers" / "ebooks"
     key, reason = bem.stage_pdf_cover(p, covers)
     assert key and (covers / key.split("/", 1)[1]).exists()
-    assert "text page" in reason and "used anyway" in reason
+    assert "text page" in reason and bem.STAND_IN in reason
 
 
 @requires_pymupdf
@@ -1069,6 +1069,25 @@ def test_a_pdf_with_no_usable_page_reaches_the_published_list_by_name(build_env)
     (named,) = payload[bem.NEEDS_HUMAN_COVER_KEY]
     assert named["path"] == "Author Folder/manual.pdf"
     assert "blank" in named["reason"]
+
+
+@requires_pymupdf
+def test_a_text_page_cover_is_shown_and_listed_until_someone_picks_a_better_one(build_env, monkeypatch, tmp_path):
+    root, out, _covers, _catalog = build_env
+    make_pdf(root / "Author Folder" / "manual.pdf", [{"text": "Chapter One. " * 200}])
+    make_pdf(root / "Author Folder" / "art.pdf", [{"image": cover_png()}])
+    assert bem.build_manifest() == 0
+    payload = _written(out)
+    assert all(r["cover_url"] for r in payload["ebooks"])
+    assert payload[bem.NEEDS_HUMAN_COVER_KEY] == []
+    (listed,) = payload["text_page_covers"]  # the real cover is not listed
+    assert listed["path"] == "Author Folder/manual.pdf" and "text page" in listed["reason"]
+
+    picked = tmp_path / "overrides.json"
+    picked.write_text(json.dumps({"covers": {"Author Folder/manual.pdf": {"key": "ebooks/x.jpg"}}}), encoding="utf-8")
+    monkeypatch.setattr(bem, "COVER_OVERRIDES_PATH", picked)
+    assert bem.build_manifest() == 0
+    assert _written(out)["text_page_covers"] == []
 
 
 @requires_pymupdf
@@ -1219,3 +1238,45 @@ def test_the_pdf_coverage_guard_actually_fires(tmp_path, monkeypatch):
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+# --------------------------------------------------------------------------- #
+# The weekly cover look's tool (scripts/pick_ebook_cover.py)
+# --------------------------------------------------------------------------- #
+
+
+@requires_pymupdf
+def test_the_weekly_look_lists_shows_and_stages_the_chosen_page(build_env, monkeypatch, tmp_path, capsys):
+    import pick_ebook_cover as pick
+
+    monkeypatch.setattr(pick, "bem", bem)  # the same module object the fixture redirected
+    root, _out, covers, _catalog = build_env
+    make_pdf(root / "Author Folder" / "manual.pdf", [{"text": "Chapter One. " * 200}, {"image": cover_png()}])
+    assert bem.build_manifest() == 0
+    capsys.readouterr()
+
+    assert pick.main(["list"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert [r["path"] for r in listed["text_pages"]] == ["Author Folder/manual.pdf"]
+
+    sheet = tmp_path / "look.jpg"
+    assert pick.main(["look", "Author Folder/manual.pdf", "--out", str(sheet)]) == 0
+    assert sheet.read_bytes()[:2] == b"\xff\xd8"
+    capsys.readouterr()
+
+    assert pick.main(["use", "Author Folder/manual.pdf", "--page", "2"]) == 0
+    entry = json.loads(capsys.readouterr().out)["Author Folder/manual.pdf"]
+    assert (covers / entry["key"].split("/", 1)[1]).stat().st_size == entry["bytes"]
+
+
+@requires_pymupdf
+@pytest.mark.parametrize("argv", [["use", "../outside.pdf", "--page", "1"], ["use", "Author Folder/a.pdf", "--page", "9"]])
+def test_the_weekly_look_refuses_a_path_or_page_that_is_not_there(build_env, monkeypatch, argv):
+    import pick_ebook_cover as pick
+
+    monkeypatch.setattr(pick, "bem", bem)  # the same module object the fixture redirected
+    root, _out, _covers, _catalog = build_env
+    make_pdf(root / "Author Folder" / "a.pdf", [{"image": cover_png()}])
+    make_pdf(root.parent / "outside.pdf", [{"image": cover_png()}])
+    with pytest.raises(SystemExit):
+        pick.main(argv)

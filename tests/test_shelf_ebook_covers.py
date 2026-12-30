@@ -69,6 +69,16 @@ def test_a_run_sets_the_blank_one_and_names_the_one_it_cannot(world, capsys):
     assert "C/Coverless" in out and "set 1, already covered 1, no cover known 1, failed 0" in out
 
 
+def test_replace_touches_only_the_named_entry(world):
+    assert sec.main(["--replace", "B/Has One"]) == 0
+    assert [u.split("/")[-2] for u, _ in world.posts] == ["i1", "i2"]
+
+
+def test_a_mistyped_replace_changes_nothing_and_says_so(world, capsys):
+    assert sec.main(["--replace", "B/Has Onee"]) == 1
+    assert world.posts == [] and "B/Has Onee" in capsys.readouterr().out
+
+
 def test_a_dry_run_writes_nothing(world):
     assert sec.main(["--dry-run"]) == 0
     assert world.posts == []

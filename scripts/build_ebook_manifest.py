@@ -68,8 +68,8 @@ Each row carries `cover_url` (absolute, or null) and `cover_source`:
     the same sha256/downscale/upload path as an EPUB cover. Always used when
     nothing above resolved a cover (owner, 2026-12-29: "we need 100% covers");
     a blank page 1 gives way to the first page with anything on it. The
-    likeness check behind the log line (`classify_cover_page`) no longer
-    refuses anything. ⚠️ It never overwrites a sibling-audiobook
+    likeness check (`classify_cover_page`) refuses nothing any more; it puts a
+    text page on the `text_page_covers` list for the weekly look. ⚠️ It never overwrites a sibling-audiobook
     cover: 26 of this library's 30 PDFs are covered that way already.
   - `null` — the page renders its typographic spine placeholder. ⚠️ For a
     `.pdf` only: **every EPUB must resolve a cover**, enforced by
@@ -668,7 +668,10 @@ def stage_epub_cover(epub_path: Path, covers_dir: Path) -> str | None:
 # ("make sure it's an image or at least some kind of cover page and not just a
 # chapter or some huge block of text"), under which a refused PDF stayed
 # coverless. Now page 1 is always used, or the first page with anything on it
-# when page 1 is blank. The likeness check still runs, for the log only. Only a
+# when page 1 is blank. A page the likeness check does not take for a cover is
+# only a stand-in: it is named in the manifest's `text_page_covers` list, and a
+# weekly Claude task settles those with the owner ("I like the August rule, let's
+# just modify it", same day). Only a
 # PDF that cannot be opened, or is blank throughout, lands in the manifest's
 # `needs_human_cover` list. A hand-placed override still wins over the render.
 # ---------------------------------------------------------------------------
@@ -784,7 +787,7 @@ def classify_cover_page(signals: dict) -> tuple[str, str]:
     The reason is not decoration — it is what lands in the manifest's
     `needs_human_cover` list and in the build log, so a person can see WHY a
     PDF's cover looks the way it does. Since 2026-12-29 the verdict no longer
-    decides WHETHER the page is used, only what the log says about it.
+    decides WHETHER the page is used, only whether it is listed for the weekly look.
     """
     chars = signals["text_chars"]
     cov = signals["image_coverage"]
@@ -833,6 +836,9 @@ def render_pdf_page(page, longest_px: int, quality: int) -> bytes | None:
         return None
 
 
+STAND_IN = "a stand-in until the weekly cover look"
+
+
 def stage_pdf_cover(pdf_path: Path, covers_dir: Path) -> tuple[str | None, str]:
     """(R2 object key or None, the reason) for one PDF's page-1 auto-cover.
 
@@ -862,7 +868,7 @@ def stage_pdf_cover(pdf_path: Path, covers_dir: Path) -> tuple[str | None, str]:
             if number:
                 reason = reason.replace("page 1", f"page {number + 1} (first page with anything on it)", 1)
             if verdict != "cover":
-                reason += " — used anyway, every book gets a cover"
+                reason += " — " + STAND_IN
 
             data = render_pdf_page(page, PDF_RENDER_LONGEST_PX, PDF_RENDER_JPEG_QUALITY)
     except Exception as e:  # noqa: BLE001 — step 1b's soft-fail stance is sacred
@@ -1045,7 +1051,7 @@ def scan(
                 cover_url = canonical_cover_url("covers/" + key) or None
                 cover_source = "pdf_page1" if cover_url else None
                 print(f"[ebooks] auto-cover for {path.name}: {why}")
-            if cover_url is None and cover_notes is not None:
+            if (cover_url is None or STAND_IN in why) and cover_notes is not None:
                 cover_notes[rel_posix] = why
 
         stat = path.stat()
@@ -1127,6 +1133,21 @@ def build_needs_human_cover(ebooks: list[dict], cover_notes: dict[str, str] | No
     return out
 
 
+def build_text_page_covers(ebooks: list[dict], cover_notes: dict[str, str]) -> list[dict]:
+    """The PDFs whose page 1 is on show although it is not much of a cover.
+
+    Owner, 2026-12-29: "I like the August rule, let's just modify it and have a
+    Claude task to check the covers and if there is a heavy text one we resolve
+    them weekly". scripts/pick_ebook_cover.py is that task's tool. A row leaves
+    the list by itself once it has a hand-placed override.
+    """
+    return [
+        {"path": e["path"], "title": e["title"], "reason": cover_notes[e["path"]]}
+        for e in ebooks
+        if e.get("cover_source") == "pdf_page1" and e["path"] in cover_notes
+    ]
+
+
 def _published_count() -> int:
     """How many ebooks the manifest on disk lists; 0 when there is none to lose."""
     try:
@@ -1161,6 +1182,7 @@ def build_manifest(dry: bool = False) -> int:
         cover_notes=cover_notes,
     )
     needs_human_cover = build_needs_human_cover(ebooks, cover_notes)
+    text_page_covers = build_text_page_covers(ebooks, cover_notes)
     # The shelf is a snapshot that REPLACES the published one, so an unmounted
     # library would publish an empty shelf. Raises LibraryRefused.
     library_guard.check_rows("ebook shelf", len(ebooks), _published_count(), "EBOOK_MAX_SHRINK_PCT", 15.0)
@@ -1182,6 +1204,9 @@ def build_manifest(dry: bool = False) -> int:
         for e in needs_human_cover:
             print(f"[ebooks]     - {e['title']}  ({e['path']}) — {e['reason']}")
 
+    if text_page_covers:
+        print(f"[ebooks]   covers for the weekly look: {len(text_page_covers)}")
+
     if dry:
         for e in ebooks[:10]:
             print(f"    [{e['source']:8}] {e['title']}  —  {e['author']}")
@@ -1199,6 +1224,8 @@ def build_manifest(dry: bool = False) -> int:
         # "nothing is waiting on a person", which is what makes a silent cover
         # gap impossible on any manifest this script writes.
         "needs_human_cover": needs_human_cover,
+        # Names files, so it stays inside the gated manifest like the list above.
+        "text_page_covers": text_page_covers,
     }
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)

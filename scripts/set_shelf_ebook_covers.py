@@ -9,7 +9,8 @@ An entry is matched to its manifest row by FOLDER: 04-ebook-hardlinks.sh on the
 Shelf box names it <Author>/<file name without extension>, the same author
 folder and file name the manifest row's `path` carries.
 
-* Only blanks are filled. An existing cover, hand-set ones included, is kept.
+* Only blanks are filled. An existing cover, hand-set ones included, is kept,
+  except the ones named with --replace "Author/File name" (the weekly cover look).
 * Shelf fetches the picture itself from the public covers host, so this must
   run after the covers upload (STEP 5.7). Those object names are hashes, so no
   ebook title reaches a public host.
@@ -30,7 +31,7 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, FrozenSet, List, Optional, Tuple
 
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -49,7 +50,7 @@ def covers_by_folder(rows: List[Dict]) -> Dict[str, str]:
     return {r["path"].rsplit(".", 1)[0]: r["cover_url"] for r in rows if r.get("cover_url")}
 
 
-def plan(items: List[Dict], covers: Dict[str, str]) -> Tuple[List[Tuple[str, str, str]], List[str], int]:
+def plan(items: List[Dict], covers: Dict[str, str], replace: FrozenSet[str] = frozenset()) -> Tuple[List[Tuple[str, str, str]], List[str], int]:
     """(to set as (item id, folder, url), blank folders with no cover, already covered)."""
     todo: List[Tuple[str, str, str]] = []
     unmatched: List[str] = []
@@ -57,10 +58,10 @@ def plan(items: List[Dict], covers: Dict[str, str]) -> Tuple[List[Tuple[str, str
     for item in items:
         if shelf.is_missing(item):
             continue
-        if (item.get("media") or {}).get("coverPath"):
+        folder = (item.get("relPath") or "").replace("\\", "/")
+        if (item.get("media") or {}).get("coverPath") and folder not in replace:
             had += 1
             continue
-        folder = (item.get("relPath") or "").replace("\\", "/")
         if folder in covers:
             todo.append((item["id"], folder, covers[folder]))
         else:
@@ -71,6 +72,8 @@ def plan(items: List[Dict], covers: Dict[str, str]) -> Tuple[List[Tuple[str, str
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true", help="print what would change, write nothing")
+    ap.add_argument("--replace", action="append", default=[], metavar="AUTHOR/FILE NAME",
+                    help="also re-set this entry's existing cover (repeatable)")
     args = ap.parse_args(argv)
 
     missing = [v for v in REQUIRED_ENV if not os.getenv(v)]
@@ -90,7 +93,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     except Exception as e:  # noqa: BLE001 — one named line, not a traceback
         say(f"[ERROR] Shelf could not be read: {type(e).__name__}: {e}")
         return 1
-    todo, unmatched, had = plan(items, covers)
+    todo, unmatched, had = plan(items, covers, frozenset(args.replace))
+    unknown = sorted(set(args.replace) - {folder for _, folder, _ in todo})
+    if unknown:
+        say(f"[ERROR] --replace names no Shelf entry with a known cover: {', '.join(unknown)}")
+        return 1
 
     done = failed = 0
     for item_id, folder, url in todo:
