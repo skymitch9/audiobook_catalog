@@ -911,8 +911,8 @@ def test_the_pdf_gate_refuses_a_title_page_with_a_small_logo(tmp_path):
 @requires_pymupdf
 def test_the_pdf_gate_refuses_a_scan_of_a_printed_page(tmp_path):
     # ⚠️ Image-dominant AND textless — structurally a cover. Only the pixel
-    # probe (mostly paper, no colour) catches it, and with no AI rung
-    # configured an ambiguous page is REFUSED rather than guessed at.
+    # probe (mostly paper, no colour) catches it,
+    # so the log can say it is not one.
     p = make_pdf(tmp_path / "b.pdf", [{"image": scanned_text_png()}])
     verdict, reason = verdict_for(p)
     assert verdict != "cover", reason
@@ -926,13 +926,32 @@ def test_the_pdf_gate_refuses_a_blank_first_page(tmp_path):
 
 
 @requires_pymupdf
-def test_a_refused_pdf_stages_nothing_and_says_why(tmp_path):
+def test_a_page_that_is_no_cover_is_used_anyway_and_the_log_says_so(tmp_path):
+    # Owner, 2026-12-29: "we need 100% covers".
     p = make_pdf(tmp_path / "b.pdf", [{"text": "Chapter One. " * 200}])
     covers = tmp_path / "covers" / "ebooks"
     key, reason = bem.stage_pdf_cover(p, covers)
-    assert key is None
-    assert "text page" in reason  # NAMED, never a bare None
-    assert not covers.exists()  # and nothing written
+    assert key and (covers / key.split("/", 1)[1]).exists()
+    assert "text page" in reason and "used anyway" in reason
+
+
+@requires_pymupdf
+def test_a_blank_first_page_gives_way_to_the_first_page_with_something_on_it(tmp_path):
+    art = make_pdf(tmp_path / "art.pdf", [{"image": cover_png()}])
+    p = make_pdf(tmp_path / "b.pdf", [{}, {}, {"image": cover_png()}])
+    covers = tmp_path / "covers" / "ebooks"
+    key, reason = bem.stage_pdf_cover(p, covers)
+    assert key == bem.stage_pdf_cover(art, covers)[0]  # page 3's picture, not white paper
+    assert "page 3" in reason
+
+
+@requires_pymupdf
+def test_a_pdf_that_is_blank_throughout_stages_nothing_and_says_why(tmp_path):
+    p = make_pdf(tmp_path / "b.pdf", [{}, {}])
+    covers = tmp_path / "covers" / "ebooks"
+    key, reason = bem.stage_pdf_cover(p, covers)
+    assert key is None and "blank" in reason  # NAMED, never a bare None
+    assert not covers.exists()
 
 
 @requires_pymupdf
@@ -959,22 +978,15 @@ def test_a_corrupt_pdf_is_a_named_refusal_not_a_crash(tmp_path):
     assert key is None and reason
 
 
-def test_the_ai_rung_is_skipped_when_no_key_is_configured(monkeypatch):
-    # ⚠️ Rung (b) is optional and UNCONFIGURED here. The contract is that its
-    # absence refuses the ambiguous page rather than crashing or guessing.
-    monkeypatch.delenv(bem.AI_COVER_KEY_ENV, raising=False)
-    assert bem.ai_cover_verdict(b"\xff\xd8\xff\xe0not-really-a-jpeg") is None
-
-
 # --------------------------------------------------------------------------- #
 # The four the owner approved, against the REAL files
 # --------------------------------------------------------------------------- #
 
 APPROVED_PDFS = [
-    "Brandon Sanderson/mistborn_adventuregame.pdf",
-    "Brandon Sanderson/mistborn_alloyoflaw.pdf",
-    "Brandon Sanderson/mistborn_terris_wroughtofcopper.pdf",
-    "Brandon Sanderson/SL001_Stormlight_Handbook_digital.pdf",
+    "Brandon Sanderson/Mistborn Adventure Game.pdf",
+    "Brandon Sanderson/Mistborn Adventure Game, Alloy of Law.pdf",
+    "Brandon Sanderson/Mistborn Adventure Game, Terris Wrought of Copper.pdf",
+    "Brandon Sanderson/Stormlight Handbook.pdf",
 ]
 
 
@@ -1047,16 +1059,16 @@ def test_the_manifest_publishes_the_list_even_when_empty(build_env):
 
 
 @requires_pymupdf
-def test_a_refused_pdf_reaches_the_published_list_by_name(build_env):
+def test_a_pdf_with_no_usable_page_reaches_the_published_list_by_name(build_env):
     root, out, _covers, _catalog = build_env
-    make_pdf(root / "Author Folder" / "manual.pdf", [{"text": "Chapter One. " * 200}])
+    make_pdf(root / "Author Folder" / "manual.pdf", [{}])
     assert bem.build_manifest() == 0
     payload = _written(out)
     (row,) = payload["ebooks"]
     assert row["cover_url"] is None and row["cover_source"] is None
     (named,) = payload[bem.NEEDS_HUMAN_COVER_KEY]
     assert named["path"] == "Author Folder/manual.pdf"
-    assert "text page" in named["reason"]
+    assert "blank" in named["reason"]
 
 
 @requires_pymupdf

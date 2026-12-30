@@ -207,7 +207,7 @@ def estate(tmp_path, monkeypatch):
 
     for name in ("_run_drive_pull", "upload_file_to_drive", "create_drive_folder", "save_manifest",
                  "_sync_ebook_shelf", "_push_estate_index", "_run_drive_parity", "_run_shelf_collections",
-                 "_run_author_images", "_run_estate_steps", "_push_pending_commits"):
+                 "_run_author_images", "_run_shelf_ebook_covers", "_run_estate_steps", "_push_pending_commits"):
         record(sync, name)
     record(sync.proc_tree, "run", subprocess.CompletedProcess([], 0, "M site/catalog.csv", ""))
     record(audit_new_purchases, "run_audit")

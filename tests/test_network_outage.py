@@ -396,8 +396,7 @@ def test_the_claude_client_says_how_long_it_waits_and_how_often_it_tries():
         for node, name in _calls(rel):
             if name == "anthropic.Anthropic":
                 clients[rel] = {k.arg: k.value.value for k in node.keywords if isinstance(k.value, ast.Constant)}
-    assert set(clients) == {"app/tools/extract_chapters.py", "app/tools/fetch_content_warnings.py",
-                            "scripts/build_ebook_manifest.py"}
+    assert set(clients) == {"app/tools/extract_chapters.py", "app/tools/fetch_content_warnings.py"}
     for rel, kw in clients.items():
         assert 0 < kw.get("timeout", 0) <= 300 and kw.get("max_retries") in (0, 1), rel
 

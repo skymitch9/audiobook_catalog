@@ -694,6 +694,7 @@ def test_every_publishing_script_run_by_hand_has_the_gate():
 
     for rel in ("scripts/upload_covers_r2.py", "scripts/upload_ebooks_r2.py", "scripts/publish_ebooks_manifest.py",
                 "scripts/drive_role_parity.py", "scripts/sync_shelf_collections.py", "scripts/set_author_images.py",
+                "scripts/set_shelf_ebook_covers.py",
                 "app/index_push.py"):
         tail = (PROJECT_ROOT / rel).read_text(encoding="utf-8").split('if __name__ == "__main__":')[-1]
         assert "active_writer.require_cli(" in tail, rel

@@ -2020,6 +2020,9 @@ def _run_pipeline_body(
             _run_shelf_collections()
             # STEP 8c — author covers: a cycle that failed to set one retries.
             _run_author_images()
+            # STEP 8d — ebook covers: Shelf links a new file up to an hour after
+            # the run that published it, so the next idle cycle is what fills it.
+            _run_shelf_ebook_covers()
             # STEP 9 — the estate docs snapshot, on the IDLE path for a
             # stronger reason still than parity's: docs have nothing to do with
             # books, and the days nobody buys an audiobook are precisely the
@@ -2342,6 +2345,9 @@ def _run_pipeline_body(
 
         # STEP 8c — shelf author covers (fills blanks, prunes empty records).
         _run_author_images()
+
+        # STEP 8d — shelf ebook covers (fills blanks from the ebook manifest).
+        _run_shelf_ebook_covers()
 
         # STEP 9 — the estate docs snapshot (GABI docs assistant, phase 5).
         # Genuinely last: nothing in this cycle is a precondition for it and
@@ -3377,6 +3383,36 @@ def _run_author_images() -> None:
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:] or ["no output"]
         print(f"  [WARN] Author covers failed (exit {proc.returncode}): {tail[0]}")
+
+
+SHELF_EBOOK_COVERS_SCRIPT = PROJECT_ROOT / "scripts" / "set_shelf_ebook_covers.py"
+SHELF_EBOOK_COVERS_TIMEOUT_S = 900
+
+
+def _run_shelf_ebook_covers() -> None:
+    """STEP 8d — give every Shelf ebook without a cover the one the ebook site
+    shows. Shelf finds none in a PDF by itself. Owner ask 2026-12-29: "we need
+    100% covers". Soft and never raises; it never overwrites a cover."""
+    import subprocess
+
+    print("\n[STEP 8d] Shelf ebook covers...")
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        proc = proc_tree.run(
+            [sys.executable, str(SHELF_EBOOK_COVERS_SCRIPT)],
+            cwd=str(PROJECT_ROOT), env=env, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=SHELF_EBOOK_COVERS_TIMEOUT_S,
+        )
+    except Exception as e:  # noqa: BLE001 — independent failure domain
+        print(f"  [WARN] Shelf ebook covers did not run: {e}")
+        return
+    for line in (proc.stdout or "").splitlines():
+        if line.startswith(("  ", "[ERROR]")):
+            print(f"  | {line.strip()}")
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-1:] or ["no output"]
+        print(f"  [WARN] Shelf ebook covers failed (exit {proc.returncode}): {tail[0]}")
 
 
 def _run_drive_parity(label: str = "[STEP 8] Drive ⇄ role parity (report + auto-apply role→Drive)") -> None:

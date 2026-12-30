@@ -65,17 +65,11 @@ Each row carries `cover_url` (absolute, or null) and `cover_source`:
     pipeline makes no network call and a dead upstream link cannot blank a
     cover already in the bucket.
   - `'pdf_page1'` — a PDF's own page 1, RENDERED (PyMuPDF) and staged through
-    the same sha256/downscale/upload path as an EPUB cover. Owner approval,
-    2026-08-17: "Apply and make it automatic but we need to check that first
-    page ... make sure it's an image or at least some kind of cover page and
-    not just a chapter or some huge block of text."
-    ⚠️ **Gated, and the gate is the feature.** `classify_cover_page` reads
-    page 1's text length, its union image coverage, and its ink and colour
-    fractions, and only a page that is image-dominant, near-textless and
-    actually inked is rendered. A chapter page, a legal page, or a SCAN of a
-    printed page is refused. An ambiguous middle case is refused too, unless
-    an optional Claude vision check is configured (it is not, on this machine
-    — see `AI_COVER_KEY_ENV`). ⚠️ It never overwrites a sibling-audiobook
+    the same sha256/downscale/upload path as an EPUB cover. Always used when
+    nothing above resolved a cover (owner, 2026-12-29: "we need 100% covers");
+    a blank page 1 gives way to the first page with anything on it. The
+    likeness check behind the log line (`classify_cover_page`) no longer
+    refuses anything. ⚠️ It never overwrites a sibling-audiobook
     cover: 26 of this library's 30 PDFs are covered that way already.
   - `null` — the page renders its typographic spine placeholder. ⚠️ For a
     `.pdf` only: **every EPUB must resolve a cover**, enforced by
@@ -267,26 +261,10 @@ PDF_SATURATION_LEVEL = 29             # max-min >= this counts as coloured
 # The rendered cover. 1600px on the longest side matches DOWNSCALE_RUNGS[0], so
 # a PDF cover and an EPUB cover land at the same page weight; anything over the
 # cap still falls through `downscale_cover` like every other cover here.
+PDF_COVER_PAGES_TRIED = 5  # how far past a blank page 1 to look for a cover
+PDF_BLANK_INK_MAX = 0.002  # less ink than this, with no text or image, is blank
 PDF_RENDER_LONGEST_PX = 1600
 PDF_RENDER_JPEG_QUALITY = 85
-
-# The optional AI rung, for the AMBIGUOUS middle only (see `classify_cover_page`).
-#
-# ⚠️ NOT CONFIGURED on this machine, checked 2026-08-17: `.env` and
-# `.env.example` name no Anthropic key (ROOT_DIR, GITHUB_TOKEN, HARDCOVER_TOKEN,
-# DOESTHEDOGDIE_API_KEY, PIPELINE_TRIGGER_TOKEN, LIBRARY_MAPPING_TOKEN,
-# POLL_SYNC_TOKEN ... and no ANTHROPIC_*). So the rung is skipped and every
-# ambiguous page-1 is REFUSED by name. To turn it on, add ANTHROPIC_API_KEY to
-# `.env` — `app.config` already calls load_dotenv() at import.
-#
-# ⚠️ Deliberately keyed on an EXPLICIT env var rather than a bare Anthropic()
-# client. The SDK would also resolve an `ant auth login` profile from the
-# owner's home directory, which would make an UNATTENDED pipeline (three runs a
-# day) silently spend his personal credits. An unattended job gets an explicit
-# key or it gets nothing.
-AI_COVER_KEY_ENV = "ANTHROPIC_API_KEY"
-AI_COVER_MODEL = "claude-haiku-4-5"  # the cheapest vision-capable model
-AI_COVER_PROBE_DPI = 72              # ~600px — plenty for "cover or text page?"
 
 _COVER_EXT_BY_MEDIA_TYPE = {
     "image/jpeg": ".jpg",
@@ -684,17 +662,15 @@ def stage_epub_cover(epub_path: Path, covers_dir: Path) -> str | None:
 
 
 # ---------------------------------------------------------------------------
-# Covers, source 2b: the PDF's own page 1, rendered — BEHIND A LIKENESS GATE
+# Covers, source 2b: the PDF's own first page, rendered
 #
-# Owner approval, 2026-08-17: "Apply and make it automatic but we need to check
-# that first page ... make sure it's an image or at least some kind of cover
-# page and not just a chapter or some huge block of text."
-#
-# So this is not "render page 1". It is "render page 1 IF page 1 looks like a
-# cover, and otherwise say so by name". A refused PDF stays coverless and lands
-# in the manifest's `needs_human_cover` list; a text page is NEVER shipped as
-# a cover. See the threshold block near the top of this file for the measured
-# ground truth the numbers are tuned against.
+# Owner, 2026-12-29: "we need 100% covers". That replaces the 2026-08-17 rule
+# ("make sure it's an image or at least some kind of cover page and not just a
+# chapter or some huge block of text"), under which a refused PDF stayed
+# coverless. Now page 1 is always used, or the first page with anything on it
+# when page 1 is blank. The likeness check still runs, for the log only. Only a
+# PDF that cannot be opened, or is blank throughout, lands in the manifest's
+# `needs_human_cover` list. A hand-placed override still wins over the render.
 # ---------------------------------------------------------------------------
 def page_cover_signals(page) -> dict:
     """The four gate signals for one PyMuPDF page.
@@ -795,14 +771,20 @@ def _page_pixel_signals(page) -> tuple[float | None, float | None]:
         im.close()
 
 
+def page_is_blank(signals: dict) -> bool:
+    """Nothing on the page: no text, no image, no ink. An unmeasured ink
+    fraction counts as none, so without Pillow the text and images decide."""
+    return (not signals["text_chars"] and not signals["image_coverage"]
+            and (signals["ink_fraction"] or 0) < PDF_BLANK_INK_MAX)
+
+
 def classify_cover_page(signals: dict) -> tuple[str, str]:
     """('cover' | 'text' | 'ambiguous', a human-readable reason).
 
     The reason is not decoration — it is what lands in the manifest's
     `needs_human_cover` list and in the build log, so a person can see WHY a
-    PDF was refused without re-deriving it. "1 book was refused" without
-    saying which page looked like what is the failure this string exists to
-    prevent.
+    PDF's cover looks the way it does. Since 2026-12-29 the verdict no longer
+    decides WHETHER the page is used, only what the log says about it.
     """
     chars = signals["text_chars"]
     cov = signals["image_coverage"]
@@ -833,83 +815,8 @@ def classify_cover_page(signals: dict) -> tuple[str, str]:
     if chars <= PDF_COVER_TEXT_MAX_CHARS and cov >= PDF_IMAGE_COVERAGE_MIN and pixel_ok:
         return "cover", f"page 1 looks like a cover — {shape}"
 
-    # 4. Everything else. Refused unless the AI rung is configured and agrees.
+    # 4. Everything else.
     return "ambiguous", f"page 1 is ambiguous — {shape}"
-
-
-def ai_cover_verdict(jpeg_bytes: bytes) -> bool | None:
-    """True/False from one Claude vision call, or None when the rung is off.
-
-    ⚠️ Rung (b) of the gate, and OPTIONAL BY DESIGN: it is consulted only for
-    the ambiguous middle, never for a page the deterministic rung already
-    settled. `AI_COVER_KEY_ENV` is unset on this machine, so in practice this
-    returns None and the caller refuses the page by name — which is the safe
-    direction, and the whole reason the deterministic rung is tuned to leave
-    the middle small.
-
-    Never raises: no key, no SDK, no network, a malformed answer — all None.
-    """
-    import os
-
-    key = (os.environ.get(AI_COVER_KEY_ENV) or "").strip()
-    if not key:
-        return None
-    try:
-        import base64
-
-        import anthropic
-    except ImportError:
-        print("[ebooks] [WARN] anthropic SDK not installed — AI cover check skipped")
-        return None
-
-    try:
-        client = anthropic.Anthropic(api_key=key, timeout=60, max_retries=1)
-        response = client.messages.create(
-            model=AI_COVER_MODEL,
-            max_tokens=16,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "image",
-                            "source": {
-                                "type": "base64",
-                                "media_type": "image/jpeg",
-                                "data": base64.standard_b64encode(jpeg_bytes).decode("ascii"),
-                            },
-                        },
-                        {
-                            "type": "text",
-                            "text": (
-                                "Is this a book or product COVER (title art, front jacket), "
-                                "or an INTERIOR text page (a chapter, contents, copyright or "
-                                "legal page, or a scan of printed text)? "
-                                "Answer with exactly one word: COVER or INTERIOR."
-                            ),
-                        },
-                    ],
-                }
-            ],
-        )
-    except Exception as e:  # noqa: BLE001 — a cover check must never break the build
-        print(f"[ebooks] [WARN] AI cover check failed ({type(e).__name__}: {e})")
-        return None
-
-    # ⚠️ Check stop_reason before reading content: a refusal returns HTTP 200
-    # with an empty content list, and content[0] would IndexError.
-    if getattr(response, "stop_reason", None) == "refusal":
-        print("[ebooks] [WARN] AI cover check was refused — treating as unavailable")
-        return None
-    answer = " ".join(
-        b.text for b in response.content if getattr(b, "type", None) == "text"
-    ).strip().upper()
-    if answer.startswith("COVER"):
-        return True
-    if answer.startswith("INTERIOR"):
-        return False
-    print(f"[ebooks] [WARN] AI cover check gave an unusable answer ({answer!r})")
-    return None
 
 
 def render_pdf_page(page, longest_px: int, quality: int) -> bytes | None:
@@ -944,22 +851,18 @@ def stage_pdf_cover(pdf_path: Path, covers_dir: Path) -> tuple[str | None, str]:
                 return None, "PDF is password-protected"
             if doc.page_count < 1:
                 return None, "PDF has no pages"
-            page = doc[0]
-            signals = page_cover_signals(page)
+            for number in range(min(doc.page_count, PDF_COVER_PAGES_TRIED)):
+                page = doc[number]
+                signals = page_cover_signals(page)
+                if not page_is_blank(signals):
+                    break
+            else:
+                return None, f"the first {number + 1} page(s) are blank"
             verdict, reason = classify_cover_page(signals)
-
-            if verdict == "ambiguous":
-                probe = render_pdf_page(page, 600, 80)
-                said_cover = ai_cover_verdict(probe) if probe else None
-                if said_cover is True:
-                    verdict = "cover"
-                    reason += " — AI vision check says cover"
-                elif said_cover is False:
-                    return None, reason + " — AI vision check says interior page"
-                else:
-                    return None, reason + " — no AI check available, so refused"
+            if number:
+                reason = reason.replace("page 1", f"page {number + 1} (first page with anything on it)", 1)
             if verdict != "cover":
-                return None, reason
+                reason += " — used anyway, every book gets a cover"
 
             data = render_pdf_page(page, PDF_RENDER_LONGEST_PX, PDF_RENDER_JPEG_QUALITY)
     except Exception as e:  # noqa: BLE001 — step 1b's soft-fail stance is sacred
