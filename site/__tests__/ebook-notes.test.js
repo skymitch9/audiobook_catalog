@@ -218,8 +218,6 @@ describe('renderEbookNotes', () => {
 
     expect(el.textContent).toContain('Animal death');
     expect(el.textContent).toContain('added by Bob Brown');
-    // ...and the provenance line names the title it looked under.
-    expect(el.querySelector('.eb-notes-prov').textContent).toContain(AUDIO_TITLE);
   });
 
   it('does NOT find a note filed under the ebook’s own title — the silent-silo case', async () => {
@@ -286,11 +284,12 @@ describe('renderEbookNotes', () => {
     expect(el.querySelector('.eb-notes-add')).toBeNull();
   });
 
-  it('names the beside-but-unmatched class in words rather than implying a match', async () => {
+  it('an ebook only FILED beside an audiobook keeps its own notes', async () => {
+    await addUserWarning(fakeDb, bookBesideButUnmatched.title, 'Its own', bob);
     const el = slot();
     await renderEbookNotes(fakeDb, el, bookBesideButUnmatched, { session: jane });
     await new Promise((r) => setTimeout(r, 0));
-    expect(el.querySelector('.eb-notes-prov').textContent).toContain('not matched');
+    expect(el.textContent).toContain('Its own');
   });
 
   it('an unreachable published file leaves the reader notes standing', async () => {
@@ -300,6 +299,6 @@ describe('renderEbookNotes', () => {
     await renderEbookNotes(fakeDb, el, bookEbookOnly, { session: jane });
     await new Promise((r) => setTimeout(r, 0));
     expect(el.textContent).toContain('Spiders');
-    expect(el.textContent).toContain('could not be reached');
+    expect(el.textContent).toContain('Couldn’t load published notes');
   });
 });

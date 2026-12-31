@@ -224,7 +224,6 @@ h1{
   font-size:2.6em;letter-spacing:-.01em;color:var(--ink);line-height:1.1;
 }
 h1 .tail{color:var(--accent)}
-.tagline{margin-top:2px;color:var(--ink-faint);font-style:italic;font-size:.95em}
 
 /* Controls */
 .controls-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center;
@@ -393,7 +392,6 @@ h1 .tail{color:var(--accent)}
   color:var(--caution);font-size:.72em;letter-spacing:.04em;font-style:italic;
   font-family:var(--sans);cursor:help;
 }
-.eb-folder{color:var(--ink-faint);font-size:.78em;font-family:var(--mono)}
 .eb-audio-link{
   display:inline-block;margin-top:14px;font-family:var(--sans);font-size:.9em;
   color:var(--accent);text-decoration:none;border-bottom:1px solid var(--rule);
@@ -426,14 +424,6 @@ h1 .tail{color:var(--accent)}
   letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);
 }
 .eb-notes-status{color:var(--ink-faint);margin:6px 0 2px;font-style:italic}
-/* Provenance: WHICH title these notes were looked up under. Never decoration —
-   a subtitle-extension join can pull a sibling volume's notes, and saying so
-   costs one line (the same rule the library's panel follows). */
-.eb-notes-prov{
-  color:var(--ink-faint);font-size:.92em;margin:2px 0 6px;
-  border-left:2px solid var(--rule);padding-left:8px;
-}
-.eb-notes-prov em{color:var(--ink);font-style:italic}
 .eb-notes-list{margin:4px 0 6px;padding-left:18px;color:var(--ink)}
 .eb-notes-list li{margin:2px 0;font-family:var(--serif);font-size:1.02em}
 .eb-notes-by{color:var(--ink-faint);font-size:.82em;font-family:var(--sans)}
@@ -512,7 +502,6 @@ h1 .tail{color:var(--accent)}
   border:1px solid var(--rule);border-radius:14px;text-align:center;
   box-shadow:0 1px 0 var(--rule)}
 #eb-gate h2{margin:0 0 10px;font-family:var(--serif);font-size:1.35rem;color:var(--ink);font-weight:600}
-#eb-gate p{margin:0 0 18px;color:var(--ink-faint);line-height:1.55;font-size:.95rem}
 /* `text-decoration:none` because this class dresses a <button> AND (since the
    dev-lane curtain, 2026-08-17) an <a>, and an underlined pill looks broken. */
 #eb-gate .eb-gate-act{display:inline-block;padding:10px 20px;border:0;border-radius:9px;
@@ -585,7 +574,6 @@ h1 .tail{color:var(--accent)}
     <div class="masthead-id">
       <a class="eyebrow" href="https://heygabi.ai">heygabi.ai</a>
       <h1>Ebooks<span class="tail">.</span></h1>
-      <div class="tagline">The household&#x27;s shared shelf</div>
     </div>
     <div id="identity-bar"></div>
   </div>
@@ -597,8 +585,7 @@ h1 .tail{color:var(--accent)}
        button itself ships hidden and nothing decisive renders until the auth
        state resolves — or the 8s backstop fires for a blocked gstatic. -->
   <div id="eb-gate">
-    <h2 id="eb-gate-title">The shelf is closed</h2>
-    <p id="eb-gate-why">Checking your sign-in…</p>
+    <h2 id="eb-gate-title">Checking your sign-in…</h2>
     <button type="button" class="eb-gate-act" id="eb-gate-signin" hidden>Sign in with Google</button>
     <!-- THE DEV-LANE CURTAIN's way out, and the ONE absolute link on this page.
          Everything else here is relative so the /dev/ lane loads dev copies —
@@ -606,11 +593,11 @@ h1 .tail{color:var(--accent)}
          `ebooks` would send a curtained reader straight back to the page that
          just curtained them. Ships hidden; only site/dev-lane.js's verdict
          reveals it, and never on a promoted page. -->
-    <a class="eb-gate-act" id="eb-gate-prod" href="https://ebooks.heygabi.ai" hidden>Go to the regular shelf</a>
+    <a class="eb-gate-act" id="eb-gate-prod" href="https://ebooks.heygabi.ai" hidden>Go to ebooks</a>
   </div>
 
   <div class="controls-row" id="eb-controls" hidden>
-    <input id="eb-search" type="search" placeholder="Search title, author, filename..." aria-label="Search ebooks" />
+    <input id="eb-search" type="search" placeholder="Search ebooks…" aria-label="Search ebooks" />
     <select id="eb-sort" aria-label="Sort ebooks">
       <option value="title">Sort by Title</option>
       <option value="author">Sort by Author</option>
@@ -623,7 +610,7 @@ h1 .tail{color:var(--accent)}
          out of the format chips - until this is ticked. The preference sticks
          (localStorage), because someone who wants the PDFs wants them every
          visit, not once. -->
-    <label class="eb-toggle" for="eb-show-pdfs" title="PDFs are household documents and game handbooks rather than books; hidden by default.">
+    <label class="eb-toggle" for="eb-show-pdfs">
       <input type="checkbox" id="eb-show-pdfs" />
       <span>Show PDFs<span id="eb-pdf-count"></span></span>
     </label>
@@ -634,30 +621,13 @@ h1 .tail{color:var(--accent)}
   <div id="eb-list" class="eb-shelf" role="list" hidden></div>
 
   <div class="eb-footer">
-    <!-- ⚠️ TRIMMED 2026-08-18 on the owner's standing order ("Let's trim text
-         like this all over each of the sites. Only keep what's mandatory and
-         keep all the text short and useful"). What went was the explainer —
-         that these are the household's own files, shelved from the library,
-         riding the same pool as the rest of the estate. The masthead's
-         eyebrow already says heygabi.ai and the tagline already says "the
-         household's shared shelf", so it was saying a third time what the top
-         of the page says twice.
-         ⚠️ "Read in the browser — nothing is downloaded." survived THAT trim
-         as a cost/capability disclosure, with a note here saying "Do not grow
-         this paragraph back".
-         🔴 CUT 2026-09-07 anyway, and deliberately: the owner was shown this
-         exact caveat with audit item 161 and answered "Yes apply" to every CUT
-         under the "less grey paragraphs" rule. The claim is made a third time
-         on /read and in the player footer, and the card's own button says
-         "Read". The reasoning it used to carry lives in
-         docs/info/ebooks-r2-ingest.md and ROLES.md §1e. The instruction still
-         stands in the other direction: do not grow it back without the owner
-         saying so. -->
+    <!-- A link and a date, no prose, by the owner's orders of 2026-08-18, 2026-09-07
+         and 2026-12-31. Do not grow it back without the owner saying so. -->
     <div>
-      Also in the pool: <a href="https://audiobooks.heygabi.ai">audiobooks &#x2192;</a>
+      <a href="https://audiobooks.heygabi.ai">Audiobooks &#x2192;</a>
     </div>
     <div style="margin-top:6px">
-      Manifest generated at: <span id="eb-generated">…</span>
+      Updated <span id="eb-generated">…</span>
     </div>
   </div>
 </div>
@@ -1090,7 +1060,7 @@ h1 .tail{color:var(--accent)}
     // read out of the file itself; 'filename' means they were parsed from
     // the file name and a person should treat them as provisional.
     var provisional = b.source === 'filename'
-      ? '<div><span class="eb-provisional" title="Title and author were parsed from the file name, not read from the file&#x27;s own metadata — treat them as provisional.">unverified metadata</span></div>'
+      ? '<div><span class="eb-provisional">unverified metadata</span></div>'
       : '';
     // "Also on audio" — rendered ONLY when a real audiobook resolves.
     //
@@ -1109,8 +1079,7 @@ h1 .tail{color:var(--accent)}
     // an actual row in site/catalog.csv. Searching it is guaranteed a row on
     // the other side, and its absence is guaranteed "there is no audiobook",
     // so the honest rendering of a miss is NO CONTROL AT ALL, not a link to an
-    // empty search. The "Filed under" meta row below still shows the folder —
-    // that fact is true and is a different claim.
+    // empty search.
     var audio = b.audiobook_title
       ? '<a class="eb-audio-link" href="https://audiobooks.heygabi.ai/#' +
           esc(new URLSearchParams({ q: String(b.audiobook_title) }).toString()) +
@@ -1138,7 +1107,6 @@ h1 .tail{color:var(--accent)}
         '<span class="k">Format</span><span class="v">' + esc(String(b.format || '').toUpperCase()) + '</span>' +
         (b.size_bytes ? '<span class="k">Size</span><span class="v mono">' + humanSize(b.size_bytes) + '</span>' : '') +
         (humanDate(b.modified) ? '<span class="k">Updated</span><span class="v">' + esc(humanDate(b.modified)) + '</span>' : '') +
-        (b.beside_audiobook ? '<span class="k">Filed under</span><span class="v"><span class="eb-folder">' + esc(b.beside_audiobook) + '</span></span>' : '') +
         editionsRow +
       '</div>';
     cardMediaEl.innerHTML = coverHtml(b);
@@ -1180,21 +1148,16 @@ h1 .tail{color:var(--accent)}
       var readLink = (fmt === 'pdf' || fmt === 'epub') && b.anchor ? shelfReadLinkForBook(b) : null;
       if (readLink) {
         read = '<a class="eb-read" href="' + esc(readLink.href) + '" target="_blank"' +
-          ' rel="noopener" title="' + esc(readLink.title) + '">' + esc(readLink.label) + ' &#x2197;</a>';
+          ' rel="noopener">' + esc(readLink.label) + ' &#x2197;</a>';
       }
     } else if ((fmt === 'pdf' || fmt === 'epub') && b.anchor) {
       var shelfLink = shelfLinkForBook(b);
       if (shelfLink) {
-        // ⚠️ The title attribute is where the Cloudflare Access warning lands
-        // on this page. The button is one word inside a "Read:" group, so
-        // there is no room for a sentence — but a person must never meet an
-        // unexplained Google sign-in, so the hover text says it, and "Native"
-        // sitting beside it is the door that needs no second sign-in.
         read = '<span class="eb-read-group">' +
           '<span class="eb-read-label">Read:</span>' +
           '<a class="eb-read-native" href="read?b=' + encodeURIComponent(b.anchor) + '">Native</a>' +
           '<a class="eb-read-shelf" href="' + esc(shelfLink.href) + '" target="_blank"' +
-          ' rel="noopener" title="' + esc(shelfLink.title) + '">Shelf</a>' +
+          ' rel="noopener">Shelf</a>' +
         '</span>';
       } else {
         read = '<a class="eb-read" href="read?b=' + encodeURIComponent(b.anchor) + '">Read &#x2192;</a>';
@@ -1248,7 +1211,7 @@ h1 .tail{color:var(--accent)}
             dlStatus.className = 'eb-download-status is-bad';
             dlStatus.textContent = (err && err.message)
               ? err.message
-              : 'The download did not start. That is a problem on our side or with the connection, not a decision about your account — try again, and tell Mitch if it keeps happening.';
+              : 'Download failed. Try again, then tell Mitch.';
           })
           .then(function () { dlBtn.disabled = false; });
       });
@@ -1466,7 +1429,7 @@ h1 .tail{color:var(--accent)}
       if (typeof window._ebBulkTbrHandler === 'function') {
         window._ebBulkTbrHandler(Array.from(_ebSelected));
       } else {
-        alert('Sign in with Google to use bulk TBR.');
+        alert('Sign in first');
       }
     });
   }
@@ -1545,7 +1508,7 @@ h1 .tail{color:var(--accent)}
     const token = await getIdToken(app);
     if (!token) {
       throw new Error(
-        'Your sign-in is no longer live, so the download could not be authorised. Reload the page and sign in again — nothing is wrong with your account.',
+        'You’re signed out. Reload and sign in.',
       );
     }
     let res;
@@ -1555,7 +1518,7 @@ h1 .tail{color:var(--accent)}
       });
     } catch (e) {
       throw new Error(
-        'The download could not be started because the server could not be reached. That is an outage or a connection problem, not a decision about your account — try again shortly.',
+        'Can’t reach the server. Try again soon.',
       );
     }
     if (!res.ok) {
@@ -1566,7 +1529,7 @@ h1 .tail{color:var(--accent)}
       } catch (e) { /* a body that is not JSON tells us nothing; fall through */ }
       throw new Error(
         detail ||
-          'The download was refused and the server did not say why. That is a fault on our side — tell Mitch, and mention which book you were opening.',
+          'Something broke on our side. Tell Mitch.',
       );
     }
     const blob = await res.blob();
@@ -1588,7 +1551,7 @@ h1 .tail{color:var(--accent)}
     // the click returns, and a revoked URL there is a download that silently
     // produces nothing.
     setTimeout(() => URL.revokeObjectURL(href), 60000);
-    return 'Sent to your downloads as “' + name + '”.';
+    return 'Downloaded';
   }
 
   // ── hand the plain script the canonical shelf join ───────────────────────
@@ -1624,20 +1587,18 @@ h1 .tail{color:var(--accent)}
 
   const gateEl = document.getElementById('eb-gate');
   const gateTitle = document.getElementById('eb-gate-title');
-  const gateWhy = document.getElementById('eb-gate-why');
   const gateBtn = document.getElementById('eb-gate-signin');
   const gateProd = document.getElementById('eb-gate-prod');
   const controlsEl = document.getElementById('eb-controls');
   const listEl = document.getElementById('eb-list');
 
-  /** Show one of the closed states. Every one says what happened, what it
-   *  needs and how to get it — never a bare status, never a raw body. */
-  function closed(title, why, opts) {
-    gateTitle.textContent = title;
-    gateWhy.textContent = why;
+  /** Show one of the closed states. Every one says what happened and what to
+   *  do, in one line — never a bare status, never a raw body. */
+  function closed(text, opts) {
+    gateTitle.textContent = text;
     gateBtn.hidden = !(opts && opts.signIn);
     // ⚠️ Only the dev curtain sets this. Every other closed state is reached on
-    // BOTH lanes, and offering "go to the regular shelf" to somebody already on
+    // BOTH lanes, and offering "Go to ebooks" to somebody already on
     // it would be a link to the page they are looking at.
     if (gateProd) gateProd.hidden = !(opts && opts.prod);
     gateEl.hidden = false;
@@ -1701,11 +1662,7 @@ h1 .tail{color:var(--accent)}
     canEnterShelf(db, app).then((ok) => _resolveShelfDoor(ok), () => _resolveShelfDoor(false));
   } catch (e) {
     console.warn('[ebooks] identity failed to initialise:', e);
-    closed(
-      'The shelf could not check your sign-in',
-      'Sign-in did not load, so the shelf cannot tell who you are. This is a loading problem on our side, not a decision about you — try a refresh, and if it keeps happening tell Mitch.',
-      {},
-    );
+    closed('Sign-in didn’t load. Refresh, or tell Mitch.');
   }
 
   // A blocked or very slow gstatic must not leave "Checking your sign-in…"
@@ -1714,11 +1671,7 @@ h1 .tail{color:var(--accent)}
   const backstop = setTimeout(() => {
     if (resolved) return;
     resolved = true;
-    closed(
-      'The shelf could not check your sign-in',
-      'Sign-in is taking too long to load. Try a refresh; if it keeps happening tell Mitch.',
-      {},
-    );
+    closed('Sign-in is slow. Refresh, or tell Mitch.');
   }, 8000);
 
   gateBtn.addEventListener('click', async () => {
@@ -1727,7 +1680,7 @@ h1 .tail{color:var(--accent)}
       await signInWithGoogle(app);
       await boot();
     } catch (e) {
-      gateWhy.textContent = 'Sign-in did not complete. Try again, or tell Mitch if it keeps failing.';
+      gateTitle.textContent = 'Sign-in failed. Try again.';
     }
     gateBtn.disabled = false;
   });
@@ -1739,11 +1692,7 @@ h1 .tail{color:var(--accent)}
     clearTimeout(backstop);
 
     if (!user || !user.uid) {
-      closed(
-        'The shelf is closed',
-        'These are the household’s own ebook files, so the shelf is not public. Sign in with Google and, if you have been given the ebook grant, it will fill in.',
-        { signIn: true },
-      );
+      closed('Sign in to see the ebooks', { signIn: true });
       return;
     }
 
@@ -1765,7 +1714,7 @@ h1 .tail{color:var(--accent)}
     //     `dev_access`) falls THROUGH and opens the shelf. An outage is not a
     //     permission decision, and nothing here has ever guarded a byte.
     if ((await devLaneVerdict(app)) === 'curtain') {
-      closed(DEV_CURTAIN.title, DEV_CURTAIN.why, { prod: true });
+      closed(DEV_CURTAIN.text, { prod: true });
       return;
     }
 
@@ -1786,11 +1735,7 @@ h1 .tail{color:var(--accent)}
     // the identical bug in site/reader.js.
     const token = await getIdToken(app);
     if (!token) {
-      closed(
-        'Your sign-in has lapsed',
-        'Sign in again and the shelf will fill in.',
-        { signIn: true },
-      );
+      closed('You’re signed out. Sign in again.', { signIn: true });
       return;
     }
     let res;
@@ -1799,11 +1744,7 @@ h1 .tail{color:var(--accent)}
     } catch (e) {
       // ⚠️ An outage is NOT a permission failure (§1e point 5). Mislabelling
       // it sends people asking for access they already hold.
-      closed(
-        'The shelf did not answer',
-        'The shelf’s server did not respond. This is an outage, not a permission decision — try again shortly.',
-        {},
-      );
+      closed('Can’t reach the shelf. Try again soon.');
       return;
     }
 
@@ -1812,7 +1753,7 @@ h1 .tail{color:var(--accent)}
       try {
         manifest = await res.json();
       } catch (e) {
-        closed('The shelf did not answer', 'The shelf’s answer was unreadable. Try a refresh; if it keeps happening tell Mitch.', {});
+        closed('Something broke on our side. Tell Mitch.');
         return;
       }
       opened(manifest);
@@ -1827,18 +1768,14 @@ h1 .tail{color:var(--accent)}
     const said = body && typeof body.detail === 'string' ? body.detail : null;
 
     if (res.status === 401) {
-      closed('The shelf is closed', said || 'Your sign-in has lapsed — sign in again.', { signIn: true });
+      closed(said || 'You’re signed out. Sign in again.', { signIn: true });
       return;
     }
     if (res.status === 403) {
-      closed('You do not have the ebook shelf yet', said || 'Ask Mitch to switch on “Ebooks” for your account.', {});
+      closed(said || 'Ebooks are closed to you. Ask Mitch.');
       return;
     }
-    closed(
-      'The shelf did not answer',
-      said || 'Something went wrong on the shelf’s server. Try again shortly.',
-      {},
-    );
+    closed(said || 'Something broke on our side. Try again soon.');
   }
 
   // A redirect sign-in lands back here; resolve it before asking who is live.
@@ -1856,7 +1793,7 @@ h1 .tail{color:var(--accent)}
     const session = getSession();
 
     if (!uid || !session) {
-      alert('Sign in with Google to add books to your TBR.');
+      alert('Sign in first');
       if (tbrBtn) tbrBtn.disabled = false;
       return;
     }
@@ -1888,7 +1825,7 @@ h1 .tail{color:var(--accent)}
 
     if (progress) {
       progress.textContent = failed > 0
-        ? `Done \u2014 ${failed} of ${titles.length} failed.`
+        ? `${failed} of ${titles.length} didn\u2019t save. Try again.`
         : `Added ${titles.length} to your TBR!`;
       setTimeout(() => { if (progress) progress.textContent = ''; }, 4000);
     }

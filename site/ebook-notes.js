@@ -230,39 +230,19 @@ export async function renderEbookNotes(db, slotEl, book, opts) {
     // No title to key on is not an empty shelf of notes — it is a book this
     // feature cannot address, and saying nothing would look like "no notes".
     slotEl.appendChild(el('div', 'eb-notes-empty', db
-      ? 'This file has no title to file content notes under.'
-      : 'Content notes could not load — sign-in did not initialise.'));
+      ? 'No content notes'
+      : 'Content notes didn’t load. Refresh.'));
     return;
   }
 
   slotEl.appendChild(el('h3', 'eb-notes-h', 'Content notes'));
 
   const publishedBox = el('div', 'eb-notes-pub');
-  publishedBox.appendChild(el('div', 'eb-notes-status', 'Checking published sources…'));
+  publishedBox.appendChild(el('div', 'eb-notes-status', 'Checking…'));
   slotEl.appendChild(publishedBox);
 
   const readerBox = el('div', 'eb-notes-reader');
   slotEl.appendChild(readerBox);
-
-  // ⚠️ The panel NAMES THE TITLE IT LOOKED UNDER whenever that is not the
-  // title on the card. Some joins match by subtitle extension, so the notes
-  // may belong to the audiobook edition rather than this exact file, and
-  // provenance-in-words costs no branch. (Same rule the library's panel and
-  // OtherVersions follow.)
-  if (key.keying === 'audiobook' && key.audiobookTitle !== key.ownTitle) {
-    const prov = el('div', 'eb-notes-prov');
-    prov.appendChild(document.createTextNode('Shared with the audiobook catalog’s '));
-    prov.appendChild(el('em', null, '“' + key.audiobookTitle + '”'));
-    prov.appendChild(document.createTextNode('.'));
-    slotEl.appendChild(prov);
-  } else if (key.keying === 'beside') {
-    slotEl.appendChild(el(
-      'div',
-      'eb-notes-prov',
-      'Filed beside an audiobook, but not matched to one — these notes are this '
-      + 'file’s own.',
-    ));
-  }
 
   renderReaderNotes();
   renderPublished();
@@ -274,21 +254,21 @@ export async function renderEbookNotes(db, slotEl, book, opts) {
     if (map === null) {
       // An outage is not an answer about the book. Say which it is.
       publishedBox.appendChild(el('div', 'eb-notes-status',
-        'Published sources could not be reached just now.'));
+        'Couldn’t load published notes'));
       return;
     }
     if (found.state === 'unknown') {
       publishedBox.appendChild(el('div', 'eb-notes-status',
-        'Published sources have not been checked for this one yet.'));
+        'Not checked yet'));
       return;
     }
     if (found.state === 'clean') {
       publishedBox.appendChild(el('div', 'eb-notes-status',
-        'Published sources checked — none listed.'));
+        'None found'));
       return;
     }
     publishedBox.appendChild(el('div', 'eb-notes-status',
-      'From published sources (' + found.warnings.length + '):'));
+      'Published (' + found.warnings.length + ')'));
     const ul = el('ul', 'eb-notes-list');
     found.warnings.forEach((w) => {
       const li = el('li', null);
@@ -313,14 +293,14 @@ export async function renderEbookNotes(db, slotEl, book, opts) {
       // Offline, rules refusal, anything: the reader half simply says so.
       readerBox.textContent = '';
       readerBox.appendChild(el('div', 'eb-notes-status',
-        'Readers’ notes could not be loaded just now.'));
+        'Couldn’t load readers’ notes'));
       return;
     }
     readerBox.textContent = '';
 
     if (notes.length) {
       readerBox.appendChild(el('div', 'eb-notes-status',
-        'From readers here (' + notes.length + '):'));
+        'Readers (' + notes.length + ')'));
       const ul = el('ul', 'eb-notes-list');
       notes.forEach((w) => {
         const li = el('li', null);
@@ -330,11 +310,11 @@ export async function renderEbookNotes(db, slotEl, book, opts) {
         if (verdict.show) {
           const del = el('button', 'eb-notes-x', '✕');
           del.type = 'button';
-          del.title = verdict.title;
+          del.title = 'Remove';
           del.setAttribute('aria-label', verdict.title);
           del.addEventListener('click', async () => {
             if (verdict.asModerator
-                && !window.confirm('Remove “' + w.label + '” added by ' + w.displayName + '?')) {
+                && !window.confirm('Remove ' + w.displayName + '’s note “' + w.label + '”?')) {
               return;
             }
             const r = await deleteUserWarning(db, w, session, { canModerate: canModerate() });
@@ -353,16 +333,14 @@ export async function renderEbookNotes(db, slotEl, book, opts) {
 
     if (!session || !session.displayName) {
       readerBox.appendChild(el('div', 'eb-notes-status',
-        'Sign in again to add a note — this session cannot say who you are.'));
+        'Sign in again to add one'));
       return;
     }
 
     const add = el('button', 'eb-notes-add', '+ Add a content note');
     add.type = 'button';
     add.addEventListener('click', async () => {
-      const label = window.prompt(
-        'What should readers know going in? (e.g. "Animal death", "Gore")',
-      );
+      const label = window.prompt('Content note, e.g. “Animal death”');
       if (label === null) return;
       const r = await addUserWarning(db, key.title, label, session);
       if (!r.success) { window.alert(r.error); return; }

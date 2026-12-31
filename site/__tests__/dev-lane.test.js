@@ -100,22 +100,10 @@ describe('verdictFor', () => {
 });
 
 describe('the curtain’s words', () => {
-  it('say what this is, what it needs, and where the regular site is', () => {
-    // ROLES.md §1e: never a bare status, never a dead page. Three facts, and
-    // the third is the one that makes the page useful rather than merely
-    // polite — somebody who cannot have the dev lane still wants their books.
-    expect(DEV_CURTAIN.why).toContain('/dev/');
-    expect(DEV_CURTAIN.why).toContain('dev access');
-    expect(DEV_CURTAIN.why).toContain('heygabi.ai/admin');
-    expect(DEV_CURTAIN.why).toContain('ebooks.heygabi.ai');
+  it('say what this is and who to ask, and the button leaves for the real shelf', () => {
+    // ROLES.md §1e: never a bare status, never a dead page.
+    expect(DEV_CURTAIN.text).toBe('This is the test site. Ask Mitch for dev access.');
+    expect(DEV_CURTAIN.hrefText).toBe('Go to ebooks');
     expect(DEV_CURTAIN.href).toBe('https://ebooks.heygabi.ai');
-  });
-
-  it('name the devops implication, so nobody is sent to ask for what they hold', () => {
-    expect(DEV_CURTAIN.why).toMatch(/devops/);
-  });
-
-  it('do not call it a lock, and do not blame the reader’s account', () => {
-    expect(DEV_CURTAIN.why).toContain('Nothing is wrong with your account');
   });
 });

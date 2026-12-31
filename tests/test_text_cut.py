@@ -7,6 +7,7 @@ next rebuild silently stamps "now" on a page whose data is older.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -46,9 +47,18 @@ def test_the_committed_page_still_carries_a_date() -> None:
         ("index.html", "All universes", "All Books (clear Universe filter)<"),
         ("stats.html", "Books per author:", "You have an average of"),
         ("guess-game.html", "How many hours?", "faq-content h4"),
+        ("ebooks.html", "Sign in to see the ebooks", "not public"),
+        ("read.html", "Checking your sign-in…", "rd-mode-note"),
     ],
 )
 def test_each_generated_page_ships_the_short_version(name, now, before) -> None:
     html = read(SITE / name)
     assert now in html
     assert before not in html
+
+
+def test_no_page_prints_a_link_title_the_shelf_link_no_longer_has() -> None:
+    """`shelf-link.js` stopped returning `title`; a leftover read of it would
+    put the word "undefined" in a tooltip."""
+    for name in ("index.html", "ebooks.html"):
+        assert not re.search(r"(?:shelf|read|library)Link\.(?:title|note)\b", read(TEMPLATES / name)), name

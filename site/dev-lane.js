@@ -60,23 +60,15 @@ import { getEstateStatus } from './identity.js';
 export const PROD_SHELF_URL = 'https://ebooks.heygabi.ai';
 
 /**
- * The curtain's words. What happened, what it needs, and how to get it —
- * never a bare status, never a dead page.
- *
- * ⚠️ It names the ADMIN PAGE rather than a person, and it says the devops
- * implication out loud, because "ask for dev access" to somebody who is devops
- * and therefore already has it is the same mislabelling in another costume.
+ * The curtain's words: what this is and how to get in, in one line (owner
+ * order 2026-12-31). The button beside it is the way to the real shelf.
+ * Dev access is switched on per person at heygabi.ai/admin; devops and
+ * approver already hold it.
  */
 export const DEV_CURTAIN = {
-  title: 'The dev lane is for people building the site',
-  why:
-    'This is /dev/ — the work-in-progress copy of the ebook pages, where changes are ' +
-    'tried out before they reach everyone. Seeing it needs dev access, which is switched ' +
-    'on per person from the estate admin page at heygabi.ai/admin (anyone with devops or ' +
-    'approver already has it). Nothing is wrong with your account, and your books are ' +
-    'unaffected — the regular shelf is at ebooks.heygabi.ai.',
+  text: 'This is the test site. Ask Mitch for dev access.',
   href: PROD_SHELF_URL,
-  hrefText: 'Go to the regular shelf',
+  hrefText: 'Go to ebooks',
 };
 
 /**

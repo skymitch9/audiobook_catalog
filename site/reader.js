@@ -262,14 +262,13 @@ const FILE_URL = (anchor) =>
  * settled the renderer first. See `site/reading-position.js`.
  */
 const EPUB_SEAM =
-  'This reader cannot open that format — only EPUB and PDF. This book is on the shelf but not readable here.';
+  'Only EPUB and PDF open here.';
 
 /* ── page furniture ─────────────────────────────────────────────────────── */
 
 const el = (id) => document.getElementById(id);
 const gateEl = el('rd-gate');
 const gateTitleEl = el('rd-gate-title');
-const gateWhyEl = el('rd-gate-why');
 const gateBtnEl = el('rd-gate-signin');
 const gateBackEl = el('rd-gate-back');
 /** The curtain's way OUT of the dev lane — absolute, unlike everything else. */
@@ -289,8 +288,6 @@ const bookEl = el('rd-book');
 const pagerPdfEl = el('rd-pager-pdf');
 const pagerEpubEl = el('rd-pager-epub');
 const locEl = el('rd-loc');
-/** The honest line about what a display mode can and cannot do to this book. */
-const modeNoteEl = el('rd-mode-note');
 // The "you were somewhere else" offer — see offerJump(). Ships hidden.
 const resumeEl = el('rd-resume');
 const resumeWhyEl = el('rd-resume-why');
@@ -299,24 +296,22 @@ const resumeStayEl = el('rd-resume-stay');
 // The fault panel — see fault() and §8. Ships hidden.
 const faultEl = el('rd-fault');
 const faultTitleEl = el('rd-fault-title');
-const faultWhyEl = el('rd-fault-why');
 const faultDetailEl = el('rd-fault-detail');
 const faultRetryEl = el('rd-fault-retry');
 
 /**
- * Show a closed/failed state. ⚠️ Every one says what happened, what it needs
- * and how to get it — never a bare status, never a raw body, never a dead
+ * Show a closed/failed state. ⚠️ Every one says what happened and what to do,
+ * in one line — never a bare status, never a raw body, never a dead
  * page (ROLES.md §1e). `signIn` draws the button; `back` draws the way home,
  * which every non-auth failure gets because a reader who cannot read this book
  * should still be one click from the shelf.
  */
-function closed(title, why, opts = {}) {
+function closed(text, opts = {}) {
   // ⚠️ A worded refusal disarms the watchdog and clears any fault panel. Two
   // explanations of the same failure, one of them a timeout, is worse than one.
   clearWatchdog();
   clearFault();
-  gateTitleEl.textContent = title;
-  gateWhyEl.textContent = why;
+  gateTitleEl.textContent = text;
   gateBtnEl.hidden = !opts.signIn;
   gateBackEl.hidden = opts.back === false;
   // ⚠️ Only the dev curtain sets this. The shelf link above is RELATIVE, which
@@ -417,8 +412,7 @@ function describeError(err) {
  * `closed()` cannot express: it hides the shell, and hiding a shell the reader
  * is already looking at reads as the page breaking a second time.
  *
- * @param {string} title  what failed, as a heading
- * @param {string} why    what to do about it, in a sentence
+ * @param {string} text   what failed and what to do about it, in one line
  * @param {*} [err]       the error itself; its words go in the detail block
  * @param {{keepBook?: boolean, firstWins?: boolean}} [opts] `keepBook` leaves a
  *        rendered book on screen — used for anything that happens AFTER a
@@ -430,7 +424,7 @@ function describeError(err) {
  *        Whoever reads the line down a phone should get the earliest failure,
  *        not the final splash.
  */
-function fault(title, why, err, opts = {}) {
+function fault(text, err, opts = {}) {
   if (!faultEl) return;
   if (opts.firstWins && !faultEl.hidden) {
     console.warn('[reader] a later failure, not shown (the first one is up):', err ?? '');
@@ -438,8 +432,7 @@ function fault(title, why, err, opts = {}) {
   }
   clearWatchdog();
   busy(false);
-  faultTitleEl.textContent = title;
-  faultWhyEl.textContent = why;
+  faultTitleEl.textContent = text;
   const detail = describeError(err);
   faultDetailEl.textContent = detail;
   faultDetailEl.hidden = !detail;
@@ -449,7 +442,7 @@ function fault(title, why, err, opts = {}) {
     bookEl.hidden = true;
   }
   // The console still gets it, for anyone who has one.
-  console.warn(`[reader] ${title}`, err ?? '');
+  console.warn(`[reader] ${text}`, err ?? '');
 }
 
 /** Clear the panel — a retry, or a second book, starts from a clean page. */
@@ -471,11 +464,7 @@ function armWatchdog() {
   watchdogTimer = setTimeout(() => {
     watchdogTimer = null;
     fault(
-      'This book has not opened',
-      'The reader started opening it and then stopped, without succeeding and '
-      + 'without failing. That is a problem on our side, not a decision about '
-      + 'your account — try again, and if it keeps happening send Mitch the '
-      + 'line below and the book’s name.',
+      'This book won’t open. Try again, or tell Mitch.',
       // ⚠️ A STRING, not an Error. A synthesised Error's stack points at this
       // timer, which is the one place in the codebase guaranteed NOT to be
       // where the trouble is — pure noise in the line somebody reads out.
@@ -517,13 +506,7 @@ function wireGlobalFailureReporting() {
     // A book already on screen is never blanked by a later error.
     const keepBook = state.rendered;
     fault(
-      keepBook ? 'Something went wrong while reading' : 'The reader hit a problem',
-      keepBook
-        ? 'The book is still on screen and you can carry on. If it starts '
-          + 'misbehaving, reload the page — and send Mitch the line below.'
-        : 'The reader could not finish opening this book. That is a fault on '
-          + 'our side, not a decision about your account — try again, and if it '
-          + 'keeps happening send Mitch the line below and the book’s name.',
+      keepBook ? 'Something broke. Reload the page.' : 'This book won’t open. Tell Mitch.',
       err,
       { keepBook, firstWins: true },
     );
@@ -574,23 +557,23 @@ function anchorFromLocation() {
  */
 function describeFetchFailure(status, said) {
   if (status === 401) {
-    return { title: 'Your sign-in has lapsed', why: said || 'Sign in again to carry on reading.', signIn: true };
+    return { text: said || 'You’re signed out. Sign in again.', signIn: true };
   }
   if (status === 403) {
-    return { title: 'This book is not open to you', why: said || 'Ask Mitch to switch on “Ebooks” for your account.' };
+    return { text: said || 'You need ebook access. Ask Mitch.' };
   }
   if (status === 404) {
-    return { title: 'That book is not readable', why: said || 'No book on the shelf matches this link. Open it from the shelf instead.' };
+    return { text: said || 'That book isn’t on the shelf.' };
   }
   if (status === 429) {
-    return { title: 'Slow down a moment', why: said || 'The shelf is pacing requests. Nothing is wrong with your account — wait a moment and try again.' };
+    return { text: said || 'Too many requests. Wait a minute.' };
   }
   if (status === 0) {
     // ⚠️ A network failure is NOT a permission failure. Mislabelling an outage
     // sends people asking for access they already have.
-    return { title: 'The shelf did not answer', why: 'The reader could not reach the shelf’s server. This is an outage, not a permission decision — try again shortly.' };
+    return { text: 'Can’t reach the shelf. Try again soon.' };
   }
-  return { title: 'The shelf did not answer', why: said || 'Something went wrong on the shelf’s server. Try again shortly.' };
+  return { text: said || 'Something broke on our side. Try again soon.' };
 }
 
 /* ── pdf.js ─────────────────────────────────────────────────────────────── */
@@ -667,11 +650,7 @@ const state = {
  */
 function offerJump(row, jump) {
   if (!resumeEl || !row) return;
-  const where = describePosition(row);
-  const device = (row.device || '').trim();
-  resumeWhyEl.textContent = device
-    ? `You were at ${where} on ${device}.`
-    : `You were at ${where} on another device.`;
+  resumeWhyEl.textContent = `Continue from ${describePosition(row)}?`;
   resumeEl.hidden = false;
   const close = () => { resumeEl.hidden = true; };
   resumeJumpEl.onclick = () => { close(); void Promise.resolve(jump()).catch(() => {}); };
@@ -833,36 +812,32 @@ async function openBook(anchor) {
   step('asking the shelf which book this link names');
   const token = await getIdToken(app);
   if (!token) {
-    closed('Your sign-in has lapsed', 'Sign in again to open this book.', { signIn: true });
+    closed('You’re signed out. Sign in again.', { signIn: true });
     return;
   }
   try {
     res = await fetch(MANIFEST_URL, { headers: { Authorization: `Bearer ${token}` } });
   } catch {
-    const d = describeFetchFailure(0);
-    closed(d.title, d.why);
+    closed(describeFetchFailure(0).text);
     return;
   }
   if (!res.ok) {
     let said = null;
     try { const b = await res.json(); said = typeof b.detail === 'string' ? b.detail : null; } catch { /* nothing worth reading */ }
     const d = describeFetchFailure(res.status, said);
-    closed(d.title, d.why, { signIn: d.signIn });
+    closed(d.text, { signIn: d.signIn });
     return;
   }
 
   let manifest;
   try { manifest = await res.json(); } catch {
-    closed('The shelf did not answer', 'The shelf’s answer was unreadable. Try a refresh; if it keeps happening tell Mitch.');
+    closed('Something broke on our side. Tell Mitch.');
     return;
   }
 
   const book = (manifest.ebooks || []).find((b) => b && b.anchor === anchor);
   if (!book) {
-    closed(
-      'That book is not on the shelf',
-      'Nothing on the shelf matches this link. It may have been renamed or re-filed since the link was made — open it from the shelf instead.',
-    );
+    closed('That book moved. Find it on the shelf.');
     return;
   }
 
@@ -874,7 +849,7 @@ async function openBook(anchor) {
   const format = String(book.format || '').toLowerCase();
   if (format === 'pdf') return openPdf(anchor, book);
   if (format === 'epub') return openEpub(anchor, book);
-  closed('This reader cannot open that format', EPUB_SEAM);
+  closed(EPUB_SEAM);
 }
 
 async function openPdf(anchor, book) {
@@ -894,10 +869,7 @@ async function openPdf(anchor, book) {
     lib = await loadPdfJs();
   } catch (e) {
     console.warn('[reader] pdf.js failed to load:', e);
-    closed(
-      'The reader did not load',
-      'The PDF reader’s own code failed to load. That is a loading problem on our side, not a decision about you — try a refresh, and if it keeps happening tell Mitch.',
-    );
+    closed('The reader didn’t load. Refresh.');
     return;
   }
 
@@ -909,7 +881,7 @@ async function openPdf(anchor, book) {
   // a reload rather than a mystery. (A refreshing transport is phase-3 work.)
   const token = await getIdToken(app, true);
   if (!token) {
-    closed('Your sign-in has lapsed', 'Sign in again to carry on reading.', { signIn: true });
+    closed('You’re signed out. Sign in again.', { signIn: true });
     return;
   }
 
@@ -966,13 +938,10 @@ async function openPdf(anchor, book) {
     const status = typeof e?.status === 'number' ? e.status : e?.name === 'MissingPDFException' ? 404 : -1;
     if (status >= 0) {
       const d = describeFetchFailure(status, null);
-      closed(d.title, d.why, { signIn: d.signIn });
+      closed(d.text, { signIn: d.signIn });
     } else {
       console.warn('[reader] pdf.js could not open the document:', e);
-      closed(
-        'This book would not open',
-        'The file is on the shelf but the reader could not make sense of it. That is a problem with the file, not with your account — tell Mitch which book it was.',
-      );
+      closed('This book won’t open. Tell Mitch.');
     }
     return;
   }
@@ -996,10 +965,7 @@ async function openPdf(anchor, book) {
     // is looking at it. And it carries the error's OWN WORDS — "the first page
     // could not be drawn" alone told us nothing the last time this fired.
     fault(
-      'The first page would not draw',
-      'The file opened but the reader could not paint a page from it. That is '
-      + 'a problem with the file or the renderer, not with your account — send '
-      + 'Mitch the line below and the book’s name.',
+      'This book won’t open. Tell Mitch.',
       e,
     );
     return;
@@ -1172,10 +1138,7 @@ async function openEpub(anchor, book) {
     await loader.loadFoliateView();
   } catch (e) {
     console.warn('[reader] foliate-js failed to load:', e);
-    closed(
-      'The reader did not load',
-      'The EPUB reader’s own code failed to load. That is a loading problem on our side, not a decision about you — try a refresh, and if it keeps happening tell Mitch.',
-    );
+    closed('The reader didn’t load. Refresh.');
     return;
   }
 
@@ -1184,7 +1147,7 @@ async function openEpub(anchor, book) {
   // 59-minute-old token buys a minute of reading. Unlike pdf.js, the ranges
   // after this one re-ask (see below), so this is a floor rather than a ceiling.
   if (!(await getIdToken(app, true))) {
-    closed('Your sign-in has lapsed', 'Sign in again to carry on reading.', { signIn: true });
+    closed('You’re signed out. Sign in again.', { signIn: true });
     return;
   }
 
@@ -1205,7 +1168,7 @@ async function openEpub(anchor, book) {
   } catch (e) {
     if (e && e.name === 'HttpStatusError') {
       const d = describeFetchFailure(e.status, e.detail);
-      closed(d.title, d.why, { signIn: d.signIn });
+      closed(d.text, { signIn: d.signIn });
       return;
     }
     if (e && e.name === 'RangeUnsupportedError') {
@@ -1214,14 +1177,11 @@ async function openEpub(anchor, book) {
       // download it. Naming it is what stops the next person "fixing" it by
       // removing the refusal.
       console.warn('[reader] the byte stream did not honour Range:', e);
-      closed(
-        'This book would not open',
-        'The shelf sent this book as one whole file instead of in pieces, and it is far too large to read that way. That is a problem on our side, not with your account — tell Mitch which book it was.',
-      );
+      closed('This book won’t open. Tell Mitch.');
       return;
     }
     if (e && e.name === 'ObjectChangedError') {
-      closed('This book changed while you were reading', e.message + ' Refresh to open it again.');
+      closed(e.message + ' Refresh to reopen it.');
       return;
     }
     // ⚠️ NARROWED 2026-08-18, and the narrowing is the point. This branch used
@@ -1236,15 +1196,11 @@ async function openEpub(anchor, book) {
     // "Failed to fetch" (Chromium) or "Load failed" / "cancelled" (WebKit);
     // anything else gets its own words in the fault panel.
     if (e instanceof TypeError && /fetch|network|load failed|cancel/i.test(e.message || '')) {
-      const d = describeFetchFailure(0);
-      closed(d.title, d.why);
+      closed(describeFetchFailure(0).text);
       return;
     }
     fault(
-      'This book would not open',
-      'The file is on the shelf but the reader could not make sense of it. '
-      + 'That is a problem with the file or the reader, not with your account — '
-      + 'send Mitch the line below and the book’s name.',
+      'This book won’t open. Tell Mitch.',
       e,
     );
     return;
@@ -1319,10 +1275,7 @@ async function openEpub(anchor, book) {
     // throwing — but when it does run, "the first page could not be drawn" on
     // its own is the sentence that told us nothing. The words go in the panel.
     fault(
-      'This book would not open',
-      'The reader loaded the file but could not paint a page from it. That is a '
-      + 'problem with the file or the renderer, not with your account — send '
-      + 'Mitch the line below and the book’s name.',
+      'This book won’t open. Tell Mitch.',
       e,
     );
     return;
@@ -1387,41 +1340,6 @@ function applyReadingMode() {
   if (state.mode === 'epub' && state.view && !state.view.isFixedLayout) {
     state.view.renderer?.setStyles?.(epubStyles(state.fontScale));
   }
-  updateModeNote();
-}
-
-/**
- * The sentence that stops a display mode being a surprise.
- *
- * ⚠️ TWO HONEST LIMITS, and neither may be silent (ROLES.md §1e — a control
- * that does something other than what it says is worse than one that refuses):
- *
- *   1. **An inverted PDF inverts its PICTURES.** There is no text layer to
- *      recolour on a canvas, so "ink" is `filter: invert(1) hue-rotate(180deg)`
- *      over the whole rendered page. Text becomes white-on-black exactly as
- *      asked; a photograph becomes a negative. Nobody should have to work that
- *      out from a map that has gone wrong.
- *   2. **A fixed-layout EPUB cannot be recoloured at all.** Its pages ARE
- *      images with the type baked into them, and `<foliate-fxl>` has no
- *      `setStyles` (measured at viewer phase 2, on the White Sand Omnibus).
- *      The chrome follows the mode; the book keeps its own colours. Saying so
- *      is the difference between a documented limit and a broken-looking
- *      control.
- */
-function updateModeNote() {
-  if (!modeNoteEl) return;
-  const mode = (typeof window !== 'undefined' && window.readerMode)
-    ? window.readerMode.get() : 'match';
-  let note = '';
-  if (state.mode === 'epub' && state.view?.isFixedLayout) {
-    note = 'This book’s pages are fixed images with the type printed into them, '
-      + 'so they keep their own colours — the mode changes the reader around them.';
-  } else if (state.mode === 'pdf' && mode === 'ink') {
-    note = 'Ink mode inverts the whole page, so pictures, maps and diagrams are '
-      + 'inverted too. Switch to Paper to see them as printed.';
-  }
-  modeNoteEl.textContent = note;
-  modeNoteEl.hidden = !note;
 }
 
 // read-mode.js fires this on every change (and once at boot, before this
@@ -1572,10 +1490,7 @@ faultRetryEl?.addEventListener('click', () => window.location.reload());
 const READER_OFF = window.ESTATE_BUILT_IN_READER !== true;
 
 if (READER_OFF) {
-  closed(
-    'Books open in Audiobookshelf now',
-    'This reader is switched off. Go back to the ebooks page and press “View on Shelf” on the book; it opens in Audiobookshelf in a new tab.',
-  );
+  closed('Books open in Audiobookshelf now. Go to the shelf.');
 } else {
   try {
     app = initializeApp(FIREBASE_CONFIG);
@@ -1583,10 +1498,7 @@ if (READER_OFF) {
     mountAccountModal(db, app, el('identity-bar'));
   } catch (e) {
     console.warn('[reader] identity failed to initialise:', e);
-    closed(
-      'The reader could not check your sign-in',
-      'Sign-in did not load, so the reader cannot tell who you are. This is a loading problem on our side, not a decision about you — try a refresh, and if it keeps happening tell Mitch.',
-    );
+    closed('Sign-in didn’t load. Refresh.');
   }
 }
 
@@ -1597,7 +1509,7 @@ let resolved = READER_OFF;
 const backstop = setTimeout(() => {
   if (resolved) return;
   resolved = true;
-  closed('The reader could not check your sign-in', 'Sign-in is taking too long to load. Try a refresh; if it keeps happening tell Mitch.');
+  closed('Sign-in is slow. Refresh.');
 }, 8000);
 
 gateBtnEl.addEventListener('click', async () => {
@@ -1606,7 +1518,7 @@ gateBtnEl.addEventListener('click', async () => {
     await signInWithGoogle(app);
     await boot();
   } catch {
-    gateWhyEl.textContent = 'Sign-in did not complete. Try again, or tell Mitch if it keeps failing.';
+    gateTitleEl.textContent = 'Sign-in failed. Try again.';
   }
   gateBtnEl.disabled = false;
 });
@@ -1619,11 +1531,7 @@ async function boot() {
   clearTimeout(backstop);
 
   if (!user || !user.uid) {
-    closed(
-      'This reader is for the household',
-      'These are the household’s own ebook files, so the reader is not public. Sign in with Google and, if you have been given the ebook grant, the book will open.',
-      { signIn: true },
-    );
+    closed('Sign in to read this', { signIn: true });
     return;
   }
 
@@ -1654,15 +1562,12 @@ async function boot() {
   //     decision, and this curtain has never guarded a byte: the books are
   //     gated by `vis_ebooks` on the Worker, on both lanes, unchanged.
   if ((await devLaneVerdict(app)) === 'curtain') {
-    closed(DEV_CURTAIN.title, DEV_CURTAIN.why, { back: false, prod: true });
+    closed(DEV_CURTAIN.text, { back: false, prod: true });
     return;
   }
 
   if (!anchor) {
-    closed(
-      'No book was named',
-      'This page opens one book at a time and this link did not say which. Pick a book on the shelf and press Read.',
-    );
+    closed('Pick a book on the shelf.');
     return;
   }
 

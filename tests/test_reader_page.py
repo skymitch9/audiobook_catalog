@@ -937,7 +937,7 @@ def test_the_shelf_takes_its_manifest_token_from_identity_too() -> None:
     shelf = read(SHELF)
     assert re.search(r"import \{[^}]*\bgetIdToken\b[^}]*\} from './identity.js'", shelf)
     assert "const token = await getIdToken(app);" in shelf
-    assert "Your sign-in has lapsed" in shelf
+    assert "You’re signed out. Sign in again." in shelf
 
 
 # ==========================================================================
@@ -1047,38 +1047,25 @@ def test_ink_mode_inverts_the_pdf_canvas_and_says_so() -> None:
     and dark AND rotates every hue, and the hue-rotate puts the hues back so a
     red diagram stays red instead of turning cyan.
 
-    ⚠️ It inverts PHOTOGRAPHS too, and cannot not. The page says so
-    (#rd-mode-note) rather than leaving somebody to find a map gone negative;
-    an affordance that does something other than what it says is worse than one
-    that refuses (ROLES.md §1e).
+    ⚠️ It inverts PHOTOGRAPHS too, and cannot not. The line that said so was
+    cut on the owner's order, 2026-12-31.
     """
     html = read(TEMPLATE)
     assert 'html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}' in html
-    assert 'id="rd-mode-note"' in html
-    assert "#rd-mode-note[hidden]{display:none}" in html
-    js = strip_comments(read(READER_JS))
-    assert "function updateModeNote()" in js
-    assert "inverts the whole page" in js, "the inversion's cost must be worded"
 
 
-def test_a_fixed_layout_epub_is_TOLD_not_silently_skipped() -> None:
+def test_a_fixed_layout_epub_is_never_restyled() -> None:
     """⚠️ MEASURED AT PHASE 2, and it is the reason this whole branch exists:
     `<foliate-fxl>` has NO `setStyles`, and calling it unconditionally THREW —
     the reader answered "this book would not open" for a book that opens
     perfectly. Its pages are images with the type baked in, so no display mode
-    can touch them.
-
-    So the mode themes the chrome and the page says the rest out loud. Silently
-    doing nothing would look exactly like a broken control.
+    can touch them: the mode themes the chrome and leaves the book alone.
     """
     js = strip_comments(read(READER_JS))
     assert "function applyReadingMode()" in js
     assert "!state.view.isFixedLayout" in js, (
         "the reflowable-only restyle must be guarded — the unconditional call "
         "threw and cost a working book its refusal"
-    )
-    assert "keep their own colours" in js, (
-        "a fixed-layout book's limit must be stated on the page, not skipped"
     )
 
 
@@ -1253,9 +1240,8 @@ def test_the_curtain_says_what_it_is_what_it_needs_and_where_to_go() -> None:
         "an access control"
     )
     assert "vis_ebooks" in src, "and it must name what the real lock is"
-    for phrase in ("heygabi.ai/admin", "ebooks.heygabi.ai", "devops",
-                   "Nothing is wrong with your account"):
-        assert phrase in src, f"the curtain's words must include: {phrase}"
+    assert "This is the test site. Ask Mitch for dev access." in src
+    assert "https://ebooks.heygabi.ai" in src, "the way out must survive"
     # Both pages carry the way out, and it is ABSOLUTE — a relative `ebooks`
     # on /dev/read points back at the page that just curtained them.
     assert '<a class="rd-act quiet" id="rd-gate-prod" href="https://ebooks.heygabi.ai"' in read(TEMPLATE)
@@ -1371,12 +1357,12 @@ def test_the_reader_has_a_fault_panel_in_the_book_area() -> None:
 
     `closed()` draws a gate card, and a gate card cannot reach a shell that is
     already on screen — which is exactly where the P1 happened. #rd-fault is
-    the failure state for the BOOK AREA: a heading, a plain instruction, and
-    the error's own words.
+    the failure state for the BOOK AREA: one plain line and the error's own
+    words.
     """
     html = read(TEMPLATE)
     assert '<div id="rd-fault" hidden>' in html
-    for ident in ("rd-fault-title", "rd-fault-why", "rd-fault-detail",
+    for ident in ("rd-fault-title", "rd-fault-detail",
                   "rd-fault-retry", "rd-fault-back"):
         assert f'id="{ident}"' in html, f"the fault panel lost #{ident}"
     # ⚠️ Same trap as #rd-stage and #rd-resume: an explicit rule is needed, or

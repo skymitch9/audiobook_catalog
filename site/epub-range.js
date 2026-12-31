@@ -166,7 +166,7 @@ export function createRangeSource({ url, getAuthHeader, fetchImpl }) {
       stats.wholeFileRequests += 1;
       try { await res.body?.cancel(); } catch { /* already discarded */ }
       throw new RangeUnsupportedError(
-        'The shelf answered a byte-range request with the whole file, so the reader stopped rather than download it.',
+        'This book won’t open. Tell Mitch.',
       );
     }
     if (res.status !== 206) {
@@ -179,7 +179,7 @@ export function createRangeSource({ url, getAuthHeader, fetchImpl }) {
     // the central directory, and inflate answers garbage rather than an error.
     const tag = res.headers.get('ETag');
     if (etag && tag && tag !== etag) {
-      throw new ObjectChangedError('This book’s file changed while it was open, so the reader stopped rather than show you the wrong pages.');
+      throw new ObjectChangedError('This book changed.');
     }
 
     const buf = new Uint8Array(await res.arrayBuffer());
@@ -203,7 +203,7 @@ export function createRangeSource({ url, getAuthHeader, fetchImpl }) {
       const total = totalFromContentRange(res.headers.get('Content-Range'));
       if (total === null || !Number.isFinite(total) || total <= 0) {
         throw new RangeUnsupportedError(
-          'The shelf did not say how big this book’s file is, so the reader cannot read it a piece at a time.',
+          'This book won’t open. Tell Mitch.',
         );
       }
       etag = res.headers.get('ETag') || null;
@@ -216,7 +216,7 @@ export function createRangeSource({ url, getAuthHeader, fetchImpl }) {
       if (length === 0) return new Uint8Array(0); // never a request; see rangeHeaderFor
       const { buf } = await ranged(index, length);
       if (buf.byteLength !== length) {
-        throw new HttpStatusError(206, `The shelf sent ${buf.byteLength} bytes where ${length} were asked for.`);
+        throw new HttpStatusError(206, 'This book won’t open. Tell Mitch.');
       }
       return buf;
     },

@@ -91,7 +91,9 @@ class TestEbooksPageContracts:
         html = _template("ebooks.html")
         assert "res.status === 401" in html
         assert "res.status === 403" in html
-        assert "outage, not a permission decision" in html
+        outage = "Can’t reach the shelf. Try again soon."
+        assert outage in html, "an outage must not read as a permission problem"
+        assert "Ebooks are closed to you. Ask Mitch." in html, "the 403 fallback"
         assert "Sign in with Google" in html
 
     def test_no_book_data_and_no_direct_file_links_in_the_page_source(self):
@@ -141,7 +143,7 @@ class TestEbooksPageContracts:
         assert "typeof body.detail === 'string'" in html, (
             "the Worker's own worded refusal must be passed through"
         )
-        assert "not a decision about your account" in html
+        assert "Can’t reach the server. Try again soon." in html
         # ⚠️ Branching ON a status is fine and the gate does it (401 -> "sign
         # in again"); what is forbidden is a status reaching a person's EYES.
         # So the assertion is about CONCATENATION, not about the word.

@@ -104,7 +104,7 @@
   page could ever have run. THE LESSON IS NOT THE CSP, it is that a reader with
   no way to say what happened turns a ten-minute bug into a mystery: the owner
   had a screenshot of an empty rectangle and nothing else. #rd-fault is the
-  answer — every failure now renders a heading, a plain instruction, and the
+  answer — every failure now renders one plain line and the
   error's OWN WORDS in a selectable monospace block, so a phone in another room
   can read us a sentence. reader.js owns when it appears, including a watchdog
   for the case above, where nothing fails and nothing succeeds.
@@ -240,7 +240,6 @@ h1 .tail{color:var(--accent)}
   border:1px solid var(--rule);border-radius:14px;text-align:center;
   box-shadow:0 1px 0 var(--rule)}
 #rd-gate h2{margin:0 0 10px;font-family:var(--serif);font-size:1.35rem;font-weight:600}
-#rd-gate p{margin:0 0 18px;color:var(--ink-faint);line-height:1.55;font-size:.95rem}
 .rd-act{display:inline-block;padding:10px 20px;border:0;border-radius:9px;
   background:var(--accent);color:var(--card);font:inherit;font-weight:600;
   cursor:pointer;text-decoration:none}
@@ -294,8 +293,7 @@ h1 .tail{color:var(--accent)}
    back, so a black-on-white page becomes white-on-black while a red diagram
    stays red instead of turning cyan.
    ⚠️ It inverts PHOTOGRAPHS AND ARTWORK too, and there is no way for it not to.
-   reader.js says so on the page (#rd-mode-note) rather than leaving somebody to
-   discover that a map has gone to negative. "paper" needs no rule: a PDF page
+   The page no longer says so (owner cut it, 2026-12-31). "paper" needs no rule: a PDF page
    is already printed on white. */
 html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
 /* The EPUB stage. foliate-js paginates into a shadow DOM inside <foliate-view>,
@@ -329,13 +327,6 @@ html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
   font-family:var(--sans);font-size:.88rem;cursor:pointer}
 #rd-mode:hover{border-color:var(--accent)}
 #rd-mode:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* The honest line under the bar — an inversion that also inverts photographs,
-   or a fixed-layout book whose pages cannot be recoloured at all. It exists so
-   neither of those is something a reader has to discover. Filled and revealed
-   by reader.js; ships hidden and empty. */
-#rd-mode-note{width:100%;margin:-4px 0 6px;font-family:var(--sans);
-  font-size:.8rem;line-height:1.45;color:var(--ink-faint)}
-#rd-mode-note[hidden]{display:none}
 
 /* The cross-device resume offer. A quiet strip above the book, not a modal:
    it must never cover the text it is offering to leave. `display:flex` beats
@@ -392,18 +383,12 @@ html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
   border-left:3px solid var(--caution);border-radius:12px}
 #rd-fault[hidden]{display:none}
 #rd-fault h2{margin:0 0 8px;font-family:var(--serif);font-size:1.2rem;font-weight:600}
-#rd-fault p{margin:0 0 14px;color:var(--ink-faint);line-height:1.55;font-size:.95rem;
-  font-family:var(--sans)}
 #rd-fault-detail{display:block;margin:0 0 16px;padding:10px 12px;background:var(--paper);
   border:1px solid var(--rule);border-radius:8px;font-family:var(--mono);
   font-size:.78rem;line-height:1.5;color:var(--ink);white-space:pre-wrap;
   word-break:break-word;-webkit-user-select:text;user-select:text}
 #rd-fault-detail[hidden]{display:none}
 #rd-fault-acts{display:flex;gap:8px;flex-wrap:wrap}
-
-.rd-footer{margin-top:18px;padding-top:12px;border-top:3px double var(--rule);
-  color:var(--ink-faint);font-size:.82em;line-height:1.55}
-.rd-footer a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--rule)}
 
 @media(max-width:600px){
   body{padding:14px 8px}
@@ -429,8 +414,7 @@ html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
        the auth state resolves, or the 8s backstop fires for a blocked
        gstatic. -->
   <div id="rd-gate">
-    <h2 id="rd-gate-title">Opening the book</h2>
-    <p id="rd-gate-why">Checking your sign-in…</p>
+    <h2 id="rd-gate-title">Checking your sign-in…</h2>
     <button type="button" class="rd-act" id="rd-gate-signin" hidden>Sign in with Google</button>
     <a class="rd-act quiet" id="rd-gate-back" href="ebooks" hidden>Back to the shelf</a>
     <!-- THE DEV-LANE CURTAIN's way out, and the ONE control on this page that
@@ -440,7 +424,7 @@ html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
          curtained reader straight back to the page that just curtained them.
          Ships hidden; site/dev-lane.js's verdict is what reveals it, and it is
          never shown on a promoted page. -->
-    <a class="rd-act quiet" id="rd-gate-prod" href="https://ebooks.heygabi.ai" hidden>Go to the regular shelf</a>
+    <a class="rd-act quiet" id="rd-gate-prod" href="https://ebooks.heygabi.ai" hidden>Go to ebooks</a>
   </div>
 
   <div id="rd-shell" hidden>
@@ -472,11 +456,6 @@ html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
         <span class="rd-pager" id="rd-pager-epub" hidden><span id="rd-loc"></span></span>
         <button type="button" id="rd-next" aria-label="Next page">&#x2192;</button>
       </div>
-      <!-- The one thing a display mode cannot do quietly. See #rd-mode-note's
-           CSS: an inverted PDF inverts its photographs, and a fixed-layout
-           EPUB's pages are images with the type baked in and cannot be
-           recoloured at all. Both get a sentence rather than a surprise. -->
-      <p id="rd-mode-note" hidden></p>
     </div>
 
     <!-- SAVE YOUR SPOT — the cross-device offer, and it is an OFFER.
@@ -514,7 +493,6 @@ html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
            made this non-negotiable. -->
       <div id="rd-fault" hidden>
         <h2 id="rd-fault-title"></h2>
-        <p id="rd-fault-why"></p>
         <code id="rd-fault-detail" hidden></code>
         <div id="rd-fault-acts">
           <button type="button" class="rd-act" id="rd-fault-retry">Try again</button>
@@ -523,28 +501,6 @@ html[data-read-mode="ink"] #rd-canvas{filter:invert(1) hue-rotate(180deg)}
       </div>
 
       <div id="rd-busy" hidden>Fetching the page…</div>
-    </div>
-  </div>
-
-  <!-- ⚠️ THE AUDIOBOOK LINK IS GONE, on the owner's word (2026-08-17): "ebooks
-       has a link to audiobooks on the reader page. remove that we dont need to
-       go back to audiobnook page". The two are deliberately different sites —
-       the same decision that removed the 📖 Ebooks button from the audiobook
-       homepage. The way out of the reader is the SHELF, and nothing else. Do
-       not add it back "for convenience"; tests/test_site_pages.py fails on it. -->
-  <div class="rd-footer">
-    <!-- ⚠️ TRIMMED 2026-08-18 (owner: "Only keep what's mandatory and keep all
-         the text short and useful"). "One book at a time, streamed straight
-         from the household library" went: it describes the implementation, and
-         the reader is looking at one book with the shelf link right there.
-         ⚠️ "Nothing is downloaded to this device" stayed through THAT trim as
-         a disclosure — and was CUT 2026-09-07 under the owner's "less grey
-         paragraphs" rule (audit item 160): it is the estate's THIRD statement
-         of the same privacy claim, after /listen's footer and the ebook
-         shelf's. The mechanism's home of record is docs/info/reader-page.md.
-         The way OUT of the reader is not copy and stays. -->
-    <div>
-      Back to the <a href="ebooks">shelf</a>.
     </div>
   </div>
 </div>
