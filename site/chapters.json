@@ -283024,5 +283024,61 @@
    }
   ],
   "parts": []
+ },
+ "Skeleton Knight in Another World (Light Novel) Vol. 10": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Chapter 1",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 0.6,
+    "start_sec": 34.644
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 13.0,
+    "start_sec": 781.351
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 59.1,
+    "start_sec": 3543.435
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 101.5,
+    "start_sec": 6090.315
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 162.5,
+    "start_sec": 9749.339
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 206.5,
+    "start_sec": 12387.103
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 281.2,
+    "start_sec": 16871.805
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 354.3,
+    "start_sec": 21259.099
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 374.1,
+    "start_sec": 22447.496
+   }
+  ],
+  "parts": []
  }
 }
