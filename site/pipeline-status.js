@@ -132,12 +132,75 @@ export function renderStatus(el, status) {
     </div>`;
 }
 
+// The newest status this page has seen, and whoever is waiting for the next one.
+let latest = null;
+const waiting = new Set();
+
+/** Take in a status, from the live listener. */
+export function noteStatus(status) {
+  latest = status || null;
+  for (const look of [...waiting]) look();
+}
+
+// Mirrors COOLDOWN_MIN in app/tools/pipeline_watcher.py.
+const COOLDOWN_MIN = 10;
+
+/**
+ * Why a request sent now would be thrown away, or null. The watcher drops a
+ * request while a run is going, and for ten minutes after a manual one; nobody
+ * was ever told. Both can be read from the status this page already has.
+ */
+export function whyNotNow(status, now = Date.now()) {
+  if (!status) return null;
+  if ((status.state === 'running' && !isStale(status)) || status.state === 'deferred') {
+    return 'Already running.';
+  }
+  if (status.trigger === 'manual' && status.finishedAt) {
+    const left = COOLDOWN_MIN - (now - new Date(status.finishedAt).getTime()) / 60000;
+    if (left > 0) return `Just ran. Try again in ${Math.ceil(left)} min.`;
+  }
+  return null;
+}
+
+/**
+ * Resolves once a run starts after `before` (a status's `startedAt`), and
+ * rejects when one is refused or none is seen in time. A wrong token is dropped
+ * without a trace anyone may read, so silence is the only sign of it. The wait
+ * is long because the watcher looks every 3 minutes and fetches new purchases
+ * before the run shows as started.
+ */
+export function waitForStart(before, timeoutMs = 15 * 60 * 1000) {
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    const done = (finish, value) => {
+      clearTimeout(timer);
+      waiting.delete(look);
+      finish(value);
+    };
+    function look() {
+      if (!latest?.startedAt || latest.startedAt === before) return;
+      if (latest.state === 'blocked') done(reject, new Error('Refused: another run is going.'));
+      else done(resolve, 'Started.');
+    }
+    timer = setTimeout(
+      () => done(reject, new Error('No start seen in 15 minutes. Check the token.')),
+      timeoutMs,
+    );
+    waiting.add(look);
+    look();
+  });
+}
+
 export function watchStatus(db, el) {
   // Pipeline is a single machine — always read prod status regardless of lane
   const ref = doc(collection(db, 'pipeline_status'), 'current');
   return onSnapshot(
     ref,
-    (snap) => renderStatus(el, snap.exists() ? snap.data() : null),
+    (snap) => {
+      const status = snap.exists() ? snap.data() : null;
+      renderStatus(el, status);
+      noteStatus(status);
+    },
     (err) => {
       el.innerHTML = `<div class="pl-card pl-card--failed">
         <div class="pl-head"><span class="pl-dot pl-dot--failed"></span><strong>Book pipeline</strong>
@@ -178,18 +241,22 @@ export async function loadHistory(db, el, n = 8) {
 }
 
 /**
- * Queue a manual run. Resolves to a human-readable confirmation.
- * Rejects if no token has been set — without it the watcher discards the request.
+ * Queue a manual run. Resolves to `{ message, before }`; hand `before` to
+ * `waitForStart` to learn what became of it. Rejects, sending nothing, when the
+ * watcher would throw the request away: no token, a run going, or one just done.
  */
 export async function requestRun(db, requestedBy) {
   const token = getToken();
   if (!token || token.length < 16) {
     throw new Error('No trigger token. Paste it below.');
   }
+  const refusal = whyNotNow(latest);
+  if (refusal) throw new Error(refusal);
+  const before = latest?.startedAt ?? null;
   await addDoc(collection(db, 'pipeline_requests'), {
     token,
     requestedAt: new Date().toISOString(),
     requestedBy: String(requestedBy || 'admin').slice(0, 80),
   });
-  return 'Asked. Not running in 5 minutes? Check the token.';
+  return { message: 'Asked. Waiting for it to start…', before };
 }

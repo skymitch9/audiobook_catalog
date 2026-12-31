@@ -136,7 +136,7 @@
   import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
   import { renderIdentityBar, getSession, resolveAdmin, handleRedirectResult, getSiteRole } from './identity.js';
   import {
-    watchStatus, loadHistory, requestRun, getToken, setToken,
+    watchStatus, loadHistory, requestRun, waitForStart, getToken, setToken,
   } from './pipeline-status.js';
   import { describeActionError } from './permission-ux.js';
   import { FIREBASE_CONFIG } from './fb-env.js';
@@ -287,15 +287,16 @@
       msg.textContent = 'Requesting…';
       msg.className = 'pl-msg';
       try {
-        msg.textContent = await requestRun(db, session.displayName);
+        const asked = await requestRun(db, session.displayName);
+        msg.textContent = asked.message;
+        msg.textContent = await waitForStart(asked.before);
         msg.className = 'pl-msg pl-msg--ok';
       } catch (e) {
         msg.textContent = describeActionError(e, { fallback: e.message || String(e) });
         msg.className = 'pl-msg pl-msg--err';
       } finally {
-        // Long enough that an impatient second click can't stack requests; the
-        // watcher's cooldown is the real guard, this is just UI courtesy.
-        setTimeout(() => { runBtn.disabled = false; }, 15000);
+        // Off while a request is waiting, so a second press can't stack one.
+        runBtn.disabled = false;
       }
     });
   }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Feature: live pipeline status card + admin manual-run trigger
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const addDocMock = vi.fn();
 vi.mock('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js', () => ({
@@ -14,7 +14,9 @@ vi.mock('https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js', () =>
   getDocs: vi.fn(),
 }));
 
-const { renderStatus, requestRun, getToken, setToken } = await import('../pipeline-status.js');
+const {
+  renderStatus, requestRun, getToken, setToken, noteStatus, whyNotNow, waitForStart,
+} = await import('../pipeline-status.js');
 
 const baseSteps = [
   { key: 'audit', label: 'Purchase audit', state: 'done', detail: 'current' },
@@ -88,6 +90,7 @@ describe('requestRun', () => {
   beforeEach(() => {
     addDocMock.mockReset();
     localStorage.clear();
+    noteStatus(null);
   });
 
   it('refuses to queue a run when no token is stored', async () => {
@@ -121,6 +124,66 @@ describe('requestRun', () => {
   it('round-trips the token through localStorage', () => {
     setToken('  ' + 'a'.repeat(20) + '  ');
     expect(getToken()).toBe('a'.repeat(20));
+  });
+});
+
+describe('a request is never dropped in silence', () => {
+  const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+
+  beforeEach(() => {
+    addDocMock.mockReset();
+    localStorage.clear();
+    setToken('x'.repeat(32));
+    noteStatus(null);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('says so, and sends nothing, while a run is going', async () => {
+    noteStatus({ state: 'running', startedAt: ago(5), updatedAt: ago(1) });
+    await expect(requestRun({}, 'admin')).rejects.toThrow('Already running.');
+    expect(addDocMock).not.toHaveBeenCalled();
+  });
+
+  it('says how long is left after a manual run', async () => {
+    noteStatus({ state: 'success', trigger: 'manual', startedAt: ago(9), finishedAt: ago(4.5) });
+    await expect(requestRun({}, 'admin')).rejects.toThrow('Just ran. Try again in 6 min.');
+    expect(addDocMock).not.toHaveBeenCalled();
+  });
+
+  it('lets it through when nothing stands in the way', () => {
+    expect(whyNotNow(null)).toBeNull();
+    expect(whyNotNow({ state: 'success', trigger: 'manual', finishedAt: ago(11) })).toBeNull();
+    expect(whyNotNow({ state: 'success', trigger: 'scheduled', finishedAt: ago(1) })).toBeNull();
+    // A run that died without finishing is not "going".
+    expect(whyNotNow({ state: 'running', updatedAt: ago(40) })).toBeNull();
+  });
+
+  it('reports the start, and is not fooled by news of the run before', async () => {
+    const old = { state: 'success', trigger: 'scheduled', startedAt: ago(90), finishedAt: ago(80) };
+    noteStatus(old);
+    const { before } = await requestRun({}, 'admin');
+    let answer = null;
+    const waited = waitForStart(before).then((m) => { answer = m; });
+    noteStatus({ ...old, updatedAt: ago(0) });
+    await Promise.resolve();
+    expect(answer).toBeNull();
+    noteStatus({ state: 'running', startedAt: ago(0), updatedAt: ago(0) });
+    await waited;
+    expect(answer).toBe('Started.');
+  });
+
+  it('reports a refusal at the other end', async () => {
+    const waited = waitForStart('earlier');
+    noteStatus({ state: 'blocked', startedAt: ago(0), updatedAt: ago(0) });
+    await expect(waited).rejects.toThrow('Refused: another run is going.');
+  });
+
+  it('says so when nothing ever starts, as with a wrong token', async () => {
+    vi.useFakeTimers();
+    const { before } = await requestRun({}, 'admin');
+    const waited = expect(waitForStart(before)).rejects.toThrow('No start seen in 15 minutes. Check the token.');
+    await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
+    await waited;
   });
 });
 
