@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-31T08:12:16Z",
+ "generatedAt": "2026-12-31T08:31:04Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -3148,7 +3148,7 @@
    "m": "audio"
   },
   "skeleton-knight-in-another-world-light-novel-vol-10": {
-   "t": "Skeleton Knight in Another World, Vol. 3",
+   "t": "Skeleton Knight in Another World (Light Novel) Vol. 10",
    "m": "audio"
   },
   "skeleton-knight-in-another-world-light-novel-vol-9": {
@@ -3164,10 +3164,14 @@
    "m": "audio"
   },
   "skeleton-knight-in-another-world-vol-3-light-novel": {
-   "t": "Skeleton Knight in Another World, Vol. 4",
+   "t": "Skeleton Knight in Another World, Vol. 3",
    "m": "audio"
   },
   "skeleton-knight-in-another-world-vol-4-light-novel": {
+   "t": "Skeleton Knight in Another World, Vol. 4",
+   "m": "audio"
+  },
+  "skeleton-knight-in-another-world-vol-5-light-novel": {
    "t": "Skeleton Knight in Another World, Vol. 5",
    "m": "audio"
   },
