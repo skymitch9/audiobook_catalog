@@ -300,13 +300,9 @@ export function groupBySeries(rows) {
   const ES_UNKNOWN_SHELF = 'a shelf we cannot name';
 
   /** Said beside results when the directory could not be read, so an unnamed
-   *  shelf reads as an outage rather than as a mystery. ⚠️ Shortened from two
-   *  sentences to one (W17-ES-GREY 2026-09-07) — both facts survive: what
-   *  failed, and that it is NOT a permissions problem. Keep that second half:
-   *  an outage worded as a refusal sends people asking for access they already
-   *  hold, and `predeploy.checks.json` pins the phrase on the live host. */
-  const ES_REGISTRY_CAVEAT =
-    'We couldn’t reach the estate’s catalog directory, so the shelves below are not named — an outage, not a permissions problem.';
+   *  shelf reads as an outage rather than as a mystery. ⚠️ Name what is down;
+   *  never word it as a refusal, which sends people asking for access. */
+  const ES_REGISTRY_CAVEAT = 'Catalog list unavailable. Some names missing.';
 
   /** Validated, not trusted — a malformed row would be rendered as a label. */
   function esParseCatalogs(body) {
@@ -408,9 +404,9 @@ export function groupBySeries(rows) {
     return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
   }
 
-  const DEFAULT_PLACEHOLDER_ANON = 'Search the audiobook shelf…';
-  const DEFAULT_PLACEHOLDER_AUTHED = 'Start typing a title, author or series…';
-  const DEFAULT_SIGNIN_LABEL = 'Sign in to search everything';
+  const DEFAULT_PLACEHOLDER_ANON = 'Search audiobooks';
+  const DEFAULT_PLACEHOLDER_AUTHED = 'Title, author or series';
+  const DEFAULT_SIGNIN_LABEL = 'Sign in for everything';
   /** ⚠️ EMPTY ON PURPOSE (W17-ES-GREY 2026-09-07). This held a one-sentence
    *  explainer of what the search box is for — the same sentence both
    *  consumer pages had already been made to suppress with hint="" under the
@@ -576,7 +572,7 @@ export function groupBySeries(rows) {
       <form class="es-form">
         <input class="es-input" type="search" placeholder="One moment…" autocomplete="off" disabled aria-label="Search the catalogues by title">
         <button class="es-btn es-submit" type="submit" hidden>Search</button>
-        <button class="es-btn es-signin" type="button" hidden>Sign in to search everything</button>
+        <button class="es-btn es-signin" type="button" hidden>Sign in for everything</button>
       </form>
       <div class="es-scan-row" hidden>
         <button class="es-btn es-icon-btn es-scan-btn" type="button" aria-label="Scan a barcode" title="Scan a barcode">${ES_ICONS.barcode}</button>
@@ -968,8 +964,7 @@ export function groupBySeries(rows) {
       const p = document.createElement('p');
       p.className = 'es-caveat';
       p.setAttribute('role', 'presentation');
-      p.textContent = `Searching ${this._scopePhrase(scope)} only.` +
-        (this._currentUser ? '' : ' Sign in to search every shelf.');
+      p.textContent = `Searching ${this._scopePhrase(scope)} only.`;
       return p;
     }
 
@@ -997,7 +992,7 @@ export function groupBySeries(rows) {
       if (row.creator) bits.push(row.creator);
       bits.push(row.format);
       if (row.kind && row.kind !== 'base') bits.push(row.kind);
-      if (row.parent_source_id) bits.push('belongs with a base game');
+      if (row.parent_source_id && row.kind !== 'expansion') bits.push('expansion');
       if (row.series) bits.push(row.series_index != null ? `${row.series} #${row.series_index}` : row.series);
       if (row.year) bits.push(String(row.year));
       if (row.publisher) bits.push(row.publisher);
@@ -1195,18 +1190,13 @@ export function groupBySeries(rows) {
       return frag;
     }
 
-    _caveatLine(headingText) {
+    _caveatLine(headingText = '') {
       const heading = document.createElement('p');
       heading.className = 'es-caveat';
       heading.setAttribute('role', 'presentation');
       // ⚠ Load-bearing FACT (find.js's own header): a search hit is presence
-      // in a catalog, NOT ownership. That half stays.
-      // ⚠️ SHORTENED W17-ES-GREY 2026-09-07: the second sentence — a how-to
-      // telling the reader to open the owning catalog to tell owned from
-      // wanted — is gone. Every row here is already a link to that catalog,
-      // so it described the click the reader was about to make anyway, and
-      // the apex keeps one full-length copy of the caveat in /series.
-      heading.textContent = `${headingText} Some results are wanted, not owned.`;
+      // in a catalog, NOT ownership. Owner decision 7, 2026-12-31: this stays.
+      heading.textContent = `${headingText} Some are wanted, not owned.`.trim();
       return heading;
     }
 
@@ -1214,7 +1204,7 @@ export function groupBySeries(rows) {
       this._clearResults();
 
       if (data.reason === 'no_catalogs_visible') {
-        this._setStatus('Your account currently has no catalogs to search. An approver can restore them.', 'warn');
+        this._setStatus('No catalogs open to you. Ask an approver.', 'warn');
         return;
       }
 
@@ -1227,29 +1217,17 @@ export function groupBySeries(rows) {
         : [];
       const total = data.books.length + data.games.length + universeRows.length;
       if (total === 0) {
-        // 🔴 "on any shelf" was said to EVERY ordinary member, whose default
-        // grant is three catalogs of five. The claim is now made only when the
-        // scope genuinely covers every catalog the registry names — and when
-        // the registry is unknown it is not made at all, because a scope we
-        // cannot check is not a scope we can vouch for.
-        const everything = this._scopeIsEverything(data.scope);
-        const where = !Array.isArray(data.scope) || data.scope.length === 0
-          ? 'in the catalogs you can search'
-          : everything ? 'on any shelf' : `in ${this._scopePhrase(data.scope)}`;
-        // ⚠️ W17-ES-GREY 2026-09-07: the middle clause — an explainer naming
-        // which fields are searched and suggesting more letters — is cut. What
-        // survives is the STATE (nothing matched, and where it looked) and the
-        // one clause that would change the answer (signing in widens scope).
-        this._setStatus(
-          `Nothing ${where} matches “${data.query}”.` +
-          (this._currentUser || everything ? '' : ' Signing in searches every shelf.'),
-        );
+        // 🔴 Name the shelves searched when they are not all of them (survey
+        // finding F1): a bare "nothing found" would claim more than was looked at.
+        const partial = Array.isArray(data.scope) && data.scope.length > 0 && !this._scopeIsEverything(data.scope);
+        const where = partial ? ` in ${this._scopePhrase(data.scope)}` : '';
+        this._setStatus(`Nothing found for “${data.query}”${where}.`);
         return;
       }
       this._setStatus('');
       this._input.setAttribute('aria-expanded', 'true');
 
-      this._resultsEl.appendChild(this._caveatLine(`Matches for “${data.query}”.`));
+      this._resultsEl.appendChild(this._caveatLine());
       const outage = this._registryCaveat();
       if (outage) this._resultsEl.appendChild(outage);
       const note = this._scopeNote(data.scope);
@@ -1306,13 +1284,13 @@ export function groupBySeries(rows) {
       this._clearResults();
 
       if (!data.matches.length) {
-        this._setStatus(`Nothing in any catalog sits in ${data.universe} right now.`);
+        this._setStatus('Nothing here yet.');
         return;
       }
       this._setStatus('');
       this._input.setAttribute('aria-expanded', 'true');
 
-      this._resultsEl.appendChild(this._caveatLine(`Everything in ${data.universe} — every catalog, every format.`));
+      this._resultsEl.appendChild(this._caveatLine(`Everything in ${data.universe}.`));
 
       // Accessories de-clutter (task 1): base/expansion games render in
       // "Games" as before; kind='accessory'/'promo' collapse into a
@@ -1348,7 +1326,7 @@ export function groupBySeries(rows) {
       if (this.authMode === 'authed' && this._currentUser) {
         const token = await this._idToken();
         if (!token) {
-          this._setStatus('Your sign-in has lapsed — sign in again.', 'warn');
+          this._setStatus('Signed out. Sign in again.', 'warn');
           return null;
         }
         headers.authorization = `Bearer ${token}`;
@@ -1365,7 +1343,7 @@ export function groupBySeries(rows) {
         res = await fetch(`${this.indexUrl}${path}`, { headers, signal });
       } catch (e) {
         if (e && e.name === 'AbortError') return { aborted: true };
-        this._setStatus('The index did not answer (network). Try again shortly.', 'warn');
+        this._setStatus('Could not connect. Try again shortly.', 'warn');
         return null;
       }
 
@@ -1376,26 +1354,26 @@ export function groupBySeries(rows) {
 
       switch (body?.error) {
         case 'estate_pending':
-          this._setStatus('Your account is awaiting approval. An approver admits new members; nothing more for you to do.', 'warn');
+          this._setStatus('Waiting for an approver to let you in.', 'warn');
           break;
         case 'estate_revoked':
-          this._setStatus('Your access has been revoked.', 'warn');
+          this._setStatus('Your access was revoked. Ask an admin.', 'warn');
           break;
         case 'estate_unreachable':
-          this._setStatus('The estate directory did not answer, so new admissions cannot be checked right now. Try again shortly.', 'warn');
+          this._setStatus('Could not check your access. Try again shortly.', 'warn');
           break;
         case 'query_too_short':
           break; // the client already gates at minChars; stay quiet mid-keystroke
         case 'unfoldable_query':
-          this._setStatus('That title cannot be key-matched (it folds to nothing — wholly non-Latin or punctuation-only titles do this). Browse the owning catalog instead.', 'warn');
+          this._setStatus('Can’t search that title. Browse the catalog.', 'warn');
           break;
         case 'unauthenticated':
-          this._setStatus('The index did not accept the sign-in token. Sign out and back in.', 'warn');
+          this._setStatus('Sign out, then sign in again.', 'warn');
           break;
         default:
           // §1e: never a bare HTTP status alone — say it failed, pass along
           // the server's own words when it gave any.
-          this._setStatus(`Search failed${body?.error ? ` (${body.error})` : ''}. Try again shortly.`, 'warn');
+          this._setStatus('Search failed. Try again shortly.', 'warn');
       }
       return null;
     }
@@ -1426,7 +1404,7 @@ export function groupBySeries(rows) {
         // ⚠️ W17-ES-GREY 2026-09-07: the leading clause explaining WHY the
         // view needs a sign-in is cut; what is left names the thing the
         // reader wanted and the one action that gets it.
-        this._setStatus(`Sign in to see everything in ${name}.`);
+        this._setStatus(`Sign in to see ${name}.`);
         return;
       }
       if (this._inflight) this._inflight.abort();
@@ -1487,7 +1465,7 @@ export function groupBySeries(rows) {
         // fails: a quiet hint, not silence — and still an ordinary text
         // search, because failing a checksum does not mean the digits were
         // never meant as a search at all.
-        this._setScanResolve('That does not look like a valid ISBN — the check digit does not match.', 'bad');
+        this._setScanResolve('That ISBN has a typo.', 'bad');
       } else {
         this._setScanResolve('');
       }
@@ -1594,7 +1572,7 @@ export function groupBySeries(rows) {
         const scan = await this._loadScanModule();
         if (!scan.cameraPlausible()) {
           this._setScanResolve(
-            'This browser will not give a camera to this page. Type the title or a full ISBN in the search box instead.',
+            'No camera here. Type the ISBN.',
             'bad',
           );
           return;
@@ -1625,7 +1603,7 @@ export function groupBySeries(rows) {
         if (CameraErrorCtor && err instanceof CameraErrorCtor) {
           message =
             err.reason === 'denied'
-              ? 'Camera permission was refused. Allow it for this site, then try again — or type the title/ISBN in the search box.'
+              ? 'Camera blocked. Allow it, or type the ISBN.'
               : err.message;
         }
         this._setScanResolve(message, 'bad');
@@ -1662,7 +1640,7 @@ export function groupBySeries(rows) {
       this._setScanResolve(`Looking up ${isbn}…`);
       const resolved = await scan.resolveIsbn(isbn).catch(() => null);
       if (!resolved) {
-        this._setScanResolve(`${isbn} — Not identified. Try a different title, or check the number.`, 'bad');
+        this._setScanResolve(`${isbn} not found.`, 'bad');
         return;
       }
       const byline = resolved.author ? `${resolved.title}, ${resolved.author}` : resolved.title;
@@ -1696,7 +1674,7 @@ export function groupBySeries(rows) {
       this._setStatus('');
       const idToken = await this._idToken();
       if (!idToken) {
-        this._setStatus('Sign in to scan a shelf — reading a photo costs a little, so it is members-only.', 'warn');
+        this._setStatus('Sign in to scan a shelf.', 'warn');
         return;
       }
       this._shelfFileInput.click();
@@ -1714,7 +1692,7 @@ export function groupBySeries(rows) {
         const scan = await this._loadScanModule();
         const idToken = await this._idToken();
         if (!idToken) {
-          this._setStatus('Your sign-in has lapsed — sign in again.', 'warn');
+          this._setStatus('Signed out. Sign in again.', 'warn');
           return;
         }
         // ~1600px long edge before upload (docs/info/estate-scan-adoption.md's
@@ -1750,14 +1728,14 @@ export function groupBySeries(rows) {
         // title, ported refusal discipline (vision.ts's SHELF_SYSTEM: set
         // unreadable rather than guess). A shelf that is readable but simply
         // has no books on it also lands here as an honest empty list.
-        this._setStatus('No titles could be read from that photo. Try a closer, better-lit shot of the spines.');
+        this._setStatus('No titles read. Move closer, add light.');
         return;
       }
       this._setStatus('');
       this._input.setAttribute('aria-expanded', 'true');
 
       this._resultsEl.appendChild(
-        this._caveatLine(`${reading.books.length} title${reading.books.length === 1 ? '' : 's'} read off that photo.`),
+        this._caveatLine(`${reading.books.length} title${reading.books.length === 1 ? '' : 's'} read.`),
       );
 
       const list = document.createElement('ul');
@@ -1774,7 +1752,6 @@ export function groupBySeries(rows) {
         const titleBtn = document.createElement('button');
         titleBtn.type = 'button';
         titleBtn.textContent = book.author ? `${book.text} — ${book.author}` : book.text;
-        titleBtn.title = 'Search this title directly';
         titleBtn.addEventListener('click', () => {
           this._input.value = book.text;
           clearTimeout(this._debounceTimer);
@@ -1786,7 +1763,7 @@ export function groupBySeries(rows) {
         if (book.confidence === 'low' && book.note) {
           const note = document.createElement('p');
           note.className = 'es-shelf-note';
-          note.textContent = `Uncertain read: ${book.note}`;
+          note.textContent = `Not sure: ${book.note}`;
           li.appendChild(note);
         }
 
@@ -1804,22 +1781,22 @@ export function groupBySeries(rows) {
     async _fillShelfAnswer(title, el) {
       const data = await this._callIndex(this._searchPath(title));
       if (!data || data.aborted) {
-        el.textContent = 'Could not check this title.';
+        el.textContent = 'Could not check.';
         return;
       }
       const bookHit = data.books?.[0];
       const gameHit = data.games?.[0];
       if (bookHit) {
         const sources = esJoinWords([...new Set(bookHit.entries.map((e) => this._sourceLabel(e.source, e.format)))]);
-        el.textContent = `In the catalog — ${sources}.`;
+        el.textContent = `In ${sources}`;
       } else if (gameHit) {
         // ⚠️ 'board games' was hard-coded here, which said WHAT rather than
         // WHOSE and would have been wrong the moment a second games shelf
         // existed. Same registry answer as the book branch.
         const sources = esJoinWords([...new Set(gameHit.entries.map((e) => this._sourceLabel(e.source, e.format)))]);
-        el.textContent = `In the catalog — ${sources}.`;
+        el.textContent = `In ${sources}`;
       } else {
-        el.textContent = 'Not found in any catalog.';
+        el.textContent = 'Not found';
       }
     }
 
@@ -1840,8 +1817,7 @@ export function groupBySeries(rows) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'es-btn';
-      btn.textContent = `Add “${candidate.title}” to Books →`;
-      btn.title = `Sends ISBN ${candidate.isbn13} to the library's own add queue for review.`;
+      btn.textContent = `Add “${candidate.title}”`;
       btn.addEventListener('click', () => void this._onAddToCatalog(candidate, scan, btn, row));
       row.appendChild(btn);
       this._scanResolveEl.insertAdjacentElement('afterend', row);
@@ -1853,7 +1829,7 @@ export function groupBySeries(rows) {
       try {
         const idToken = await this._idToken();
         if (!idToken) {
-          this._setStatus('Your sign-in has lapsed — sign in again.', 'warn');
+          this._setStatus('Signed out. Sign in again.', 'warn');
           return;
         }
         const result = await scan.addToCatalog(candidate.isbn13, { idToken });
@@ -1861,7 +1837,7 @@ export function groupBySeries(rows) {
         const msg = document.createElement('span');
         msg.className = 'muted small';
         if (result?.duplicate || line?.state === 'owned') {
-          msg.textContent = 'Already on the shelf — no new entry created.';
+          msg.textContent = 'Already there.';
         } else {
           const jobId = result?.job?.id;
           const a = document.createElement('a');
@@ -1870,15 +1846,15 @@ export function groupBySeries(rows) {
             : 'https://library.heygabi.ai/add';
           a.target = '_blank';
           a.rel = 'noopener';
-          a.textContent = 'Queued — finish it in the library →';
+          a.textContent = 'Finish adding it';
           msg.appendChild(a);
         }
         row.replaceChildren(msg);
       } catch (err) {
         btn.disabled = false;
-        btn.textContent = `Add “${candidate.title}” to Books →`;
+        btn.textContent = `Add “${candidate.title}”`;
         const detail = err instanceof Error ? err.message : String(err);
-        this._setScanResolve(`Could not add it: ${detail}`, 'bad');
+        this._setScanResolve(`Not added: ${detail}`, 'bad');
       }
     }
   }
