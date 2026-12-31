@@ -15,7 +15,7 @@ order, same additions log — with none of the I/O and none of the catalog
 churn.
 
     python -m app.tools.rebuild_site_html                 # keep the existing
-                                                          # "Generated at"
+                                                          # "Updated" date
     python -m app.tools.rebuild_site_html --touch-timestamp
 
 ⚠️ It does NOT rebuild catalog.csv, stats.html, chapters.json or the covers.
@@ -40,7 +40,9 @@ from pathlib import Path
 from app.config import DRIVE_FOLDER_URL, SITE_CSV_NAME, SITE_DIR, SITE_INDEX_NAME
 from app.web.html_builder import render_index_html
 
-GENERATED_AT_RE = re.compile(r"Generated at:\s*([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8})")
+# "Generated at:" is the footer's wording before 2026-12-31. Both are read, so
+# the first rebuild over an older page keeps its date instead of stamping now.
+GENERATED_AT_RE = re.compile(r"(?:Generated at:|Updated)\s*([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8})")
 DRIVE_LINK_RE = re.compile(r'href="([^"]+)"[^>]*>Google Drive folder<')
 
 
@@ -80,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--site-dir", default=SITE_DIR, type=Path)
     ap.add_argument("--touch-timestamp", action="store_true",
-                    help='set "Generated at" to now instead of preserving it')
+                    help='set the "Updated" date to now instead of preserving it')
     args = ap.parse_args(argv)
 
     site_dir: Path = args.site_dir

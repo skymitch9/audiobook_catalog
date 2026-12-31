@@ -201,7 +201,7 @@ def _universe_filter_options(rows: List[Dict[str, str]]) -> str:
     if not names:
         return ""
     options = "".join(f'<option value="_universe:{_esc(name)}|filter">Universe: {_esc(name)}</option>' for name in names)
-    return '<option value="_universe_clear|filter">All Books (clear Universe filter)</option>' + options
+    return '<option value="_universe_clear|filter">All universes</option>' + options
 
 
 def _load_author_map() -> str:
@@ -300,12 +300,12 @@ def _upload_history_html(
 ) -> str:
     """Full upload history: every logged book, grouped by added-date, newest first."""
     if not additions:
-        return '<div style="color:var(--muted);padding:8px 0">No upload history recorded yet.</div>'
+        return '<div style="color:var(--muted);padding:8px 0">No history yet</div>'
 
     dated = [(r, additions[f"{r.get('title','')}|{r.get('author','')}"])
              for r in rows if f"{r.get('title','')}|{r.get('author','')}" in additions]
     if not dated:
-        return '<div style="color:var(--muted);padding:8px 0">No upload history recorded yet.</div>'
+        return '<div style="color:var(--muted);padding:8px 0">No history yet</div>'
 
     groups: Dict[str, List[tuple]] = {}
     for r, entry in dated:

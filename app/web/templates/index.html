@@ -238,7 +238,6 @@ button.cover-btn:focus{ outline:2px solid var(--neon-cyan); outline-offset:2px }
 /* ⚠️ Not styled as an error. A book this catalogue has no row for is the
    ordinary case, not a fault — see setListMedia's comment. */
 #ab-list-media .lm-absent{ font-size:.85em; font-style:italic; opacity:.75; white-space:nowrap; }
-#ab-list-media .lm-note{ margin-top:12px; font-size:.85em; opacity:.8; }
 
 /* Modal viewer — cyberpunk panel */
 #modal{
@@ -612,14 +611,14 @@ html[data-theme="cyberpunk"] #recently-added h2{ letter-spacing:1px !important; 
       <select id="ab-sort">
         <option value="title|txt">Sort by Title</option>
         <option value="series|txt">Sort by Series</option>
-        <option value="series_index_sort|num">Sort by # (numeric)</option>
+        <option value="series_index_sort|num">Sort by #</option>
         <option value="author|txt">Sort by Author</option>
         <option value="narrator|txt">Sort by Narrator</option>
         <option value="year|txt">Sort by Year</option>
         <option value="genre|txt">Sort by Genre</option>
         <option value="duration_hhmm|txt">Sort by Duration</option>
         <option value="rating|num">Sort by Rating</option>
-        <option value="_mytbr|filter">My TBR List</option>
+        <option value="_mytbr|filter">My To Be Read</option>
         <!-- The SECOND read state, 2026-08-26. Owner: "can we also add a filter
              in each of the search bars for tbr and other read states". The
              shared readingLists collection holds exactly two, measured that day
@@ -665,7 +664,7 @@ html[data-theme="cyberpunk"] #recently-added h2{ letter-spacing:1px !important; 
     </div>
 
     <div id="meta"><small>
-      Generated at: {{GENERATED_AT}} ·
+      Updated {{GENERATED_AT}} ·
       <a href="{{CSV_LINK}}" download>Download CSV</a>{{DRIVE_LINK_BLOCK}}
     </small></div>
   </div>
@@ -679,7 +678,7 @@ html[data-theme="cyberpunk"] #recently-added h2{ letter-spacing:1px !important; 
        below — the component is ~78KB most visits never need, and the auth
        adapter it must receive needs the Firebase app from that script. -->
   <details id="estate-search-fold" style="margin:0 0 14px">
-    <summary style="cursor:pointer;color:var(--neon-cyan);text-transform:var(--et-title-case);font-size:.8em;letter-spacing:.5px">🔎 Search the whole estate — audiobooks, library books &amp; board games</summary>
+    <summary style="cursor:pointer;color:var(--neon-cyan);text-transform:var(--et-title-case);font-size:.8em;letter-spacing:.5px">🔎 Search everything</summary>
     <div id="estate-search-host" style="margin-top:8px"></div>
   </details>
 
@@ -701,12 +700,11 @@ html[data-theme="cyberpunk"] #recently-added h2{ letter-spacing:1px !important; 
 
   <div id="ab-cards">{{CARDS}}</div>
 
-  <div id="ab-empty">No results for "<span id="ab-empty-q"></span>". Try a different search.</div>
+  <div id="ab-empty">No results for “<span id="ab-empty-q"></span>”</div>
 
   <!-- ⚠️ The list filters' OWN sentence, and a separate element from
-       #ab-empty on purpose: that one is worded for a SEARCH ("try a
-       different search"), which is the wrong advice for a to-read list
-       and actively misleading when the list simply could not be read.
+       #ab-empty on purpose: that one is worded for a SEARCH, which is
+       actively misleading when the list simply could not be read.
        Sharing one element would also mean rewriting #ab-empty's
        innerHTML and destroying the #ab-empty-q span the search path
        still holds a reference to. -->
@@ -758,8 +756,8 @@ html[data-theme="cyberpunk"] #recently-added h2{ letter-spacing:1px !important; 
 
       <!-- Action buttons -->
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 6px;">
-        <a id="m-author-folder" class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">Open author folder</a>
-        <a id="m-book-drive"   class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">Search book in Drive</a>
+        <a id="m-author-folder" class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">Author folder</a>
+        <a id="m-book-drive"   class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">Find in Drive</a>
         <!-- The FOURTH button (owner ask, 2026-08-21): "another link next to
              the go to author folder, for going to the book page on the server
              for download." Filled by renderShelfButton() in the module script
@@ -767,15 +765,11 @@ html[data-theme="cyberpunk"] #recently-added h2{ letter-spacing:1px !important; 
                * it is an ABS SEARCH, never /item/<uuid> — ids rot on rebuild;
                * it STAYS HIDDEN when the book has no shelf counterpart, so
                  there is never a dead link (5 of 1,087 as measured 2026-09-02);
-               * its own line says the click meets the family sign-in, because
-                 everyone who clicks meets Cloudflare Access.
+               * it is drawn only for people Shelf's own sign-in lets in.
              Note the two siblings above are also "Search …" rather than deep
              links, for exactly the same reason. -->
         <a id="m-book-shelf"   class="link-btn" href="#" target="_blank" rel="noopener" style="display:none">View on Shelf</a>
       </div>
-      <!-- ⚠️ Sits OUTSIDE the flex row so it reads as a caption for the shelf
-           button rather than a fourth chip. Hidden with the button. -->
-      <div id="m-book-shelf-note" style="display:none; font-size:12px; opacity:.75; margin:-2px 0 6px;"></div>
 
       <div class="meta-grid" style="margin-top:6px">
         <div class="label">Series</div><div id="m-series"></div>
@@ -807,15 +801,10 @@ html[data-theme="cyberpunk"] #recently-added h2{ letter-spacing:1px !important; 
            app/library_link.py writes onto the catalog row, and the
            hand-reviewed rows in site/cross-catalog-overrides.json (which is
            what gives The Wandering Inn Book 1 its TWO printed works). Every
-           entry names its format, per the owner's cross-catalog spec.
-           ⚠️ The destination needs a sign-in and the NOTE below says so, in
-           words, on the page. Measured 2026-09-02: /work/229 answers 200 and
-           /api/works/229 answers 401, so a stranger who clicks gets an empty
-           shell — which is a bare refusal wearing a page's clothes. -->
+           entry names its format, per the owner's cross-catalog spec. -->
       <details id="m-library-versions" style="display:none; margin-top:8px; padding:6px 10px; background:var(--surface); border:1px solid var(--border); border-radius:4px;">
-        <summary style="cursor:pointer; color:var(--neon-cyan); text-transform:var(--et-title-case); font-size:.75em; letter-spacing:.5px;">🔗 Other versions available</summary>
+        <summary style="cursor:pointer; color:var(--neon-cyan); text-transform:var(--et-title-case); font-size:.75em; letter-spacing:.5px;">🔗 Other versions</summary>
         <ul id="m-library-versions-list" style="margin:8px 0 2px 18px; font-size:.85em; line-height:1.5;"></ul>
-        <div id="m-library-versions-note" style="display:none; margin:6px 0 2px; font-size:.75em; opacity:.75;"></div>
       </details>
       <div class="desc" id="m-desc"></div>
       <!-- Content warnings (only for books already checked via the club pipeline) -->
@@ -980,8 +969,7 @@ function wireAppearance(container){
 
     var head = document.createElement('div');
     head.className = 'lm-head';
-    head.textContent = groups.length + (groups.length === 1 ? ' book on the list' : ' books on the list')
-      + ' — every one of them, with where it lives:';
+    head.textContent = groups.length + (groups.length === 1 ? ' book' : ' books');
     listMediaEl.appendChild(head);
 
     var ul = document.createElement('ul');
@@ -1010,7 +998,7 @@ function wireAppearance(container){
       if (!anyHere) {
         var absent = document.createElement('span');
         absent.className = 'lm-absent';
-        absent.textContent = 'not in this catalogue';
+        absent.textContent = 'Not here';
         li.appendChild(absent);
       }
 
@@ -1018,17 +1006,9 @@ function wireAppearance(container){
     });
     listMediaEl.appendChild(ul);
 
-    // 🔴 The honest footnote. There is no 📖 Ebook chip and a person who owns
-    // ebooks would otherwise read its absence as "I have none". See
-    // readingListMediaTags in reviews.js: the ebook manifest is permission
-    // gated and publishing a title list here would be access-increasing.
-    var note = document.createElement('div');
-    note.className = 'lm-note';
-    note.textContent = 'Ebooks are not tagged here — the ebook shelf is permission-gated, '
-      + 'so this page cannot see what is on it. Your library catalogue’s own To-Be-Read '
-      + 'page shows the ebook link.';
-    listMediaEl.appendChild(note);
-
+    // There is no 📖 Ebook chip, and nothing says so (owner cut the footnote
+    // 2026-12-31): the ebook manifest is permission gated — see
+    // readingListMediaTags in reviews.js.
     listMediaEl.style.display = 'block';
   }
 
@@ -1283,7 +1263,7 @@ function wireAppearance(container){
     mYear.textContent=payload.year||"";
     mGenre.textContent=payload.genre||"";
     mDuration.textContent=payload.duration||"";
-    mDesc.textContent=payload.desc ? payload.desc : "No description available.";
+    mDesc.textContent=payload.desc ? payload.desc : "No description";
 
     // Companion files — collapsible, starts minimized (matches Content notes)
     // Epubs are filtered at RENDER, not removed from the data: the ebooks now
@@ -1374,7 +1354,7 @@ function wireAppearance(container){
     mWarnings.dataset.hasWarnings=cwCount ? "1" : "0";
     if(cwEntry){
       if(cwCount){
-        cwSummary.textContent="⚠ Content notes ("+cwCount+") — from published sources";
+        cwSummary.textContent="⚠ Content notes ("+cwCount+")";
         (cwEntry.warnings||[]).forEach(function(w){
           var li=document.createElement("li");
           li.appendChild(document.createTextNode(w.label+" "));
@@ -1386,7 +1366,7 @@ function wireAppearance(container){
           mWarningsList.appendChild(li);
         });
       } else {
-        cwSummary.textContent="⚠ Content notes — checked, none published";
+        cwSummary.textContent="⚠ Content notes — none found";
       }
       mWarnings.open=false;
       mWarnings.style.display="block";
@@ -1612,7 +1592,7 @@ function wireAppearance(container){
       try { var identityMod = await import('./identity.js'); session = identityMod.getSession(); } catch(e) {}
       var targetUser = forUser || (session ? session.displayName : null);
       var isReviews = (filterKey === '_myreviews');
-      if (!targetUser) { alert(isReviews ? 'Sign in to see reviews.' : 'Sign in to see reading lists.'); return; }
+      if (!targetUser) { alert('Sign in first'); return; }
 
       // The reading-list STATUS this filter is asking for, 2026-08-26. Owner:
       // "can we also add a filter in each of the search bars for tbr and other
@@ -1631,9 +1611,7 @@ function wireAppearance(container){
         // It is not an empty list and it is not a bad filter key — the two
         // other ways this function can stop early — and telling them apart is
         // the whole reason this function has four sentences instead of one.
-        setListNotice(
-          'Couldn’t load the reading-list code — this page did not finish '
-          + 'loading. Your list is safe; reload and try again.');
+        setListNotice('Your list didn’t load. Reload the page.');
         renderPage();
         return;
       }
@@ -1642,14 +1620,12 @@ function wireAppearance(container){
         // An unknown key. `readingListStatusFor` refuses to default to 'tbr' on
         // purpose — a typo in a deep link showing the wrong list silently is
         // the class of wrong that looks right — so say so rather than guessing.
-        setListNotice(
-          'That reading list does not exist. The two lists are To Be Read and Read.');
+        setListNotice('No such list');
         renderPage();
         return;
       }
 
       var _listLabel = isReviews ? 'reviews' : revMod.readingListLabel(listStatus);
-      var _whose = forUser ? (forUser + "'s") : 'this account\u2019s';
 
       // ⚠️ A DEEP LINK PUTS ITS SUBJECT IN THE SEARCH BOX; the dropdown does
       // not. That difference is load-bearing and was a bug once: the dropdown
@@ -1746,10 +1722,7 @@ function wireAppearance(container){
             // early is a real, ordinary race — and the honest reply is to say
             // the account could not be confirmed and to suggest a reload.
             if (!me.uid) {
-              setListNotice(
-                'Couldn\u2019t confirm which account you\u2019re signed in as, so your '
-                + _listLabel + ' can\u2019t be shown yet. Give the page a moment and try '
-                + 'again, or reload it.');
+              setListNotice('Couldn\u2019t check your account. Reload the page.');
               renderPage();
               return;
             }
@@ -1826,11 +1799,10 @@ function wireAppearance(container){
             // "whose list am I even looking at" is the first question worth
             // answering when a list looks empty — it makes the ambiguity
             // self-explaining instead of something to come and ask about.
-            setListNotice(
-              (isReviews
-                ? 'No reviews from ' + _whose + ' account yet'
-                : 'No books on ' + _whose + ' ' + _listLabel)
-              + ' \u2014 signed in as ' + targetUser + '.');
+            // Somebody else's list names them without calling them "you".
+            setListNotice(forUser
+              ? 'Nothing here yet for ' + forUser
+              : 'Nothing here yet \u2014 signed in as ' + targetUser);
           } else {
             // The owner's case. The entries are real; this catalogue has no row
             // whose title matches them, so listing the titles is the whole
@@ -1843,10 +1815,8 @@ function wireAppearance(container){
               return g.titles[0] || '';
             })).filter(Boolean);
             setListNotice(
-              _whose.charAt(0).toUpperCase() + _whose.slice(1) + ' ' + _listLabel + ' has '
-              + _wanted + ' book' + (_wanted === 1 ? '' : 's') + ' on it, but '
-              + (_wanted === 1 ? 'it is not' : 'none of them are') + ' in this catalogue'
-              + (_missing.length ? ': ' + _missing.slice(0, 5).join(', ') : '') + '.');
+              _wanted + (_wanted === 1 ? ' book, not' : ' books, none') + ' in this catalogue'
+              + (_missing.length ? ': ' + _missing.slice(0, 5).join(', ') : ''));
           }
         }
 
@@ -1862,9 +1832,7 @@ function wireAppearance(container){
         // read as "these are all the books you have", which is the vocabulary
         // of "you have nothing" the sentence below refuses to use.
         setListMedia(null);
-        setListNotice(
-          'Couldn\u2019t load ' + _whose + ' ' + _listLabel + ' \u2014 the reviews database '
-          + 'did not answer. Your list is safe; this is a connection problem. Try again.');
+        setListNotice('Couldn\u2019t load ' + (isReviews ? 'reviews' : 'this list') + '. Try again.');
         renderPage();
       }
     }
@@ -1999,7 +1967,7 @@ function wireAppearance(container){
     function renderBookOfDay(book) {
       var container = document.getElementById('book-of-day-content');
       if (!book) {
-        container.innerHTML = '<div style="color: var(--muted);">No eligible books found</div>';
+        container.innerHTML = '<div style="color: var(--muted);">No books yet</div>';
         return;
       }
 
@@ -2135,7 +2103,7 @@ function wireAppearance(container){
         if (typeof window._abBulkTbrHandler === 'function') {
           window._abBulkTbrHandler(Array.from(_abSelected));
         } else {
-          alert('Sign in with Google to use bulk TBR.');
+          alert('Sign in first');
         }
       });
     }
@@ -2182,7 +2150,7 @@ function wireAppearance(container){
   // express the one shape the owner asked for — an audiobook whose printed
   // counterpart is TWO works (The Wandering Inn, 2026-09-02). All four
   // recorded constraints live in that file.
-  import { ACCESS_NOTE as LIBRARY_ACCESS_NOTE, libraryLinksFor, normalizeOverrides } from './library-link.js';
+  import { libraryLinksFor, normalizeOverrides } from './library-link.js';
 
   let _libraryOverrides = normalizeOverrides(null);  // empty until the fetch lands
   fetch('cross-catalog-overrides.json').then(r => r.ok ? r.json() : null)
@@ -2275,8 +2243,7 @@ function wireAppearance(container){
           // search that still works (process rule: no silent dead surface).
           console.warn('[estate-search] component failed to load:', e);
           if (host) host.textContent =
-            'The estate-wide search could not be loaded right now. ' +
-            'The catalog search box above still works.';
+            'Search everything isn’t loading. Try later.';
         });
       });
     }
@@ -2354,10 +2321,7 @@ function wireAppearance(container){
         <div style="color:var(--muted);font-size:.75em;margin-top:2px">${session.legacy ? 'Legacy session' : 'Google Account'}</div>
       </div>
       ${session.legacy ? `
-      <div style="border:1px solid var(--border);padding:10px;margin:10px 0;font-size:.8em;color:var(--muted)">
-        The site now uses live Google sign-in. Sign in once to carry this account forward — your reviews and favorites stay put.
-        <button id="auth-legacy-upgrade" class="identity-bar__google-btn" style="width:100%;margin-top:8px;justify-content:center;padding:8px 12px">Continue with Google</button>
-      </div>` : ''}
+      <button id="auth-legacy-upgrade" class="identity-bar__google-btn" style="width:100%;margin:10px 0;justify-content:center;padding:8px 12px">Continue with Google</button>` : ''}
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;text-align:center">
         <div style="background:var(--bg);border:1px solid var(--border);padding:10px">
@@ -2396,7 +2360,7 @@ function wireAppearance(container){
       </div>
 
       <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px">
-        <div style="font-size:.8em;color:var(--neon-cyan);text-transform:var(--et-title-case);letter-spacing:.5px;margin-bottom:8px">Favorite Books <span style="color:var(--muted)">(up to 5)</span></div>
+        <div style="font-size:.8em;color:var(--neon-cyan);text-transform:var(--et-title-case);letter-spacing:.5px;margin-bottom:8px">Favorites <span style="color:var(--muted)">(up to 5)</span></div>
         <div style="position:relative">
           <input id="profile-fav-input" type="text" placeholder="Search catalog..." style="width:100%;padding:6px 8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.85em" autocomplete="off" />
           <div id="profile-fav-results" style="background:var(--bg-2);border:1px solid var(--border);max-height:200px;overflow-y:auto;display:none"></div>
@@ -2819,7 +2783,7 @@ function wireAppearance(container){
 
     if (!uidRef) {
       readingListContainer.innerHTML =
-        '<span style="font-size:.72em;color:var(--muted)">Sign in with Google to keep a to-read list.</span>';
+        '<span style="font-size:.72em;color:var(--muted)">Sign in to save this</span>';
       return;
     }
 
@@ -2900,10 +2864,11 @@ function wireAppearance(container){
       if (isOwn || asMod) {
         const del = document.createElement('button');
         del.textContent = '✕';
-        del.title = isOwn ? 'Remove your warning' : 'Remove this note (site moderator)';
+        del.title = 'Remove';
+        del.setAttribute('aria-label', isOwn ? 'Remove your warning' : 'Remove this note (site moderator)');
         del.style.cssText = 'background:none;border:none;color:var(--neon-magenta,#c00);cursor:pointer;padding:0 4px;';
         del.addEventListener('click', async () => {
-          if (asMod && !confirm(`Remove "${w.label}" added by ${w.displayName}?`)) return;
+          if (asMod && !confirm(`Remove ${w.displayName}’s note “${w.label}”?`)) return;
           const r = await deleteUserWarning(db, w, session, { canModerate: canModerateWarnings() });
           // Was silently discarded before: a refused delete looked like a dead
           // button (estate rule — nobody sees a bare status, or nothing at all).
@@ -2922,7 +2887,7 @@ function wireAppearance(container){
       btn.textContent = '+ Add a content note';
       btn.style.cssText = 'margin:8px 6px 2px 0;padding:4px 10px;background:none;border:1px solid var(--border,#555);color:var(--muted,#888);cursor:pointer;font-family:inherit;font-size:.8em;';
       btn.addEventListener('click', async () => {
-        const label = prompt('What should readers know going in? (e.g. "Animal death", "Gore")');
+        const label = prompt('Content note, e.g. “Animal death”');
         if (label === null) return;
         const r = await addUserWarning(db, bookTitle, label, session);
         if (!r.success) { alert(r.error); return; }
@@ -2937,11 +2902,11 @@ function wireAppearance(container){
       reqBtn.id = 'm-cw-request';
       reqBtn.style.cssText = 'margin:8px 0 2px;padding:4px 10px;background:none;border:1px solid var(--border,#555);color:var(--muted,#888);cursor:pointer;font-family:inherit;font-size:.8em;';
       const markRequested = () => {
-        reqBtn.textContent = 'AI check requested ✓ — lands after the next library sync';
+        reqBtn.textContent = 'Check requested ✓';
         reqBtn.disabled = true;
         reqBtn.style.cursor = 'default';
       };
-      reqBtn.textContent = '🔎 Request AI warning check';
+      reqBtn.textContent = '🔎 Check for warnings';
       reqBtn.addEventListener('click', async () => {
         reqBtn.disabled = true;
         const r = await requestWarningCheck(db, bookTitle, getSession());
@@ -2968,12 +2933,11 @@ function wireAppearance(container){
   // here: a null link HIDES the anchor rather than disabling it or pointing it
   // somewhere harmless.
   const shelfBtn = document.getElementById('m-book-shelf');
-  const shelfNote = document.getElementById('m-book-shelf-note');
   let _lastModalTitle = '';
 
   function renderShelfButton(bookTitle) {
     _lastModalTitle = bookTitle || '';
-    if (!shelfBtn || !shelfNote) return;
+    if (!shelfBtn) return;
 
     const link = shelfLinkFor(_lastModalTitle, _shelfMap);
 
@@ -2987,25 +2951,15 @@ function wireAppearance(container){
       // than an absent one, and a button that searches for a book the shelf
       // does not hold is a dead link with extra steps.
       shelfBtn.style.display = 'none';
-      shelfNote.style.display = 'none';
       return;
     }
 
     shelfBtn.href = link.href;
     shelfBtn.textContent = link.label;
-    shelfBtn.title = link.title;
     shelfBtn.style.display = '';
-
-    // ⚠️ Constraint 2, and the reason this note exists at all: EVERYONE who
-    // clicks meets Cloudflare Access. The owner confirmed it with a real
-    // person — "shelf cloudflare needs the sign in too, it made Justin sign
-    // in." Someone who is not on the family allowlist must learn that from the
-    // page, not from an unexplained Google sign-in screen.
-    shelfNote.textContent = 'Opens Audiobookshelf in a new tab — ' + link.note + '.';
-    shelfNote.style.display = '';
   }
 
-  // ── "Other versions available" — the physical library ─────────────────────
+  // ── "Other versions" — the physical library ─────────────────────
   //
   // Owner's cross-catalog spec, 2026-08-14: *"both sites say other versions
   // available and then have a hyperlink to the record and always say the form
@@ -3017,12 +2971,9 @@ function wireAppearance(container){
   // paints what it is handed. The rules that are VISUAL, and therefore here:
   //   - an EMPTY list hides the section entirely (constraint 2). No "no
   //     library copy" placeholder: 960 of 1,088 books would carry it, and a
-  //     line saying nothing on seven books in eight is noise, not honesty;
-  //   - the sign-in note is rendered as TEXT beside the links, not only in the
-  //     hover title, because a hover does not exist on a phone (constraint 3).
+  //     line saying nothing on seven books in eight is noise, not honesty.
   const mLibraryVersionsEl = document.getElementById('m-library-versions');
   const mLibraryVersionsListEl = document.getElementById('m-library-versions-list');
-  const mLibraryVersionsNote = document.getElementById('m-library-versions-note');
   let _lastLibraryPayload = null;
 
   function renderLibraryVersions(payload) {
@@ -3045,22 +2996,13 @@ function wireAppearance(container){
       a.href = l.href;
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
-      a.title = l.title;
       a.textContent = l.linkText;
       li.appendChild(a);
       mLibraryVersionsListEl.appendChild(li);
     }
 
     mLibraryVersionsEl.querySelector('summary').textContent =
-      '🔗 Other versions available (' + links.length + ')';
-    if (mLibraryVersionsNote) {
-      // ⚠️ Constraint 3. Measured 2026-09-02: the work page answers 200 and its
-      // API answers 401, so a stranger who follows this link gets an empty
-      // shell rather than an error he can understand. Say so before the click.
-      mLibraryVersionsNote.textContent =
-        'Opens the physical library in a new tab — ' + LIBRARY_ACCESS_NOTE + '.';
-      mLibraryVersionsNote.style.display = '';
-    }
+      '🔗 Other versions (' + links.length + ')';
     mLibraryVersionsEl.open = false;
     mLibraryVersionsEl.style.display = 'block';
   }
@@ -3158,7 +3100,6 @@ function wireAppearance(container){
     // Review form (if logged in)
     if (session) {
       const isEdit = !!existingReview;
-      const formLabel = isEdit ? 'Edit your review' : 'Leave a review';
       const btnLabel = isEdit ? 'Update Review' : 'Submit Review';
       const prefillRating = isEdit ? existingReview.rating : 0;
       const prefillText = isEdit ? existingReview.text : '';
@@ -3166,12 +3107,12 @@ function wireAppearance(container){
 
       html += `
         <div id="review-form" style="${formHidden}margin-bottom:12px; padding:10px; background:var(--bg); border:1px solid var(--border);">
-          <div style="margin-bottom:6px; font-size:.85em; color:var(--muted);">${formLabel} as <strong>${escHtml(session.displayName)}</strong></div>
+          <div style="margin-bottom:6px; font-size:.85em; color:var(--muted);">Your review — <strong>${escHtml(session.displayName)}</strong></div>
           <div id="star-selector" style="font-size:1.6em; cursor:pointer; margin-bottom:6px; display:inline-flex;" data-prefill="${prefillRating}">
             ${[1,2,3,4,5].map(i => `<span class="star-pick" data-star="${i}" style="position:relative;display:inline-block;width:1em"><span class="star-half-left" data-value="${i-0.5}" style="position:absolute;left:0;top:0;width:50%;height:100%;overflow:hidden;z-index:1"></span><span class="star-half-right" data-value="${i}" style="position:absolute;right:0;top:0;width:50%;height:100%;z-index:1"></span><span class="star-display">${prefillRating >= i ? '★' : prefillRating >= i-0.5 ? '★' : '☆'}</span></span>`).join('')}
           </div>
           <div id="star-rating-label" style="font-size:.8em;color:var(--muted);margin-bottom:6px">${prefillRating ? prefillRating + '/5' : ''}</div>
-          <textarea id="review-text" placeholder="Add a written review (optional)..." rows="3"
+          <textarea id="review-text" placeholder="Review (optional)" rows="3"
             style="width:100%; padding:8px; border:1px solid var(--border); background:var(--bg-2); color:var(--text); resize:vertical; font-family:inherit;">${escHtml(prefillText)}</textarea>
           <div style="display:flex; gap:8px; align-items:center; margin-top:6px;">
             <button id="submit-review-btn" class="btn" style="padding:8px 14px;">${btnLabel}</button>
@@ -3179,21 +3120,21 @@ function wireAppearance(container){
           </div>
         </div>`;
     } else {
-      html += '<div style="color:var(--muted); font-size:.9em; margin-bottom:10px;"><button onclick="document.getElementById(\'auth-header-btn\').click()" style="background:none;border:none;color:var(--neon-cyan);cursor:pointer;text-decoration:underline;font-size:1em;padding:0">Sign in</button> to leave a review.</div>';
+      html += '<div style="color:var(--muted); font-size:.9em; margin-bottom:10px;"><button onclick="document.getElementById(\'auth-header-btn\').click()" style="background:none;border:none;color:var(--neon-cyan);cursor:pointer;text-decoration:underline;font-size:1em;padding:0">Sign in</button> to review</div>';
     }
 
     // Existing reviews list
     if (reviews.length === 0) {
-      html += '<div style="color:var(--muted); font-size:.9em;">No reviews yet. Be the first!</div>';
+      html += '<div style="color:var(--muted); font-size:.9em;">No reviews yet</div>';
     } else {
       for (const r of reviews) {
         const isOwn = currentUser && r.displayName.toLowerCase() === currentUser.toLowerCase();
-        const editBtn = isOwn ? `<button class="edit-review-btn" style="background:none;border:none;cursor:pointer;color:var(--neon-cyan);font-size:1em;padding:2px 4px" title="Edit your review">&#9998;</button>` : '';
+        const editBtn = isOwn ? `<button class="edit-review-btn" style="background:none;border:none;cursor:pointer;color:var(--neon-cyan);font-size:1em;padding:2px 4px" title="Edit" aria-label="Edit your review">&#9998;</button>` : '';
         // Site-ADMIN-only review removal (three-tier model): the affordance
         // renders only for a rules-enforced site_roles 'admin', and
         // firestore.rules denies the delete to everyone else anyway.
         const adminDelBtn = (_siteRole && _siteRole.role === 'admin')
-          ? `<button class="admin-del-review-btn" data-review-name="${escHtml(r.displayName)}" style="background:none;border:none;cursor:pointer;color:var(--neon-magenta);font-size:.95em;padding:2px 4px" title="Remove this review (site admin)">&#128465;</button>`
+          ? `<button class="admin-del-review-btn" data-review-name="${escHtml(r.displayName)}" style="background:none;border:none;cursor:pointer;color:var(--neon-magenta);font-size:.95em;padding:2px 4px" title="Remove" aria-label="Remove this review (site admin)">&#128465;</button>`
           : '';
         const textHtml = r.text ? `<div style="margin-top:4px; font-size:.95em; white-space:pre-wrap;">${escHtml(r.text)}</div>` : '';
         html += `
@@ -3270,7 +3211,7 @@ function wireAppearance(container){
       if (submitBtn) {
         submitBtn.addEventListener('click', async () => {
           const text = reviewsContainer.querySelector('#review-text').value.trim();
-          if (!selectedRating) { statusEl.textContent = 'Please select a star rating.'; return; }
+          if (!selectedRating) { statusEl.textContent = 'Pick a star rating'; return; }
 
           submitBtn.disabled = true;
           statusEl.textContent = 'Submitting...';
@@ -3320,7 +3261,7 @@ function wireAppearance(container){
       reviewsContainer.querySelectorAll('.admin-del-review-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           const who = btn.dataset.reviewName;
-          if (!confirm(`Remove ${who}'s review of this book? This is a site-admin moderation action and cannot be undone.`)) return;
+          if (!confirm(`Delete ${who}’s review for good?`)) return;
           btn.disabled = true;
           const res = await deleteReview(db, bookId, who);
           if (res.success) {
@@ -3328,7 +3269,7 @@ function wireAppearance(container){
             renderReviewSection(bookTitle);
           } else {
             btn.disabled = false;
-            alert(res.error || 'Could not remove the review.');
+            alert(res.error || 'Couldn’t remove it. Try again.');
           }
         });
       });
@@ -3348,7 +3289,7 @@ function wireAppearance(container){
     const session = getSession();
 
     if (!uid || !session) {
-      alert('Sign in with Google to add books to your TBR.');
+      alert('Sign in first');
       if (bulkTbrBtn) bulkTbrBtn.disabled = false;
       return;
     }
@@ -3380,7 +3321,7 @@ function wireAppearance(container){
 
     if (bulkProgress) {
       bulkProgress.textContent = failed > 0
-        ? `Done — ${failed} of ${titles.length} failed.`
+        ? `${failed} of ${titles.length} didn’t save. Try again.`
         : `Added ${titles.length} to your TBR!`;
       setTimeout(() => { if (bulkProgress) bulkProgress.textContent = ''; }, 4000);
     }

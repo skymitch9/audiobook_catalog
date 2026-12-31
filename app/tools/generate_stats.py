@@ -305,10 +305,6 @@ h1{{margin:0 0 8px 0; color:var(--neon-yellow); font-family:var(--et-font-displa
   text-transform:var(--et-title-case);
   font-size: .85em;
 }}
-.insight-value {{
-  color: var(--muted);
-  margin-top: 4px;
-}}
 .nav-link {{
   display: inline-block;
   padding: 10px 16px;
@@ -393,35 +389,30 @@ html[data-theme="cyberpunk"] .nav-link{{clip-path:polygon(6px 0, 100% 0, calc(10
     
     <div class="stat-card">
       <div class="stat-number">{stats['basic']['avg_duration_hours']}</div>
-      <div class="stat-label">Average Duration</div>
-      <div class="stat-sublabel">hours per book</div>
+      <div class="stat-label">Average hours</div>
     </div>
   </div>
 
   <div class="insights">
     <h3>📋 Collection Insights</h3>
     <div class="insight-item">
-      <div class="insight-label">Listening Marathon</div>
-      <div class="insight-value">It would take {format_listening_time(stats)} to listen to your entire collection!</div>
+      <div class="insight-label">Time to hear it all: {format_listening_time(stats)}</div>
     </div>
     <div class="insight-item">
-      <div class="insight-label">Author Diversity</div>
-      <div class="insight-value">You have an average of {stats['insights']['books_per_author']} books per author.</div>
+      <div class="insight-label">Books per author: {stats['insights']['books_per_author']}</div>
     </div>
     <div class="insight-item">
-      <div class="insight-label">Series Collection</div>
-      <div class="insight-value">{stats['insights']['series_percentage']}% of your books are part of a series.</div>
+      <div class="insight-label">In a series: {stats['insights']['series_percentage']}%</div>
     </div>
     <div class="insight-item">
-      <div class="insight-label">Narrator Preference</div>
-      <div class="insight-value">You have an average of {stats['insights']['books_per_narrator']} books per narrator.</div>
+      <div class="insight-label">Books per narrator: {stats['insights']['books_per_narrator']}</div>
     </div>
   </div>
 
   <!-- Community Stats (loaded from Firebase) -->
   <div id="community-stats" class="top-list" style="margin-top:20px">
     <h3>👥 Community Stats</h3>
-    <div id="community-stats-content" style="color:var(--muted)">Loading community data...</div>
+    <div id="community-stats-content" style="color:var(--muted)">Loading…</div>
   </div>
 
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
@@ -493,7 +484,7 @@ html[data-theme="cyberpunk"] .nav-link{{clip-path:polygon(6px 0, 100% 0, calc(10
   </div>
 
   <div style="margin-top: 30px; padding: 20px; background: var(--bg-2); border-radius: var(--radius); text-align: center; color: var(--muted);">
-    <small>Generated at: {generated_at}</small>
+    <small>Updated {generated_at}</small>
   </div>
 </div>
 
@@ -590,7 +581,7 @@ html[data-theme="cyberpunk"] .nav-link{{clip-path:polygon(6px 0, 100% 0, calc(10
 
       document.getElementById('community-stats-content').innerHTML = html;
     }} catch (e) {{
-      document.getElementById('community-stats-content').textContent = 'Could not load community data.';
+      document.getElementById('community-stats-content').textContent = 'Couldn’t load. Refresh.';
     }}
   }}
   loadCommunityStats();

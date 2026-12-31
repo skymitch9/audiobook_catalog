@@ -251,24 +251,8 @@
         .faq-toggle:hover { color: var(--neon-cyan); }
         .faq-content { margin-top: 15px; display: none; color: var(--muted); }
         .faq-content.show { display: block; }
-        .faq-content h4 { color: var(--neon-cyan); margin-top: 15px; margin-bottom: 10px; text-transform:var(--et-title-case); font-size: .9em; }
         .faq-content ul { margin: 10px 0; padding-left: 20px; }
         .faq-content li { margin: 5px 0; }
-
-        .time-ranges {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 10px;
-            margin: 15px 0;
-        }
-        .time-range-item {
-            padding: 10px;
-            background: var(--bg-2);
-            border-radius:var(--et-radius);
-            border: 1px solid var(--border);
-            border-left: 3px solid var(--neon-yellow);
-        }
-        .time-range-item strong { color: var(--neon-yellow); display: block; margin-bottom: 5px; }
 
         .leaderboard-section {
             margin-top: 20px;
@@ -376,12 +360,12 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
     </div>
     <div class="game-container">
         <h1>Guess That Audiobook!</h1>
-        <p class="subtitle">Can you guess how long this audiobook is?</p>
+        <p class="subtitle">How many hours?</p>
 
         <div class="score-board">
             <div class="score-item">
                 <div class="score-label">Player</div>
-                <div class="score-value" id="player-name" style="font-size: 1.2em; cursor: pointer;" onclick="changePlayer()" title="Click to change player">Guest</div>
+                <div class="score-value" id="player-name" style="font-size: 1.2em;" onclick="changePlayer()">Guest</div>
             </div>
             <div class="score-item">
                 <div class="score-label">Correct</div>
@@ -427,80 +411,22 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
                 <div class="week-reset" id="week-reset">Resets: ...</div>
             </div>
             <div class="leaderboard-table" id="leaderboard-container">
-                <div class="no-scores">Play some games to see the leaderboard!</div>
+                <div class="no-scores">No scores yet</div>
             </div>
         </div>
 
         <div class="faq-section">
             <div class="faq-toggle" onclick="toggleFAQ()">
-                <span>❓ Rules &amp; Book Length Guide</span>
+                <span>❓ Rules</span>
                 <span id="faq-arrow">▼</span>
             </div>
             <div class="faq-content" id="faq-content">
-                <!-- ⚠️ TRIMMED 2026-08-18 (owner: "keep all the text short and
-                     useful"), and trimmed LIGHTLY on purpose. Only the bullet
-                     that repeated a visible control went — the "Next Book"
-                     button says what it does, on screen, at all times.
-                     ⚠️ THE REST OF THIS PANEL IS NOT PADDING and was left
-                     alone: the rounding rules, the length categories and the
-                     scoring are the GAME'S RULES. A player who does not know
-                     that 10:30 rounds up loses a guess to a rule nobody told
-                     them, which is a worse outcome than a long panel. It is
-                     also behind a collapsed toggle, so nobody is made to
-                     scroll past it — the thing the owner's order is aimed at.
-                     Same call the estate trim made for the board-game
-                     catalog's twenty-second-lookup paragraph.
-                     ⚠️ CUT 2026-09-07 (owner rule "less grey paragraphs",
-                     audit item 175): the "🎮 How to Play:" heading and its
-                     four bullets — "Look at the book cover and length hint",
-                     "Guess the audiobook duration in hours (rounded)", "You
-                     have 3 attempts per book", "Get hints after each wrong
-                     guess (higher/lower + how close you are)". Every one of
-                     those is learned in a single round from the screen
-                     itself: the cover and hint are shown, the input asks for
-                     hours, the attempt counter is on screen, and the hint
-                     appears after the first wrong guess.
-                     ⚠️ THE ROUNDING RULES, LENGTH CATEGORIES AND SCORING
-                     BELOW ARE NOT COPY — they are conventions no round
-                     teaches, and the paragraph above is why. They were NOT in
-                     scope for item 175 and stay. -->
-                <h4>⏱️ Rounding Rules:</h4>
+                <!-- Three rules no round teaches (owner cut the rest,
+                     2026-12-31). parseToHours() and getHint() are the truth. -->
                 <ul>
-                    <li>30 minutes or more rounds UP (e.g., 10:30 → 11 hours)</li>
-                    <li>Less than 30 minutes rounds DOWN (e.g., 10:29 → 10 hours)</li>
-                    <li>Books under 1 hour always round to 1 hour minimum</li>
-                </ul>
-
-                <h4>📚 Book Length Categories:</h4>
-                <div class="time-ranges">
-                    <div class="time-range-item">
-                        <strong>📖 Novella</strong>
-                        Under 5 hours
-                    </div>
-                    <div class="time-range-item">
-                        <strong>📚 Short</strong>
-                        5-10 hours
-                    </div>
-                    <div class="time-range-item">
-                        <strong>📚 Medium</strong>
-                        11-15 hours
-                    </div>
-                    <div class="time-range-item">
-                        <strong>📚📚 Long</strong>
-                        16-24 hours
-                    </div>
-                    <div class="time-range-item">
-                        <strong>📚📚📚 Extra Long</strong>
-                        25+ hours<br>
-                        <small>(Shows 15-hour range hint)</small>
-                    </div>
-                </div>
-
-                <h4>🏆 Scoring:</h4>
-                <ul>
-                    <li>1 point per correct answer</li>
-                    <li>2 points for Extra Long books (25+ hours) - harder to guess!</li>
-                    <li>Final Score = (Points × 10) + (Best Streak × 5)</li>
+                    <li>Round to the nearest hour</li>
+                    <li>Novella under 5h, Short 5-10h, Medium 11-15h, Long 16-24h, Extra Long 25h+</li>
+                    <li>Extra Long scores double</li>
                 </ul>
             </div>
         </div>
@@ -754,7 +680,7 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
             const container = document.getElementById('leaderboard-container');
             
             if (leaderboard.length === 0) {
-                container.innerHTML = '<div class="no-scores">Play some games to see the leaderboard!</div>';
+                container.innerHTML = '<div class="no-scores">No scores yet</div>';
                 return;
             }
             
@@ -808,11 +734,8 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
             const ssoName = localStorage.getItem('ab_identity_name');
             const ssoSession = localStorage.getItem('ab_identity_session');
             if (!ssoName || ssoSession !== 'active') {
-                alert('Sign in on the catalog page to track your scores on the leaderboard.');
-                return;
+                alert('Sign in to save scores');
             }
-            // If signed in via SSO, don't allow name change here
-            alert('Your name is linked to your account (' + ssoName + '). Sign in on the catalog page to change accounts.');
         }
 
         // Load scores from localStorage (player-specific)
@@ -922,7 +845,9 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
         }
 
         function updateScoreDisplay() {
-            document.getElementById('player-name').textContent = playerName;
+            const nameEl = document.getElementById('player-name');
+            nameEl.textContent = playerName;
+            nameEl.style.cursor = playerName === 'Guest' ? 'pointer' : '';
             document.getElementById('correct-count').textContent = correctCount;
             document.getElementById('wrong-count').textContent = wrongCount;
             document.getElementById('streak-count').textContent = currentStreak;
@@ -1016,7 +941,7 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
                     });
                     
                     if (allBooks.length === 0) {
-                        document.getElementById('hint-badge').textContent = 'No books with covers found!';
+                        document.getElementById('hint-badge').textContent = 'Couldn’t load books. Refresh.';
                         return;
                     }
                     
@@ -1029,13 +954,13 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
                 })
                 .catch(error => {
                     console.error('Error loading books:', error);
-                    document.getElementById('hint-badge').textContent = 'Error loading books!';
+                    document.getElementById('hint-badge').textContent = 'Couldn’t load books. Refresh.';
                 });
         }
 
         function selectRandomBook() {
             if (allBooks.length === 0) {
-                document.getElementById('hint-badge').textContent = 'No books available!';
+                document.getElementById('hint-badge').textContent = 'Couldn’t load books. Refresh.';
                 return;
             }
             
@@ -1063,16 +988,13 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
         }
 
         function submitGuess() {
-            if (!currentBook) {
-                alert('Please wait for the book to load!');
-                return;
-            }
+            if (!currentBook) return;
             
             const guessInput = document.getElementById('guess-input');
             const guess = parseInt(guessInput.value);
             
             if (!guess || guess < 1) {
-                alert('Please enter a valid number of hours!');
+                alert('Enter a number');
                 return;
             }
             
@@ -1096,7 +1018,7 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
                 updateScoreDisplay();
                 
                 resultDiv.className = 'result-message result-correct';
-                let bonusText = bonusPoints > 1 ? `<br>+${bonusPoints} bonus points for Extra Long book! 🎉` : '';
+                let bonusText = bonusPoints > 1 ? `<br>${bonusPoints} points` : '';
                 resultDiv.innerHTML = `🎉 Correct! It's ${actualHours} hours!${bonusText}<br>Streak: ${currentStreak} 🔥`;
                 showBookInfo();
                 endRound();
@@ -1109,7 +1031,7 @@ html[data-theme="cyberpunk"] #guess-section > span{color:#666}
                 updateScoreDisplay();
                 
                 resultDiv.className = 'result-message result-gameover';
-                resultDiv.innerHTML = `❌ Out of guesses! The answer was ${actualHours} hours.`;
+                resultDiv.innerHTML = `❌ It was ${actualHours} hour${actualHours !== 1 ? 's' : ''}`;
                 showBookInfo();
                 endRound();
             } else {

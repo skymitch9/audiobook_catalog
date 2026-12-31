@@ -134,10 +134,6 @@ h1{margin:0 0 8px 0; color:var(--neon-yellow); font-family:var(--et-font-display
   text-transform:var(--et-title-case);
   font-size: .85em;
 }
-.insight-value {
-  color: var(--muted);
-  margin-top: 4px;
-}
 .nav-link {
   display: inline-block;
   padding: 10px 16px;
@@ -222,35 +218,30 @@ html[data-theme="cyberpunk"] .nav-link{clip-path:polygon(6px 0, 100% 0, calc(100
     
     <div class="stat-card">
       <div class="stat-number">13.5</div>
-      <div class="stat-label">Average Duration</div>
-      <div class="stat-sublabel">hours per book</div>
+      <div class="stat-label">Average hours</div>
     </div>
   </div>
 
   <div class="insights">
     <h3>📋 Collection Insights</h3>
     <div class="insight-item">
-      <div class="insight-label">Listening Marathon</div>
-      <div class="insight-value">It would take 1.96 years (23.8 months) to listen to your entire collection!</div>
+      <div class="insight-label">Time to hear it all: 1.96 years (23.8 months)</div>
     </div>
     <div class="insight-item">
-      <div class="insight-label">Author Diversity</div>
-      <div class="insight-value">You have an average of 2.4 books per author.</div>
+      <div class="insight-label">Books per author: 2.4</div>
     </div>
     <div class="insight-item">
-      <div class="insight-label">Series Collection</div>
-      <div class="insight-value">32.6% of your books are part of a series.</div>
+      <div class="insight-label">In a series: 32.6%</div>
     </div>
     <div class="insight-item">
-      <div class="insight-label">Narrator Preference</div>
-      <div class="insight-value">You have an average of 2.2 books per narrator.</div>
+      <div class="insight-label">Books per narrator: 2.2</div>
     </div>
   </div>
 
   <!-- Community Stats (loaded from Firebase) -->
   <div id="community-stats" class="top-list" style="margin-top:20px">
     <h3>👥 Community Stats</h3>
-    <div id="community-stats-content" style="color:var(--muted)">Loading community data...</div>
+    <div id="community-stats-content" style="color:var(--muted)">Loading…</div>
   </div>
 
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
@@ -456,7 +447,7 @@ html[data-theme="cyberpunk"] .nav-link{clip-path:polygon(6px 0, 100% 0, calc(100
   </div>
 
   <div style="margin-top: 30px; padding: 20px; background: var(--bg-2); border-radius: var(--radius); text-align: center; color: var(--muted);">
-    <small>Generated at: 2026-12-31 01:08:20</small>
+    <small>Updated 2026-12-31 01:08:20</small>
   </div>
 </div>
 
@@ -553,7 +544,7 @@ html[data-theme="cyberpunk"] .nav-link{clip-path:polygon(6px 0, 100% 0, calc(100
 
       document.getElementById('community-stats-content').innerHTML = html;
     } catch (e) {
-      document.getElementById('community-stats-content').textContent = 'Could not load community data.';
+      document.getElementById('community-stats-content').textContent = 'Couldn’t load. Refresh.';
     }
   }
   loadCommunityStats();
