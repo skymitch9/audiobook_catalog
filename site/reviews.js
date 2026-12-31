@@ -441,10 +441,10 @@ export function computeAverageRating(reviews) {
  */
 export async function submitReview(db, bookId, displayName, rating, text, uid) {
   if (typeof rating !== 'number' || rating < 0.5 || rating > 5 || (rating * 2) % 1 !== 0) {
-    return { success: false, error: 'Rating must be between 0.5 and 5 in half-star increments.' };
+    return { success: false, error: 'Pick 0.5 to 5 stars.' };
   }
   if (text && text.length > 1000) {
-    return { success: false, error: 'Review text must be 1000 characters or fewer.' };
+    return { success: false, error: '1000 characters at most.' };
   }
 
   const docId = `${bookId}_${displayName.toLowerCase()}`;

@@ -137,7 +137,7 @@ describe('deleteUserWarning', () => {
     liveUid = 'uid-jane';
     const r = await deleteUserWarning(fakeDb, w, jane);
     expect(r.success).toBe(false);
-    expect(r.error).toMatch(/site moderator/i);   // says what it needs
+    expect(r.error).toMatch(/moderator/i);   // says what it needs
     expect(r.error).not.toMatch(/^\d+$/);         // never a bare status
     expect(await getUserWarnings(fakeDb, TITLE)).toHaveLength(1);
   });
@@ -245,7 +245,7 @@ describe('warningRequestAffordance — a sentence, never a dead button', () => {
     liveUid = 'uid-jane';
     expect(await warningRequestAffordance()).toEqual({
       kind: 'button',
-      label: '🔎 Request AI warning check',
+      label: '🔎 Check for warnings',
     });
   });
 

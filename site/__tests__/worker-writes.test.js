@@ -151,7 +151,8 @@ describe('workerWrite — failures, all worded, none silent', () => {
 
     expect(result.success).toBe(false);
     expect(result.error).toBe(UNREACHABLE_MESSAGE);
-    expect(result.error).toMatch(/connection problem, not a permission one/i);
+    expect(result.error).toMatch(/can’t reach the server/i);
+    expect(result.error).not.toMatch(/permission|ask mitch|access/i);
   });
 
   it("passes the Worker's own §1e detail through verbatim", async () => {
@@ -184,27 +185,29 @@ describe('describeWorkerRefusal — the §1e translator', () => {
     for (const status of [400, 401, 403, 404, 409, 429, 500, 502, 503, 418]) {
       const sentence = describeWorkerRefusal(status, null);
       expect(sentence, `status ${status}`).not.toMatch(/\d{3}/);
-      expect(sentence.length, `status ${status}`).toBeGreaterThan(30);
+      expect(sentence.split(' ').length, `status ${status}`).toBeGreaterThan(3);
       expect(sentence, `status ${status}`).toMatch(/[.!]$/);
     }
   });
 
   it('⚠️ tells the four causes apart: not signed in / no role / outage / not enabled', () => {
-    expect(describeWorkerRefusal(401, null)).toMatch(/not signed in/i);
-    expect(describeWorkerRefusal(403, null)).toMatch(/permission/i);
-    expect(describeWorkerRefusal(500, null)).toMatch(/fault on our side, not a permission problem/i);
-    expect(describeWorkerRefusal(502, null)).toMatch(/fault on our side/i);
-    expect(describeWorkerRefusal(503, null)).toMatch(/not switched on server-side/i);
+    expect(describeWorkerRefusal(401, null)).toMatch(/^sign in/i);
+    expect(describeWorkerRefusal(403, null)).toMatch(/you can’t do that/i);
+    expect(describeWorkerRefusal(500, null)).toMatch(/broke on our side/i);
+    expect(describeWorkerRefusal(502, null)).toMatch(/broke on our side/i);
+    expect(describeWorkerRefusal(503, null)).toMatch(/not switched on/i);
+    // An outage must never read as a permission problem.
+    expect(describeWorkerRefusal(500, null)).not.toMatch(/you can’t|ask mitch|access/i);
   });
 
   it('a lost race and a vanished document read differently', () => {
-    expect(describeWorkerRefusal(409, null)).toMatch(/somebody else changed this/i);
-    expect(describeWorkerRefusal(404, null)).toMatch(/no longer there/i);
+    expect(describeWorkerRefusal(409, null)).toMatch(/someone else changed this/i);
+    expect(describeWorkerRefusal(404, null)).toMatch(/gone/i);
   });
 
   it('an unrecognised status still gets a sentence, never a blank', () => {
-    expect(describeWorkerRefusal(418, null)).toMatch(/did not complete/i);
-    expect(describeWorkerRefusal(0, null)).toMatch(/did not complete/i);
+    expect(describeWorkerRefusal(418, null)).toMatch(/didn’t work/i);
+    expect(describeWorkerRefusal(0, null)).toMatch(/didn’t work/i);
   });
 
   it('a raw JSON body with no `detail` never leaks into the sentence', () => {

@@ -77,12 +77,12 @@ async function liveUid() {
  */
 export async function addUserWarning(db, bookTitle, label, session) {
   if (!session || !session.displayName) {
-    return { success: false, error: 'Sign in to add a content warning.' };
+    return { success: false, error: 'Sign in first.' };
   }
   const trimmed = (label || '').trim();
   if (!trimmed) return { success: false, error: 'Warning cannot be empty.' };
   if (trimmed.length > MAX_WARNING_LABEL) {
-    return { success: false, error: `Warnings must be ${MAX_WARNING_LABEL} characters or fewer.` };
+    return { success: false, error: `${MAX_WARNING_LABEL} characters at most.` };
   }
   const bookId = bookIdFromTitle(bookTitle);
   const docId = `${bookId}_${session.displayName.toLowerCase()}_${bookIdFromTitle(trimmed)}`.slice(0, 900);
@@ -127,7 +127,7 @@ export async function getUserWarnings(db, bookTitle) {
  * ⚠️ Exported so the page and the test say the SAME words — a refusal
  * duplicated in an HTML template is a refusal that drifts.
  */
-export const SIGN_IN_TO_REQUEST_WARNING = 'Sign in to request a content warning.';
+export const SIGN_IN_TO_REQUEST_WARNING = 'Sign in with Google first.';
 
 /**
  * What to render in the AI-check slot: a working button, or a sentence.
@@ -145,7 +145,7 @@ export const SIGN_IN_TO_REQUEST_WARNING = 'Sign in to request a content warning.
 export async function warningRequestAffordance() {
   const uid = await liveUid();
   return uid
-    ? { kind: 'button', label: '🔎 Request AI warning check' }
+    ? { kind: 'button', label: '🔎 Check for warnings' }
     : { kind: 'sentence', label: SIGN_IN_TO_REQUEST_WARNING };
 }
 
@@ -252,21 +252,19 @@ export async function deleteUserWarning(db, warning, session, opts) {
 
   if (!authored && !canModerate) {
     if (!nameMatches) {
-      return { success: false, error: 'You can only remove warnings you added.' };
+      return { success: false, error: 'That note isn’t yours.' };
     }
     if (!uid) {
       return {
         success: false,
-        error: 'Sign in with Google again to remove this — this session cannot prove '
-             + 'the note is yours. A site moderator can take it down for you.',
+        error: 'Sign in with Google again to remove this.',
       };
     }
     // Their name, but no matching authorUid: a note written before the note
     // was tied to an account (or by a different person with the same name).
     return {
       success: false,
-      error: 'This note was added before removals were tied to your account, so only a '
-           + 'site moderator can take it down. Add it again and it becomes yours to remove.',
+      error: 'Only a moderator can remove this old note.',
     };
   }
 

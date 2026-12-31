@@ -269,7 +269,7 @@ describe('FLAG ON — failures are worded and never fall back to Firestore', () 
       fsCalls.length = 0;
       const result = await run();
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/connection problem, not a permission one/i);
+      expect(result.error).toMatch(/can’t reach the server/i);
       expect(fsCalls).toEqual([]);
     }
   });
@@ -382,7 +382,7 @@ describe('deleteComment / deleteQuote — only the MODERATION arm moves', () => 
     stubFetch(async () => { throw new TypeError('Failed to fetch'); });
     const result = await deleteComment({}, 'c1', 'r1', 'x', { asModerator: true });
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/connection problem, not a permission one/i);
+    expect(result.error).toMatch(/can’t reach the server/i);
     expect(fsCalls).toEqual([]);
   });
 });

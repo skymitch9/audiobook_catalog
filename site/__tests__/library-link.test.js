@@ -6,11 +6,6 @@
 //   * The version live until 2026-09-02 was twelve inline lines in index.html
 //     that hardcoded `https://library.heygabi.ai/work/` — a second copy of the
 //     origin, in the file the estate's own rule says must not hold one.
-//   * It said "View record" with no hint that the destination needs a sign-in.
-//     Measured live 2026-09-02: /work/229 answers 200 and /api/works/229
-//     answers 401, so a stranger who clicks gets an empty shell — a bare
-//     refusal wearing a page's clothes, which the never-a-bare-status rule
-//     forbids. `ACCESS_NOTE` is on every entry, and this file pins it.
 //   * And it could point at exactly ONE work, so *The Wandering Inn* Book 1 —
 //     one audiobook, printed as TWO paperbacks (works 229 + 230) — rendered
 //     NOTHING. That is the owner's acceptance case, 2026-09-02, and the last
@@ -19,7 +14,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 import {
-  LIBRARY_ORIGIN, ACCESS_NOTE, libraryWorkUrl, normalizeOverrides, libraryLinksFor,
+  LIBRARY_ORIGIN, libraryWorkUrl, normalizeOverrides, libraryLinksFor,
 } from '../library-link.js';
 
 /** The shipped file, read rather than mocked — see the last describe block. */
@@ -111,12 +106,6 @@ describe('libraryLinksFor — the automatic stamp', () => {
     const links = libraryLinksFor(row, normalizeOverrides(null));
     expect(links.map((l) => l.formatLabel)).toEqual(['Hardcover', 'Ebook']);
     expect(new Set(links.map((l) => l.href))).toEqual(new Set([libraryWorkUrl('514')]));
-  });
-
-  it('EVERY entry names the sign-in in its hover text', () => {
-    for (const l of libraryLinksFor(row, normalizeOverrides(null))) {
-      expect(l.title).toContain(ACCESS_NOTE);
-    }
   });
 
   it('returns [] when there is no counterpart — never a guessed link', () => {
@@ -220,11 +209,10 @@ describe('THE ACCEPTANCE CASE — The Wandering Inn, against the SHIPPED file', 
     ]);
   });
 
-  it('every entry says the format, and names the sign-in', () => {
+  it('every entry says the format', () => {
     for (const t of [BOOK1, BOOK2]) {
       for (const l of libraryLinksFor({ title: t }, overrides)) {
         expect(l.formatLabel).toBe('Paperback');
-        expect(l.title).toContain(ACCESS_NOTE);
       }
     }
   });

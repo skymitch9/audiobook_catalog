@@ -49,8 +49,7 @@ import { seg, workerWrite } from './worker-writes.js';
  */
 export function validateClubName(name) {
   const trimmed = (name || '').trim();
-  if (trimmed.length < 3) return { valid: false, error: 'Club name must be at least 3 characters.' };
-  if (trimmed.length > 40) return { valid: false, error: 'Club name must be 40 characters or fewer.' };
+  if (trimmed.length < 3 || trimmed.length > 40) return { valid: false, error: 'Name must be 3-40 characters.' };
   return { valid: true };
 }
 
@@ -60,7 +59,7 @@ export function validateClubName(name) {
  */
 export function validateClubDescription(description) {
   if ((description || '').length > 300) {
-    return { valid: false, error: 'Description must be 300 characters or fewer.' };
+    return { valid: false, error: '300 characters at most.' };
   }
   return { valid: true };
 }
@@ -526,7 +525,7 @@ export function clubPowers(club, { uid = null, role = null, siteRole = null } = 
  * on that ask.
  */
 export function whoManagesClub(club, uid) {
-  if (!uid) return 'Sign in with Google to use your manager role.';
+  if (!uid) return 'Sign in with Google to manage.';
   const names = Object.values((club && club.managerUids) || {})
     .map((m) => ((m && m.displayName) || '').trim())
     .filter(Boolean);
@@ -545,7 +544,7 @@ export function whoManagesClub(club, uid) {
  */
 export async function claimManagerRole(db, clubId, uid, session, role) {
   if (!uid) {
-    return { success: false, error: 'Sign in with Google to secure your role.' };
+    return { success: false, error: 'Sign in with Google first.' };
   }
   const r = role === 'moderator' ? 'moderator' : 'host';
 
@@ -584,8 +583,7 @@ export async function claimManagerRole(db, clubId, uid, session, role) {
     if (e && (e.code === 'permission-denied' || /permission/i.test(e.message || ''))) {
       return {
         success: false,
-        error: 'This club already has a manager, so it cannot be claimed again. '
-             + 'Ask that manager or a site admin to make the change for you.',
+        error: 'Someone already manages this club. Ask them.',
       };
     }
     return { success: false, error: describeActionError(e) };
@@ -633,7 +631,7 @@ export function maskWebhookUrl(url) {
 export async function setClubDiscordWebhook(db, clubId, url, session) {
   const trimmed = (url || '').trim();
   if (!isValidDiscordWebhook(trimmed)) {
-    return { success: false, error: 'That does not look like a Discord webhook URL (https://discord.com/api/webhooks/...).' };
+    return { success: false, error: 'That isn’t a Discord webhook link.' };
   }
 
   if (flagEnabled('AUTH_ROUTES_CLUBS')) {
@@ -661,7 +659,7 @@ export async function setClubDiscordWebhook(db, clubId, url, session) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or moderator role' }) };
   } finally {
     reportGate('club.setWebhook', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -684,7 +682,7 @@ export async function clearClubDiscordWebhook(db, clubId) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or moderator role' }) };
   } finally {
     reportGate('club.clearWebhook', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -727,7 +725,7 @@ export async function updateClubDetails(db, clubId, input) {
   if (input.nextMeetingNotes !== undefined) {
     const notes = (input.nextMeetingNotes || '').trim();
     if (notes.length > 500) {
-      return { success: false, error: 'Meeting notes must be 500 characters or less.' };
+      return { success: false, error: '500 characters at most.' };
     }
     updates.nextMeetingNotes = notes;
   }
@@ -755,7 +753,7 @@ export async function updateClubDetails(db, clubId, input) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site admin role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or admin role' }) };
   } finally {
     // Phase 1 shadow (fire-and-forget): one report per gated TIER the update
     // touched, in the worker's vocabulary. Member-editable fields
@@ -830,8 +828,7 @@ async function _updateClubDetailsViaWorker(db, clubId, updates) {
       return {
         success: false,
         error: Object.keys(gated).length > 0
-          ? `The club settings were saved, but its name/description could not be. ${said} `
-            + 'Reload the club and try that part again.'
+          ? `Settings saved, but not the name or description. ${said}`
           : said,
       };
     }
@@ -1152,7 +1149,7 @@ export async function inviteMember(db, clubId, displayName) {
       if (!clubSnap.exists()) throw new Error('Club not found.');
       const data = clubSnap.data();
       if ((data.memberSlugs || []).includes(slug)) throw new Error(`${name} is already a member.`);
-      if ((data.invitedSlugs || []).includes(slug)) throw new Error(`${name} has already been invited.`);
+      if ((data.invitedSlugs || []).includes(slug)) throw new Error('Already invited.');
       tx.update(clubRef, { invitedSlugs: [...(data.invitedSlugs || []), slug] });
       tx.set(doc(db, col('clubs'), clubId, 'members', slug), {
         displayName: name,
@@ -1240,7 +1237,7 @@ export async function archiveClub(db, clubId, viewer) {
     if (!club) return { success: false, error: 'Club not found.' };
     if (!clubPowers(club, viewer).archive) {
       const who = isClubClaimed(club) ? whoManagesClub(club, viewer && viewer.uid) : 'Ask the host or a site admin.';
-      return { success: false, error: `You can't archive this club. ${who}` };
+      return { success: false, error: `You can’t archive this. ${who}` };
     }
     if (!club.archived) {
       await updateDoc(doc(db, col('clubs'), clubId), {
@@ -1251,7 +1248,7 @@ export async function archiveClub(db, clubId, viewer) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site admin role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or admin role' }) };
   } finally {
     // Still 'club.delete': the Worker's vocabulary has no archive action, and
     // this is the same gate (manageClub) being measured.

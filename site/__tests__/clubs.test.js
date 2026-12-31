@@ -350,7 +350,7 @@ describe('archiveClub — the site never hard-deletes a club', () => {
 
     const r = await archiveClub(fakeDb, clubId, { uid: 'someone-else', role: 'host' });
     expect(r.success).toBe(false);
-    expect(r.error).toBe("You can't archive this club. Ask Rowan or a site admin.");
+    expect(r.error).toBe('You can’t archive this. Ask Rowan or a site admin.');
     expect(mockStore).toEqual(before);
 
     expect((await archiveClub(fakeDb, clubId, { uid: 'u1' })).success).toBe(true);

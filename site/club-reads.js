@@ -110,8 +110,8 @@ export function splitByDuration(durationMinutes, n) {
  */
 export function parseManualMilestones(text) {
   const labels = (text || '').split('\n').map(l => l.trim()).filter(Boolean);
-  if (labels.length === 0) return { error: 'Add at least one milestone (one per line).' };
-  if (labels.length > MAX_MILESTONES) return { error: `At most ${MAX_MILESTONES} milestones.` };
+  if (labels.length === 0) return { error: 'Add at least one section.' };
+  if (labels.length > MAX_MILESTONES) return { error: `Use 1 to ${MAX_MILESTONES} sections.` };
   return { milestones: labels.map((label, i) => ({ id: `m${i}`, label, position: i })) };
 }
 
@@ -264,7 +264,7 @@ export function spreadScheduleDates(count, startInput, endInput) {
   if (!start) return { error: 'Pick a start date.' };
   const DAY = 24 * 60 * 60 * 1000;
   const totalDays = Math.round((end.getTime() - start.getTime()) / DAY);
-  if (totalDays < 0) return { error: 'The finish date is before the start date.' };
+  if (totalDays < 0) return { error: 'Finish date must be after start.' };
   const pad = (x) => String(x).padStart(2, '0');
   const dates = [];
   for (let i = 0; i < n; i++) {
@@ -383,7 +383,7 @@ export async function setReadSchedule(db, clubId, readId, dueAts) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or moderator role' }) };
   } finally {
     reportGate('club.setSchedule', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -419,7 +419,7 @@ export async function getBookChapters(title) {
 /** One milestone per chapter. Errors when the book has too many chapters. */
 export function milestonesFromChapters(chapters) {
   if (chapters.length > MAX_MILESTONES) {
-    return { error: `${chapters.length} chapters is too many for one-per-chapter (max ${MAX_MILESTONES}) — use chapter ranges.` };
+    return { error: 'Too many chapters. Use your own list.' };
   }
   return {
     milestones: chapters.map((c, i) => ({ id: `m${i}`, label: c.title, position: i, chStart: i, chEnd: i })),
@@ -526,7 +526,7 @@ export function parseCsv(text) {
  */
 export async function loadCatalogBooks(url = 'catalog.csv') {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to load catalog (${res.status})`);
+  if (!res.ok) throw new Error('Couldn’t load books. Try again.');
   const rows = parseCsv(await res.text());
   return rows
     .filter(r => (r.title || '').trim())
@@ -555,7 +555,7 @@ export async function startRead(db, clubId, input, session) {
   }
   const milestones = input.milestones || [];
   if (milestones.length < 1 || milestones.length > MAX_MILESTONES) {
-    return { success: false, error: `Milestones must number 1–${MAX_MILESTONES}.` };
+    return { success: false, error: `Use 1 to ${MAX_MILESTONES} sections.` };
   }
   const clubRef = doc(db, col('clubs'), clubId);
   const readRef = doc(collection(db, col('clubs'), clubId, 'reads'));
@@ -565,7 +565,7 @@ export async function startRead(db, clubId, input, session) {
       if (!clubSnap.exists()) throw new Error('Club not found.');
       const activeSlots = clubSnap.data().activeSlots || [];
       if (activeSlots.length >= MAX_ACTIVE_READS) {
-        throw new Error('This club already has 2 active books. Finish or swap one first.');
+        throw new Error('Two books at most. Finish one first.');
       }
       const slot = activeSlots.includes(1) ? 2 : 1;
       tx.update(clubRef, { activeSlots: [...activeSlots, slot] });
@@ -694,8 +694,8 @@ export async function removeRead(db, clubId, readId) {
         // MANAGECLUB SPLIT, 2026-08-17: removing a read is canOperateClub —
         // this call had no `need` at all, so a rules refusal read as a bare
         // "you don't have permission" with nothing to act on.
-        need: "this club's manager role, or the site moderator role",
-        fallback: `Remove failed: ${e.message} — try a hard refresh and sign in again if this persists.`,
+        need: 'the club manager or moderator role',
+        fallback: 'Didn’t work. Refresh and sign in again.',
       }),
     };
   } finally {
@@ -729,7 +729,7 @@ export async function removeRead(db, clubId, readId) {
  */
 export async function updateReadLabel(db, clubId, readId, label) {
   const trimmed = (label || '').trim();
-  if (trimmed.length > 40) return { success: false, error: 'Labels must be 40 characters or fewer.' };
+  if (trimmed.length > 40) return { success: false, error: '40 characters at most.' };
   let succeeded = false; // the shadow report's outcome bit — see the finally
   try {
     await updateDoc(doc(db, col('clubs'), clubId, 'reads', readId), { slotLabel: trimmed });
@@ -796,8 +796,8 @@ export async function finishRead(db, clubId, readId, status) {
       error: describeActionError(e, {
         // MANAGECLUB SPLIT, 2026-08-17: the gate is canOperateClub, so the
         // refusal names what it actually needs — same wording as the webhook.
-        need: "this club's manager role, or the site moderator role",
-        fallback: `Finish failed: ${e.message} — try a hard refresh and sign in again if this persists.`,
+        need: 'the club manager or moderator role',
+        fallback: 'Didn’t work. Refresh and sign in again.',
       }),
     };
   } finally {
@@ -827,7 +827,7 @@ export async function addTbrItem(db, clubId, book, session) {
       where('bookTitle', '==', book.title)
     ));
     if (existing.docs.length > 0) {
-      return { success: false, error: 'That book is already on the club TBR.' };
+      return { success: false, error: 'Already on the list.' };
     }
     const slug = slugifyName(session.displayName);
     const itemRef = doc(collection(db, col('clubs'), clubId, 'tbr'));
@@ -896,7 +896,7 @@ export async function addComment(db, clubId, readId, input, session) {
   const text = (input.text || '').trim();
   if (!text) return { success: false, error: 'Comment cannot be empty.' };
   if (text.length > MAX_COMMENT_LENGTH) {
-    return { success: false, error: `Comments must be ${MAX_COMMENT_LENGTH} characters or fewer.` };
+    return { success: false, error: `${MAX_COMMENT_LENGTH} characters at most.` };
   }
   try {
     const commentRef = doc(collection(db, col('clubs'), clubId, 'reads', readId, 'comments'));
@@ -973,7 +973,7 @@ export async function addQuote(db, clubId, readId, input, session) {
   const text = (input.text || '').trim();
   if (!text) return { success: false, error: 'Quote cannot be empty.' };
   if (text.length > MAX_QUOTE_LENGTH) {
-    return { success: false, error: `Quotes must be ${MAX_QUOTE_LENGTH} characters or fewer.` };
+    return { success: false, error: `${MAX_QUOTE_LENGTH} characters at most.` };
   }
   try {
     const ref = doc(collection(db, col('clubs'), clubId, 'reads', readId, 'quotes'));
@@ -1034,7 +1034,7 @@ export async function deleteQuote(db, clubId, readId, quoteId, opts) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: 'to be the person who saved it, or hold the host/moderator role' }) };
+    return { success: false, error: describeActionError(e, { need: 'to have saved it, or be a moderator' }) };
   } finally {
     if (asModerator) {
       reportGate('quote.modDelete', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
@@ -1071,7 +1071,7 @@ export async function deleteComment(db, clubId, readId, commentId, opts) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: 'to be the comment author, or hold the host/moderator role' }) };
+    return { success: false, error: describeActionError(e, { need: 'to be its author or a moderator' }) };
   } finally {
     if (asModerator) {
       reportGate('comment.modDelete', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
@@ -1465,7 +1465,7 @@ export function validatePollQuestion(question) {
   const trimmed = (question || '').trim();
   if (!trimmed) return { valid: false, error: 'Add a poll question.' };
   if (trimmed.length > MAX_POLL_QUESTION_LENGTH) {
-    return { valid: false, error: `Poll question must be ${MAX_POLL_QUESTION_LENGTH} characters or fewer.` };
+    return { valid: false, error: `${MAX_POLL_QUESTION_LENGTH} characters at most.` };
   }
   return { valid: true };
 }
@@ -1485,7 +1485,7 @@ export function validatePollOptions(options) {
     return { valid: false, error: `At most ${MAX_POLL_OPTIONS} options.` };
   }
   if (cleaned.some(o => o.length > MAX_POLL_OPTION_LENGTH)) {
-    return { valid: false, error: `Each option must be ${MAX_POLL_OPTION_LENGTH} characters or fewer.` };
+    return { valid: false, error: `Options: ${MAX_POLL_OPTION_LENGTH} characters at most.` };
   }
   return { valid: true, options: cleaned };
 }
@@ -1516,7 +1516,7 @@ export function validateNextBookOptions(options) {
     return { valid: false, error: `At most ${MAX_POLL_OPTIONS} books.` };
   }
   if (cleaned.some(o => o.title.length > MAX_POLL_BOOK_TITLE_LENGTH || o.author.length > MAX_POLL_BOOK_AUTHOR_LENGTH)) {
-    return { valid: false, error: 'A book title or author is too long.' };
+    return { valid: false, error: 'Title or author too long.' };
   }
   return { valid: true, options: cleaned };
 }
@@ -1670,7 +1670,7 @@ export async function createPoll(db, clubId, input, session) {
     succeeded = true;
     return { success: true, pollId: ref.id };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or moderator role' }) };
   } finally {
     reportGate('poll.create', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -1715,7 +1715,7 @@ export async function setPollStatus(db, clubId, pollId, status) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or moderator role' }) };
   } finally {
     reportGate('poll.setStatus', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -1743,7 +1743,7 @@ export async function deletePoll(db, clubId, pollId) {
     succeeded = true;
     return { success: true };
   } catch (e) {
-    return { success: false, error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }) };
+    return { success: false, error: describeActionError(e, { need: 'the club manager or moderator role' }) };
   } finally {
     reportGate('poll.delete', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
   }
@@ -1860,11 +1860,11 @@ export function validateRatingValue(rating) {
     return { valid: false, error: 'Pick a star rating.' };
   }
   if (rating < MIN_RATING || rating > MAX_RATING) {
-    return { valid: false, error: `Rating must be between ${MIN_RATING} and ${MAX_RATING} stars.` };
+    return { valid: false, error: `Pick ${MIN_RATING} to ${MAX_RATING} stars.` };
   }
   const steps = rating / RATING_STEP;
   if (Math.abs(steps - Math.round(steps)) > 1e-9) {
-    return { valid: false, error: 'Ratings are in half-star increments.' };
+    return { valid: false, error: `Pick ${MIN_RATING} to ${MAX_RATING} stars.` };
   }
   return { valid: true };
 }
@@ -1873,7 +1873,7 @@ export function validateRatingValue(rating) {
 export function validateRatingComment(comment) {
   const trimmed = (comment || '').trim();
   if (trimmed.length > MAX_RATING_COMMENT_LENGTH) {
-    return { valid: false, error: `Comments must be ${MAX_RATING_COMMENT_LENGTH} characters or fewer.` };
+    return { valid: false, error: `${MAX_RATING_COMMENT_LENGTH} characters at most.` };
   }
   return { valid: true, comment: trimmed };
 }
@@ -2004,7 +2004,7 @@ export async function revealRatings(db, clubId, readId) {
     return {
       success: false,
       // MANAGECLUB SPLIT, 2026-08-17 — the reveal is canOperateClub now.
-      error: describeActionError(e, { need: "this club's manager role, or the site moderator role" }),
+      error: describeActionError(e, { need: 'the club manager or moderator role' }),
     };
   } finally {
     reportGate('read.revealRatings', { clubId, succeeded }); // Phase 1 shadow — fire-and-forget
@@ -2138,7 +2138,7 @@ export async function castRsvp(db, clubId, response, meetingAt, session) {
     return { success: false, error: 'Invalid RSVP response.' };
   }
   if (!Number.isFinite(meetingAt)) {
-    return { success: false, error: 'No meeting is currently scheduled.' };
+    return { success: false, error: 'No meeting planned.' };
   }
   try {
     const slug = slugifyName(session.displayName);

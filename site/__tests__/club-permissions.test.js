@@ -482,8 +482,7 @@ describe('claimManagerRole — trust-on-first-use uid stamping', () => {
     };
     const res = await claimManagerRole(db, 'c3', UID, { displayName: 'S' }, 'moderator');
     expect(res.success).toBe(false);
-    expect(res.error).toMatch(/already has a manager/i);
-    expect(res.error).toMatch(/ask that manager or a site admin/i);
+    expect(res.error).toBe('Someone already manages this club. Ask them.');
     // Nobody can add someone else's account from the UI, so never say so.
     expect(res.error).not.toMatch(/add your account/i);
     expect(res.error).not.toMatch(/bound host\/mod/i);

@@ -1239,7 +1239,6 @@ function _renderLoggedIn(containerEl, db, options, session) {
   // the one-time upgrade rather than stranding or silently wiping it.
   if (session.legacy && options?.app) {
     const upgradeBtn = _googleButton('Sign in');
-    upgradeBtn.title = 'The site now uses live Google sign-in. Sign in once to carry this account forward.';
     upgradeBtn.addEventListener('click', async () => {
       upgradeBtn.disabled = true;
       const result = await signInWithGoogle(options.app);

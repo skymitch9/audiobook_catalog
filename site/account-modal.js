@@ -252,7 +252,7 @@ export function mountAccountModal(db, app, containerEl) {
         <div id="am-reading-current" style="margin-top:6px;display:flex;align-items:center;gap:8px"></div>
       </div>
       <div style="border-top:1px solid var(--border,#2a2a3a);margin-top:12px;padding-top:12px">
-        <div class="am-section-title">Favorite Books <span style="color:var(--muted,#8a8f98)">(up to 5)</span></div>
+        <div class="am-section-title">Favorites <span style="color:var(--muted,#8a8f98)">(up to 5)</span></div>
         <div style="position:relative">
           <input id="am-fav-input" type="text" class="am-input" placeholder="Search catalog..." autocomplete="off" />
           <div id="am-fav-results" class="am-results"></div>

@@ -42,9 +42,9 @@ export function isNetworkError(e) {
  *
  * @param {any} e the caught error
  * @param {{ need?: string, fallback?: string }} [opts]
- *   need: what the action requires, named in the sentence — e.g. "the host
- *     or moderator role". Omit when the exact role isn't known here; the
- *     generic "ask an admin" still satisfies the standard.
+ *   need: what the action requires, slotted into "You need {need}." — e.g.
+ *     "the host or moderator role". Omit when the exact role isn't known here;
+ *     the generic "Ask Mitch" still satisfies the standard.
  *   fallback: message for errors that are neither a permission refusal nor a
  *     network failure. Defaults to e.message, because most thrown errors in
  *     this codebase are already hand-authored human sentences ("Club not
@@ -54,11 +54,10 @@ export function isNetworkError(e) {
 export function describeActionError(e, opts) {
   const o = opts || {};
   if (isPermissionError(e)) {
-    const need = o.need ? ` That needs ${o.need}.` : '';
-    return `You don't have permission to do that.${need} Ask an admin.`;
+    return `${o.need ? `You need ${o.need}.` : 'You can’t do that.'} Ask Mitch.`;
   }
   if (isNetworkError(e)) {
-    return "Couldn't reach the server. Check your connection and try again.";
+    return 'Can’t reach the server. Try again.';
   }
   return o.fallback || (e && e.message) || 'Something went wrong. Try again.';
 }

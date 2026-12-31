@@ -238,7 +238,7 @@ describe('FLAG ON — each function calls its own route', () => {
     const fetchMock = stubFetch();
     expect(await setClubDiscordWebhook({}, 'c1', 'not-a-webhook', {})).toEqual({
       success: false,
-      error: expect.stringContaining('does not look like a Discord webhook URL'),
+      error: 'That isn’t a Discord webhook link.',
     });
     expect(await setMemberRole({}, 'c1', 'gabi', 'emperor')).toEqual({
       success: false, error: 'Invalid role.',
@@ -307,8 +307,7 @@ describe('FLAG ON — updateClubDetails splits the edit, gated half first', () =
     expect(result.success).toBe(false);
     // ⚠️ Not a bare failure: the person is told the settings DID save, so
     // they retry the right half instead of the whole modal.
-    expect(result.error).toMatch(/club settings were saved/i);
-    expect(result.error).toMatch(/name\/description could not be/i);
+    expect(result.error).toMatch(/^settings saved, but not the name or description/i);
   });
 
   it('⚠️ the which-half note survives a PERMISSION refusal on the direct half', async () => {
@@ -322,8 +321,8 @@ describe('FLAG ON — updateClubDetails splits the edit, gated half first', () =
     const result = await updateClubDetails({}, 'c1', { name: 'New name', joinMode: 'open' });
 
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/club settings were saved/i);
-    expect(result.error).toMatch(/don't have permission/i);
+    expect(result.error).toMatch(/^settings saved/i);
+    expect(result.error).toMatch(/you need permission/i);
   });
 
   it('a direct-ONLY edit that fails says nothing about settings that never existed', async () => {
@@ -333,7 +332,7 @@ describe('FLAG ON — updateClubDetails splits the edit, gated half first', () =
     const result = await updateClubDetails({}, 'c1', { name: 'New name' });
 
     expect(result.success).toBe(false);
-    expect(result.error).not.toMatch(/club settings were saved/i);
+    expect(result.error).not.toMatch(/settings saved/i);
   });
 });
 
@@ -351,7 +350,7 @@ describe('FLAG ON — failures are worded and never fall back to Firestore', () 
     stubFetch(async () => { throw new TypeError('Failed to fetch'); });
     const result = await removeMemberBySlug({}, 'c1', 'gabi');
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/connection problem, not a permission one/i);
+    expect(result.error).toMatch(/can’t reach the server/i);
     expect(fsCalls).toEqual([]);
   });
 

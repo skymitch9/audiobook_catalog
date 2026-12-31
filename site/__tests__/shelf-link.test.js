@@ -10,9 +10,6 @@
 //     to be live when re-measured, which measures only that the map was rebuilt
 //     recently. `neverEmitsAnItemLink` is the guard, and it is the single most
 //     important test in this file.
-//   * That version also said "🎧 Play / Download in Shelf" with no hint that
-//     clicking it drops you at a Google sign-in. The owner confirmed the
-//     bounce happens to real people ("it made Justin sign in").
 //   * And it rendered a search link for EVERY unmatched row, so the 132
 //     ebook-only items got a button that searched a library for a title it
 //     does not hold. `null` is the required answer.
@@ -20,7 +17,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 import {
-  SHELF_ORIGIN, SHELF_APP, AUDIO_LIBRARY_ID, ACCESS_NOTE,
+  SHELF_ORIGIN, SHELF_APP, AUDIO_LIBRARY_ID,
   bookIdFromTitle, shelfSearchUrl, normalizeShelfMap, shelfLinkFor,
   SHELF_LABELS, shelfLabelFor, shelfReadLinkFor,
 } from '../shelf-link.js';
@@ -83,21 +80,6 @@ describe('constraint 1 — ABS item ids rot, so no link may contain one', () => 
     const map = normalizeShelfMap(LEGACY);
     const link = shelfLinkFor('Unsouled', map);
     expect(link.query).toBe('Unsouled');
-  });
-});
-
-describe('constraint 2 — everyone who clicks meets Cloudflare Access', () => {
-  it('names the sign-in in the note and the hover text', () => {
-    const map = normalizeShelfMap(CURRENT);
-    const link = shelfLinkFor('A Brief History of Time', map);
-    expect(link.note).toBe(ACCESS_NOTE);
-    expect(link.title).toContain(ACCESS_NOTE);
-    expect(link.title).toContain('new tab');
-  });
-
-  it('says the sign-in for an ebook link too, not only an audio one', () => {
-    const map = normalizeShelfMap(CURRENT);
-    expect(shelfLinkFor('Unsouled', map).note).toBe(ACCESS_NOTE);
   });
 });
 
@@ -251,7 +233,7 @@ describe('shelfReadLinkFor — where an ebook FILE is readable on the shelf', ()
   };
   const map = normalizeShelfMap(RAW);
 
-  it('searches the EBOOKS library by the row\'s own title, in a new tab, naming the sign-in', () => {
+  it('searches the EBOOKS library by the row\'s own title', () => {
     const link = shelfReadLinkFor(
       { anchor: 'b-000000000001', title: 'Isles of the Emberdark', audiobook_title: 'Isles of the Emberdark' },
       map,
@@ -259,8 +241,6 @@ describe('shelfReadLinkFor — where an ebook FILE is readable on the shelf', ()
     expect(link.href).toBe(shelfSearchUrl('Isles of the Emberdark', EBOOKS_LIB));
     expect(link.library).toBe('ebook');
     expect(link.label).toBe(SHELF_LABELS.ebook);
-    expect(link.title).toContain(ACCESS_NOTE);
-    expect(link.title).toContain('new tab');
   });
 
   it('never sends an audio+epub book to the AUDIO library (the shelfLinkFor trap)', () => {

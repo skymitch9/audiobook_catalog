@@ -86,50 +86,37 @@ export function describeWorkerRefusal(status, body) {
   if (detail) return detail;
 
   if (status === 401) {
-    return 'You are not signed in, so this action was refused. Sign in with Google '
-         + 'on this site and try again.';
+    return 'Sign in with Google first.';
   }
   if (status === 403) {
-    return "You don't have permission to do that. Ask the site owner to grant your "
-         + 'account the role this action needs from the estate admin page.';
+    return 'You can’t do that. Ask Mitch.';
   }
   if (status === 404) {
-    return 'That is no longer there — it may have just been deleted by somebody '
-         + 'else. Reload the page to see how it stands now.';
+    return 'That’s gone. Reload the page.';
   }
   if (status === 409) {
-    return 'Somebody else changed this a moment ago, so the change was not applied. '
-         + 'Reload the page and try again.';
+    return 'Someone else changed this. Reload the page.';
   }
   if (status === 400) {
-    return 'The server would not accept that — something about the values sent was '
-         + 'not valid. Check what you entered and try again.';
+    return 'Check what you typed, then try again.';
   }
   if (status === 429) {
-    return 'That was too many requests in a row. Wait a moment and try again.';
+    return 'Too fast. Wait a minute.';
   }
   if (status === 503) {
-    return 'This action is not switched on server-side yet, so nothing was changed. '
-         + 'This is a rollout problem rather than anything you did — tell the owner.';
+    return 'Not switched on yet. Tell Mitch.';
   }
   if (status >= 500) {
-    return 'The server could not complete that just now. This is a fault on our side, '
-         + 'not a permission problem — nothing may have been saved, so reload and '
-         + 'check before trying again.';
+    return 'Something broke on our side. Reload to see if it saved.';
   }
-  return 'That action did not complete and the server gave no reason. Reload the page '
-       + 'to see how things stand; if it keeps happening, tell the owner.';
+  return 'That didn’t work. Reload and check.';
 }
 
 /** The worded refusal when there is no live session to authorise with. */
-export const NO_SESSION_MESSAGE =
-  'You are not signed in with Google, so this action cannot be authorised. '
-  + 'Sign in on this site (a legacy passphrase session is not enough) and try again.';
+export const NO_SESSION_MESSAGE = 'Sign in with Google first.';
 
 /** The worded failure when the Worker could not be reached at all. */
-export const UNREACHABLE_MESSAGE =
-  "Couldn't reach the server, so nothing was changed. This is a connection problem, "
-  + 'not a permission one — check your connection and try again.';
+export const UNREACHABLE_MESSAGE = 'Can’t reach the server. Nothing changed. Try again.';
 
 /**
  * Call one gated Worker route.

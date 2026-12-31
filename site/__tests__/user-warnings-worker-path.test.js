@@ -162,7 +162,7 @@ describe('FLAG ON — the arm picks the route', () => {
     const fetchMock = stubFetch();
     const result = await deleteUserWarning(fakeDb, ownNote, jane);
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/not signed in with Google/i);
+    expect(result.error).toMatch(/sign in with Google/i);
     expect(fetchMock).not.toHaveBeenCalled();
     // ⚠️ and it does NOT quietly fall back to the Firestore delete.
     expect(fsCalls.filter((c) => c[0] === 'deleteDoc')).toEqual([]);
@@ -179,7 +179,7 @@ describe('FLAG ON — the arm picks the route', () => {
     const fetchMock = stubFetch();
     // Not the author, not a moderator, and not even their name: refused here.
     expect(await deleteUserWarning(fakeDb, otherNote, jane))
-      .toEqual({ success: false, error: 'You can only remove warnings you added.' });
+      .toEqual({ success: false, error: 'That note isn’t yours.' });
     // Signed out entirely.
     expect(await deleteUserWarning(fakeDb, ownNote, null))
       .toEqual({ success: false, error: 'Sign in first.' });
@@ -191,7 +191,7 @@ describe('FLAG ON — the arm picks the route', () => {
     const unstamped = { id: 'old', displayName: 'Jane Doe' };
     const result = await deleteUserWarning(fakeDb, unstamped, jane);
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/only a\s+site moderator can take it down/i);
+    expect(result.error).toMatch(/only a moderator can remove/i);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -213,7 +213,7 @@ describe('FLAG ON — failures are worded and never fall back to Firestore', () 
     stubFetch(async () => { throw new TypeError('Failed to fetch'); });
     const result = await deleteUserWarning(fakeDb, otherNote, jane, { canModerate: true });
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/connection problem, not a permission one/i);
+    expect(result.error).toMatch(/can’t reach the server/i);
     expect(result.error).not.toMatch(/\d{3}/);
     expect(fsCalls.filter((c) => c[0] === 'deleteDoc')).toEqual([]);
   });
@@ -222,7 +222,7 @@ describe('FLAG ON — failures are worded and never fall back to Firestore', () 
     stubFetch(async () => ({ ok: false, status: 503, json: async () => ({}) }));
     const result = await deleteUserWarning(fakeDb, ownNote, jane);
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/not switched on server-side yet/i);
+    expect(result.error).toMatch(/not switched on yet/i);
     expect(result.error).not.toMatch(/\b503\b/);
   });
 });

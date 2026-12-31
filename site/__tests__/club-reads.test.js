@@ -250,7 +250,7 @@ describe('startRead', () => {
 
     const third = await startRead(fakeDb, CLUB, bookInput({ bookTitle: 'One Too Many' }), jane);
     expect(third.success).toBe(false);
-    expect(third.error).toMatch(/2 active books/);
+    expect(third.error).toMatch(/two books at most/i);
   });
 
   it('validates session, book, and milestones', async () => {

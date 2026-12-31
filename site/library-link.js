@@ -32,10 +32,8 @@
  *    `GET https://library.heygabi.ai/work/229` answers **200** (the Worker
  *    serves the SPA shell for any non-`/api` path) but `GET /api/works/229`
  *    answers **401**, so a stranger who follows one of these links gets the
- *    page furniture and no book. That is a bare refusal in all but name, so
- *    every label this module produces SAYS the sign-in is coming
- *    (`ACCESS_NOTE`) — the same rule, and the same wording shape, as
- *    `shelf-link.js` constraint 2.
+ *    page furniture and no book. The words that said so beside every link were
+ *    cut on the owner's order, 2026-12-31, as on `shelf-link.js`.
  *
  * 4. ⚠️ **Curated overrides exist because one id cannot express two books.**
  *    *The Wandering Inn* Book 1 is ONE audiobook and TWO printed works (229
@@ -49,12 +47,6 @@
 
 /** The library's public origin. One definition; do not inline it elsewhere. */
 export const LIBRARY_ORIGIN = 'https://library.heygabi.ai';
-
-/**
- * ⚠️ Constraint 3, in one string. Every label and tooltip carries it.
- * Reused by tests, so change it here and nowhere else.
- */
-export const ACCESS_NOTE = 'needs the family sign-in';
 
 /**
  * The library's per-book page. ⚠️ `/work/<id>` is SINGULAR — `/works/<id>` is
@@ -132,7 +124,7 @@ export function normalizeOverrides(raw) {
  *   `libraryWorkId`/`libraryFormats` are the build-time stamp.
  * @param {Map} [overrides] the value returned by {@link normalizeOverrides}
  * @returns {Array<{key: string, formatLabel: string, href: string,
- *                  linkText: string, title: string, curated: boolean}>}
+ *                  linkText: string, curated: boolean}>}
  *   EMPTY when this book has no library counterpart — constraint 2. Callers
  *   MUST treat `[]` as "render no section", never as a reason to link
  *   anywhere.
@@ -153,7 +145,6 @@ export function libraryLinksFor(row, overrides) {
       formatLabel: e.format,
       href: libraryWorkUrl(e.libraryWorkId),
       linkText: e.libraryLabel ? e.libraryTitle + ' (' + e.libraryLabel + ')' : e.libraryTitle,
-      title: 'Opens the physical library in a new tab — ' + ACCESS_NOTE,
       curated: true,
     }));
   }
@@ -176,7 +167,6 @@ export function libraryLinksFor(row, overrides) {
     formatLabel: fmt,
     href,
     linkText: 'View record',
-    title: 'Opens the physical library in a new tab — ' + ACCESS_NOTE,
     curated: false,
   }));
 }

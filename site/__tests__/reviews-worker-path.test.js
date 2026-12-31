@@ -97,8 +97,7 @@ describe('deleteReview — FLAG OFF is the shipped behaviour, unchanged', () => 
     const result = await deleteReview({}, 'b', 'Skylar');
 
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/don't have permission/i);
-    expect(result.error).toMatch(/site admin role/i);
+    expect(result.error).toBe('You need the site admin role. Ask Mitch.');
     expect(reportGate).toHaveBeenCalledWith('review.delete', { succeeded: false });
   });
 });
@@ -140,7 +139,7 @@ describe('deleteReview — FLAG ON routes the delete to the Worker', () => {
     const result = await deleteReview({}, 'b', 'Skylar');
 
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/connection problem, not a permission one/i);
+    expect(result.error).toMatch(/can’t reach the server/i);
     expect(deleteDocMock).not.toHaveBeenCalled();
   });
 
@@ -151,7 +150,7 @@ describe('deleteReview — FLAG ON routes the delete to the Worker', () => {
     const result = await deleteReview({}, 'b', 'Skylar');
 
     expect(result.success).toBe(false);
-    expect(result.error).toMatch(/not signed in with Google/i);
+    expect(result.error).toMatch(/sign in with Google/i);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(deleteDocMock).not.toHaveBeenCalled();
   });

@@ -32,9 +32,10 @@
  *
  * 2. ⚠️ **Everyone who clicks meets Cloudflare Access.** Confirmed by a real
  *    person 2026-08-21 — the owner: *"shelf cloudflare needs the sign in too,
- *    it made Justin sign in."* So every label this module produces SAYS the
- *    sign-in is coming (`ACCESS_NOTE`). A person must never meet a bare
- *    refusal, and a button that silently bounces you to Google is exactly that.
+ *    it made Justin sign in."* The words that used to say so beside every link
+ *    were cut on the owner's order, 2026-12-31. What still guards it is that
+ *    the button is drawn only for people that sign-in lets through
+ *    (`canEnterShelf` in identity.js).
  *
  * 3. ⚠️ **A row with no shelf counterpart gets NO BUTTON.** `shelfLinkFor()`
  *    returns `null` rather than a link into an empty search. Callers render
@@ -69,12 +70,6 @@ export const AUDIO_LIBRARY_ID = '69bed7b1-89b1-422d-92de-c27d7c9087db';
  * and NO CODE CHANGE IS NEEDED here.
  */
 export const EBOOK_LIBRARY_ID = null;
-
-/**
- * ⚠️ Constraint 2, in one string. Every label and tooltip carries it.
- * Reused by tests, so change it here and nowhere else.
- */
-export const ACCESS_NOTE = 'needs the family sign-in';
 
 /**
  * Slugify a title the way the whole estate does.
@@ -208,7 +203,7 @@ export function shelfLabelFor(media) {
  *
  * @param {string} title  the catalogue's title for the book
  * @param {object} map    the value returned by {@link normalizeShelfMap}
- * @returns {null | {href: string, label: string, note: string, title: string,
+ * @returns {null | {href: string, label: string,
  *                   media: string, query: string}}
  *   `null` when there is no counterpart on the shelf — constraint 3. Callers
  *   MUST treat null as "render nothing / render an explicit label", never as a
@@ -232,10 +227,6 @@ export function shelfLinkFor(title, map) {
   return {
     href: shelfSearchUrl(query, lib),
     label,
-    note: ACCESS_NOTE,
-    // ⚠️ Constraint 2 — the sign-in is named in the hover text as well as the
-    // caller's visible note, so it survives a caller that renders only a link.
-    title: 'Opens Audiobookshelf in a new tab — ' + ACCESS_NOTE,
     media: entry.m,
     query,
   };
@@ -280,7 +271,7 @@ export function shelfLinkFor(title, map) {
  * @param {{anchor?: string, title?: string, audiobook_title?: string}} book
  *        one row of the gated ebook manifest
  * @param {object} map the value returned by {@link normalizeShelfMap}
- * @returns {null | {href: string, label: string, note: string, title: string,
+ * @returns {null | {href: string, label: string,
  *                   media: string, query: string, library: 'ebook'|'audio'}}
  */
 export function shelfReadLinkFor(book, map) {
@@ -306,9 +297,6 @@ export function shelfReadLinkFor(book, map) {
   return {
     href: shelfSearchUrl(query, lib),
     label: SHELF_LABELS.ebook,
-    note: ACCESS_NOTE,
-    // ⚠️ Constraint 2, as on every other link this module makes.
-    title: 'Opens Audiobookshelf in a new tab — ' + ACCESS_NOTE,
     media: 'ebook',
     query,
     library: where,
