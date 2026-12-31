@@ -435,7 +435,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
 <div id="cr-rate-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;align-items:center;justify-content:center;padding:16px">
   <div style="background:var(--bg-2);border:1px solid var(--neon-yellow);max-width:440px;width:100%;padding:20px;position:relative;box-sizing:border-box">
     <button id="cr-rate-close" style="position:absolute;top:8px;right:10px;background:none;border:none;color:var(--muted);font-size:1.4em;line-height:1;cursor:pointer">×</button>
-    <h2 style="margin:0 0 4px;color:var(--neon-yellow);text-transform:var(--et-title-case);letter-spacing:var(--et-title-spacing);font-size:1.1em">You finished it! Rate this book</h2>
+    <h2 style="margin:0 0 4px;color:var(--neon-yellow);text-transform:var(--et-title-case);letter-spacing:var(--et-title-spacing);font-size:1.1em">Rate this book</h2>
     <div id="cr-rate-title" style="color:var(--neon-cyan);font-weight:700;margin-bottom:14px"></div>
     <label for="cr-rate-stars" style="display:block;font-size:.8em;color:var(--muted);text-transform:var(--et-title-case);letter-spacing:.5px;margin-bottom:4px">Your rating</label>
     <select id="cr-rate-stars" style="width:100%;padding:8px;background:var(--bg);color:var(--text);border:1px solid var(--border);margin-bottom:14px;box-sizing:border-box">
@@ -464,13 +464,6 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   <div style="background:var(--bg-2);border:1px solid var(--neon-yellow);max-width:480px;width:100%;max-height:90vh;overflow-y:auto;padding:20px;position:relative;box-sizing:border-box">
     <button id="sched-close" style="position:absolute;top:8px;right:10px;background:none;border:none;color:var(--muted);font-size:1.4em;line-height:1;cursor:pointer">×</button>
     <h2 style="margin:0 0 4px;color:var(--neon-yellow);text-transform:var(--et-title-case);letter-spacing:var(--et-title-spacing);font-size:1.1em">Reading Schedule</h2>
-    <!-- COPY TRIM 2026-08-18 (owner: "Only keep what's mandatory and keep all
-         the text short and useful"). Cut: "members see on-track / behind chips
-         against them" — that is the feature's downstream effect, visible on
-         the read page as the chips themselves, not something the host must
-         know to fill this form in. KEPT: "Blank = no due date", which names a
-         behaviour of an EMPTY field that nothing else on the page states. -->
-    <p style="color:var(--muted);font-size:.85em;margin:0 0 12px">Target dates per section. Blank = no due date.</p>
     <div class="sched-tools">
       <div class="st-field"><label for="sched-spread-start">Start</label><input type="date" id="sched-spread-start"></div>
       <div class="st-field"><label for="sched-spread-end">Finish by</label><input type="date" id="sched-spread-end"></div>
@@ -489,18 +482,12 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   <div style="background:var(--bg-2);border:1px solid var(--neon-yellow);max-width:480px;width:100%;max-height:90vh;overflow-y:auto;padding:20px;position:relative;box-sizing:border-box">
     <button id="poll-close" style="position:absolute;top:8px;right:10px;background:none;border:none;color:var(--muted);font-size:1.4em;line-height:1;cursor:pointer">×</button>
     <h2 style="margin:0 0 4px;color:var(--neon-yellow);text-transform:var(--et-title-case);letter-spacing:var(--et-title-spacing);font-size:1.1em">New Poll</h2>
-    <!-- ⚠️ NOT TRIMMED in the 2026-08-18 copy sweep, deliberately. This is the
-         SPOILER GATE for the Section field directly below it: it tells the
-         author who will and will not see what they are about to post, which
-         they must know BEFORE choosing a section. "(question and results
-         both)" is the honest half — a reader would otherwise assume only the
-         results are held back. A gate statement is never a candidate for a
-         tooltip either; touch devices never show one. -->
-    <p style="color:var(--muted);font-size:.85em;margin:0 0 12px">Tagged to a section — hidden (question and results both) from members who haven't reached it yet.</p>
-    <label for="poll-section" style="display:block;font-size:.8em;color:var(--muted);text-transform:var(--et-title-case);letter-spacing:.5px;margin-bottom:4px">Section</label>
+    <!-- The field label IS the spoiler warning now (owner order 2026-12-31):
+         the question and its results both stay hidden until then. -->
+    <label for="poll-section" style="display:block;font-size:.8em;color:var(--muted);text-transform:var(--et-title-case);letter-spacing:.5px;margin-bottom:4px">Hide until members reach</label>
     <select id="poll-section" style="width:100%;padding:7px 9px;background:var(--bg);color:var(--text);border:1px solid var(--border);font-family:inherit;margin-bottom:12px;box-sizing:border-box"></select>
     <label for="poll-question" style="display:block;font-size:.8em;color:var(--muted);text-transform:var(--et-title-case);letter-spacing:.5px;margin-bottom:4px">Question</label>
-    <textarea id="poll-question" maxlength="200" rows="2" style="width:100%;padding:8px;background:var(--bg);color:var(--text);border:1px solid var(--border);margin-bottom:12px;box-sizing:border-box;font-family:inherit" placeholder="Ask something about this section..."></textarea>
+    <textarea id="poll-question" maxlength="200" rows="2" style="width:100%;padding:8px;background:var(--bg);color:var(--text);border:1px solid var(--border);margin-bottom:12px;box-sizing:border-box;font-family:inherit"></textarea>
     <label style="display:block;font-size:.8em;color:var(--muted);text-transform:var(--et-title-case);letter-spacing:.5px;margin-bottom:4px">Options (2-10)</label>
     <div id="poll-options-list"></div>
     <button type="button" id="poll-add-option" style="margin:2px 0 12px;padding:4px 10px;font-size:.75em;background:none;border:1px solid var(--border);color:var(--muted);cursor:pointer;font-family:inherit;text-transform:var(--et-title-case)">+ Add option</button>
@@ -517,7 +504,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   import { mountAccountModal } from './account-modal.js';
   import {
     getClub, getMembers, clubFeatureEnabled, clubPowers, whoManagesClub,
-  } from './clubs.js?v=20261225a';
+  } from './clubs.js?v=20261231a';
   import {
     getRead, getComments, addComment, deleteComment,
     toggleReaction, togglePin, REACTION_EMOJI,
@@ -536,7 +523,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     tallyRatings, isRatingAfterReveal, sortRatingsForReveal, getMyStoredRating,
     MAX_RATING_COMMENT_LENGTH,
     computePaceGraphModel, paceAxisLabel, paceScaleX, paceScaleY, assignPaceColors,
-  } from './club-reads.js?v=20261225a';
+  } from './club-reads.js?v=20261231a';
   import { addUserWarning, getUserWarnings, deleteUserWarning } from './user-warnings.js';
   import { markReadSeen } from './club-notify.js';
   import { submitReview, bookIdFromTitle, getReviews, renderStars } from './reviews.js';
@@ -612,8 +599,8 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       && (w.displayName || '').toLowerCase() === session.displayName.toLowerCase();
     const asMod = !isOwn && canModerateWarnings();
     if (!isOwn && !asMod) return '';
-    const title = isOwn ? 'Remove your warning' : 'Remove this note (site moderator)';
-    return ` <button class="cw-del" data-cw-del="${escapeHtml(w.id)}"${asMod ? ' data-cw-mod="1"' : ''} title="${title}">✕</button>`;
+    const name = isOwn ? 'Remove your warning' : 'Remove this note (site moderator)';
+    return ` <button class="cw-del" data-cw-del="${escapeHtml(w.id)}"${asMod ? ' data-cw-mod="1"' : ''} title="Remove" aria-label="${name}">✕</button>`;
   };
   const myProgress = () => {
     const p = progressAll.find(p => p.slug === mySlug);
@@ -755,7 +742,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       if (spoiler) {
         return `
           <div class="comment ${isReply ? 'reply' : ''} spoiler-box">
-            <span>\ud83d\udd12 Spoiler — tagged ${escapeHtml(chLabel(c.chapterIndex))} by ${escapeHtml(c.displayName)}</span>
+            <span>\ud83d\udd12 Spoiler: ${escapeHtml(chLabel(c.chapterIndex))}, by ${escapeHtml(c.displayName)}</span>
             <button data-reveal="${c.id}">Reveal anyway</button>
           </div>`;
       }
@@ -766,16 +753,16 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
         <div class="c-head">
           ${c.isBot ? '<img class="bot-avatar" src="static/img/gabi.png" alt="GABI">' : ''}
           <span class="c-author">${escapeHtml(c.displayName)}</span>
-          ${c.isBot ? '<span class="bot-badge" title="AI starter question">AI</span>' : ''}
+          ${c.isBot ? '<span class="bot-badge">AI</span>' : ''}
           <span class="c-date">${fmtDate(c.createdAt)}</span>
-          ${isNew ? '<span class="new-dot" title="New since your last visit"></span>' : ''}
+          ${isNew ? '<span class="new-dot" role="img" aria-label="New since your last visit"></span>' : ''}
           ${tagged && hasChapters() ? `<span class="ch-chip" title="${escapeHtml(chLabel(c.chapterIndex))}">@ Ch ${c.chapterIndex + 1}</span>` : ''}
           ${c.isPinned ? '<span class="pin-badge">\ud83d\udccc pinned</span>' : ''}
         </div>
         <div class="c-text">${highlightMentions(c.text, memberNames(), session ? session.displayName : null)}</div>
         ${reactionChips(c)}
         <div class="c-actions">
-          <button data-link="${c.id}" title="Copy a link to this comment">Link</button>
+          <button data-link="${c.id}" aria-label="Copy a link to this comment">Link</button>
           ${session ? `<button data-react-open="${c.id}">React</button>` : ''}
           ${!isReply && session ? `<button data-reply="${c.id}" data-ms="${escapeHtml(milestoneId)}">Reply</button>` : ''}
           ${!isReply && powers().hostTools ? `<button data-pin="${c.id}">${c.isPinned ? 'Unpin' : 'Pin'}</button>` : ''}
@@ -789,8 +776,8 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     const canCompose = session && (!isArchived() || milestoneId === GENERAL_MILESTONE);
     const footer = canCompose
       ? composerHtml(milestoneId, null, target)
-      : (session ? '' : '<div class="notice">Sign in on the <a href="index.html">catalog page</a> to join the discussion.</div>');
-    return (list || '<div class="empty" style="padding:14px">No comments yet — start the discussion!</div>') + footer;
+      : (session ? '' : '<div class="notice">Sign in to comment</div>');
+    return (list || '<div class="empty" style="padding:14px">No comments yet</div>') + footer;
   }
 
   // One AI starter question per section for hosts/mods (club-toggleable).
@@ -828,17 +815,15 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       ? ` data-part="${typeof target.part === 'number' ? target.part : ''}" data-chapter="${typeof target.chapter === 'number' ? target.chapter : ''}"`
       : '';
     const tagSelect = (target === undefined && hasChapters()) ? `
-          <select class="ch-tag" title="Optional: tag the chapter you're at — readers who aren't there yet see this comment as a spoiler">
-            <option value="">No chapter tag</option>
+          <select class="ch-tag" aria-label="Chapter this comment spoils">
+            <option value="">No spoilers</option>
             ${chapterOptionsHtml(!parentId ? myChapter() : -2)}
           </select>` : '';
-    const hint = target !== undefined && typeof target.part === 'number' && typeof target.chapter !== 'number'
-      ? `<span class="char-count">part-level — no exact chapter needed</span>` : '';
     return `
       <div class="composer" data-composer data-ms="${escapeHtml(milestoneId)}" data-parent="${parentId || ''}"${targetAttrs}>
-        <textarea maxlength="${MAX_COMMENT_LENGTH}" placeholder="${parentId ? 'Write a reply...' : 'Add to the discussion...'}"></textarea>
+        <textarea maxlength="${MAX_COMMENT_LENGTH}" placeholder="Comment…"></textarea>
         <div class="composer-row">
-          <button data-post>Post</button>${tagSelect}${hint}
+          <button data-post>Post</button>${tagSelect}
           <span class="char-count">0 / ${MAX_COMMENT_LENGTH}</span>
         </div>
       </div>`;
@@ -861,7 +846,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     const locked = !isArchived() && isPollLocked(poll, myPollPosition());
     if (locked) {
       const ms = (read.milestones || []).find(m => m.id === poll.milestoneId);
-      return `<div class="poll-locked">🔒 A poll unlocks at <strong>${escapeHtml(ms ? ms.label : 'a later section')}</strong></div>`;
+      return `<div class="poll-locked">🔒 Poll opens at <strong>${escapeHtml(ms ? ms.label : 'a later section')}</strong></div>`;
     }
     const votes = pollVotes[poll.id] || [];
     const myVote = myPollVote(votes, mySlug);
@@ -901,7 +886,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     if (!pollsOn() || isArchived()) return '';
     const newBtn = powers().operate ? '<button class="poll-new-btn" id="poll-new-btn">+ New Poll</button>' : '';
     if (!polls.length && !newBtn) return '';
-    return `<div class="poll-banner">📊 ${polls.length} poll${polls.length !== 1 ? 's' : ''} in this read<span style="margin-left:auto">${newBtn}</span></div>`;
+    return `<div class="poll-banner">📊 ${polls.length} poll${polls.length !== 1 ? 's' : ''}<span style="margin-left:auto">${newBtn}</span></div>`;
   }
 
   // Blind ratings banner: a rate composer + count while blind, a sorted
@@ -926,8 +911,8 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       <div class="rate-composer">
         <select id="rate-stars">${starOptions}</select>
         <input type="text" id="rate-comment" maxlength="${MAX_RATING_COMMENT_LENGTH}"
-          placeholder="Optional one-line comment" value="${escapeHtml(mine ? (mine.comment || '') : '')}">
-        <button id="rate-submit">${mine ? 'Update rating' : 'Submit rating'}</button>
+          placeholder="Comment (optional)" value="${escapeHtml(mine ? (mine.comment || '') : '')}">
+        <button id="rate-submit">${mine ? 'Update rating' : revealed ? 'Post rating publicly' : 'Submit rating'}</button>
       </div>` : '';
 
     if (!revealed) {
@@ -937,14 +922,13 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       const revealBtn = powers().operate && count > 0
         ? `<button class="reveal-btn" id="reveal-ratings-btn">🎉 Reveal ratings</button>` : '';
       const revealNote = (powers().moderate && !powers().operate && count > 0)
-        ? `Your account can't reveal these. ${escapeHtml(whoManagesClub(club, liveUid))}` : '';
-      const mineTxt = canRate
-        ? (mine ? `Your rating: ${renderStars(mine.rating)}${mine.comment ? ` — "${escapeHtml(mine.comment)}"` : ''}`
-                : "You haven't rated yet — only you can see your own pick until reveal.")
+        ? `Managers reveal these. ${escapeHtml(whoManagesClub(club, liveUid))}` : '';
+      const mineTxt = mine
+        ? `Your rating: ${renderStars(mine.rating)}${mine.comment ? ` — "${escapeHtml(mine.comment)}"` : ''}`
         : '';
       return `
         <div class="rate-banner">
-          <div class="rate-banner-head">🌟 Blind ratings — ${count} of ${members.length} member${members.length !== 1 ? 's' : ''} rated so far. Ratings stay hidden until revealed.${revealBtn ? `<span style="margin-left:auto">${revealBtn}</span>` : ''}</div>
+          <div class="rate-banner-head">🌟 ${count} of ${members.length} rated, hidden until reveal${revealBtn ? `<span style="margin-left:auto">${revealBtn}</span>` : ''}</div>
           ${revealNote ? `<div class="rate-mine">${revealNote}</div>` : ''}
           ${mineTxt ? `<div class="rate-mine">${mineTxt}</div>` : ''}
           ${composer}
@@ -959,7 +943,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       // only: while blind nobody (moderators included) can even read the
       // subcollection, so no affordance exists to show.
       const delBtn = powers().moderate
-        ? ` <button class="danger" data-rating-del="${escapeHtml(r.slug)}" data-name="${escapeHtml(r.displayName)}" title="Remove this rating (moderation)" style="margin-left:auto;background:none;border:1px solid var(--border);color:var(--neon-magenta);cursor:pointer;font-size:.7em;padding:2px 6px">Remove</button>`
+        ? ` <button class="danger" data-rating-del="${escapeHtml(r.slug)}" data-name="${escapeHtml(r.displayName)}" style="margin-left:auto;background:none;border:1px solid var(--border);color:var(--neon-magenta);cursor:pointer;font-size:.7em;padding:2px 6px">Remove</button>`
         : '';
       return `
         <div class="rate-card${r.slug === mySlug ? ' mine' : ''}">
@@ -970,9 +954,9 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     }).join('');
     return `
       <div class="rate-banner revealed">
-        <div class="rate-banner-head">🎉 Ratings revealed — average ${average.toFixed(1)}★ (${n} rating${n !== 1 ? 's' : ''})</div>
+        <div class="rate-banner-head">🎉 Average ${average.toFixed(1)}★ (${n})</div>
         <div class="rate-cards">${cards || '<span style="color:var(--muted)">No ratings yet.</span>'}</div>
-        ${canRate ? `<div class="rate-mine">${mine ? '' : "Rating now will post visibly, marked “after reveal.”"}</div>${composer}` : ''}
+        ${composer}
       </div>`;
   }
 
@@ -991,7 +975,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     if (locked) {
       return `
         <div class="locked">
-          <span>🔒 ${escapeHtml(label)} — ${hasChapters() ? "you haven't reached this yet" : 'update your progress to view'} (spoilers ahead)</span>
+          <span>🔒 ${escapeHtml(label)}</span>
           <span class="ms-count">${dueTag(due)}${count} comment${count !== 1 ? 's' : ''}</span>
         </div>`;
     }
@@ -1041,9 +1025,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
         const verdict = c.sched.status === 'behind'
           ? ` · <span class="mp-behind">behind</span>`
           : c.sched.status === 'on-track' ? ` · <span class="mp-ontrack">on track</span>` : '';
-        return `<span class="mp-chip${c.done ? ' done' : c.pos < 0 ? ' ns' : ''}${c.me ? ' me' : ''}${c.sched.status === 'behind' ? ' behind' : ''}"${
-          c.sched.status === 'behind' ? ` title="${c.sched.behindBy} scheduled section${c.sched.behindBy !== 1 ? 's' : ''} past due"` : ''
-        }><strong>${escapeHtml(c.name)}</strong> ${escapeHtml(c.label)}${verdict}</span>`;
+        return `<span class="mp-chip${c.done ? ' done' : c.pos < 0 ? ' ns' : ''}${c.me ? ' me' : ''}${c.sched.status === 'behind' ? ' behind' : ''}"><strong>${escapeHtml(c.name)}</strong> ${escapeHtml(c.label)}${verdict}</span>`;
       })
       .join('');
 
@@ -1075,12 +1057,12 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
           ${session && !isArchived() ? '<button id="cw-add" class="cw-add-btn">+ Add a warning</button>' : ''}
         </details>` : ''}
       ${isArchived() ? `
-        <div class="archive-banner">This read is ${escapeHtml(read.status)} — discussions are archived. All sections are open (no spoiler locks); new comments only in General.</div>` : ''}
+        <div class="archive-banner">${read.status === 'finished' ? 'Finished' : 'Abandoned'}. New comments go in General.</div>` : ''}
       ${session && myRole() && !isArchived() ? `
         <div class="progress-row">
-          <label for="progress-select">${hasChapters() ? "I'm in:" : "I've finished through:"}</label>
+          <label for="progress-select">${hasChapters() ? 'I’m in:' : 'Finished through:'}</label>
           <select id="progress-select">${options}</select>
-          <button id="finished-btn" class="finish-me" title="Mark the whole book finished">I'm finished ✓</button>
+          <button id="finished-btn" class="finish-me">I'm finished ✓</button>
           <div class="member-progress">${progressChips}</div>
         </div>` : `
         <div class="progress-row"><div class="member-progress" style="margin-left:0">${progressChips}</div></div>`}
@@ -1107,18 +1089,18 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     if (!schedOn() || isArchived()) return '';
     const scheduled = hasSchedule(read.milestones);
     const editBtn = powers().operate
-      ? `<button class="sched-edit-btn" id="sched-edit-btn">${scheduled ? 'Edit schedule' : 'Set a reading schedule'}</button>`
+      ? `<button class="sched-edit-btn" id="sched-edit-btn">${scheduled ? 'Edit schedule' : 'Set schedule'}</button>`
       : '';
     if (!scheduled) {
       return editBtn
-        ? `<div class="sched-banner">📅 No reading schedule yet.<span style="margin-left:auto">${editBtn}</span></div>`
+        ? `<div class="sched-banner">📅<span style="margin-left:auto">${editBtn}</span></div>`
         : '';
     }
     const now = Date.now();
     const next = nextDueMilestone(read.milestones, now);
     const nextTxt = next
       ? `Next due: <strong>${escapeHtml(next.label)}</strong> by ${escapeHtml(formatDueDate(next.dueAt))}`
-      : 'All scheduled sections are past due';
+      : 'Schedule over';
     let mine = '';
     if (session && myRole()) {
       const p = progressAll.find(x => x.slug === mySlug);
@@ -1165,7 +1147,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       if (locked) {
         out.push(`
           <div class="locked">
-            <span>🔒 ${escapeHtml(g.label)} — you haven't reached this yet (spoilers ahead)</span>
+            <span>🔒 ${escapeHtml(g.label)}</span>
             <span class="ms-count">${dueTag(partDue)}${totalCount} comment${totalCount !== 1 ? 's' : ''}</span>
           </div>`);
         return;
@@ -1220,7 +1202,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       if (spoiler) {
         return `
           <div class="quote-card spoiler-box">
-            <span>\ud83d\udd12 Spoiler quote — tagged ${escapeHtml(chLabel(q.chapterIndex))}, saved by ${escapeHtml(q.displayName)}</span>
+            <span>\ud83d\udd12 Spoiler quote: ${escapeHtml(chLabel(q.chapterIndex))}</span>
             <button data-reveal="${q.id}">Reveal anyway</button>
           </div>`;
       }
@@ -1236,14 +1218,14 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     }).join('');
     const composer = session && myRole() && !isArchived() ? `
       <div class="composer" id="quote-composer">
-        <textarea id="quote-text" maxlength="${MAX_QUOTE_LENGTH}" placeholder="A line worth keeping..."></textarea>
+        <textarea id="quote-text" maxlength="${MAX_QUOTE_LENGTH}" placeholder="Quote…"></textarea>
         <div class="composer-row">
           <button id="quote-save">Save Quote</button>
-          ${hasChapters() ? `<select class="ch-tag" id="quote-tag"><option value="">No chapter tag</option>${chapterOptionsHtml(myChapter())}</select>` : ''}
+          ${hasChapters() ? `<select class="ch-tag" id="quote-tag" aria-label="Chapter this quote spoils"><option value="">No spoilers</option>${chapterOptionsHtml(myChapter())}</select>` : ''}
         </div>
       </div>` : '';
     return `
-      ${cards || '<div class="empty">No quotes saved yet — drop the lines that hit.</div>'}
+      ${cards || '<div class="empty">No quotes yet</div>'}
       ${composer}
     `;
   }
@@ -1265,7 +1247,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     if (model.empty) {
       return `<div class="pace-panel">
         <h3 class="pace-title">Pace</h3>
-        <div class="pace-empty">No progress recorded yet — this fills in as members update where they are.</div>
+        <div class="pace-empty">No progress yet</div>
       </div>`;
     }
 
@@ -1318,7 +1300,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     }).join('');
 
     return `<div class="pace-panel">
-      <h3 class="pace-title">Pace${model.frozen ? ' <span class="pace-frozen">(finished — frozen)</span>' : ''}</h3>
+      <h3 class="pace-title">Pace${model.frozen ? ' <span class="pace-frozen">(finished)</span>' : ''}</h3>
       <div class="pace-svg-wrap">
         <svg viewBox="0 0 ${PACE_W} ${PACE_H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Member progress over time">
           ${gridLines}${expectedLine}${lines}${todayLine}
@@ -1355,7 +1337,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
   function wireEvents() {
     const cwAdd = document.getElementById('cw-add');
     if (cwAdd) cwAdd.addEventListener('click', async () => {
-      const label = prompt('What should readers know going in? (e.g. "Animal death", "Gore")');
+      const label = prompt('Content note, e.g. “Animal death”');
       if (label === null) return;
       const r = await addUserWarning(db, read.bookTitle, label, session);
       if (r.success) reload(); else showError(r.error);
@@ -1368,7 +1350,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
         // Someone else's note (the moderator sweep) confirms first; your own
         // keeps its one-click ✕.
         if (btn.dataset.cwMod === '1'
-            && !confirm(`Remove "${w.label}" added by ${w.displayName}?`)) return;
+            && !confirm(`Remove ${w.displayName}’s note “${w.label}”?`)) return;
         const r = await deleteUserWarning(db, w, session, { canModerate: canModerateWarnings() });
         if (r.success) reload(); else showError(r.error);
       }));
@@ -1423,7 +1405,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
 
     const finishedBtn = document.getElementById('finished-btn');
     if (finishedBtn) finishedBtn.addEventListener('click', async () => {
-      if (!confirm(`Mark yourself FINISHED with "${read.bookTitle}"?\n\nThis unlocks every chapter section and every spoiler-tagged comment — only click Yes if you've really finished the book.`)) return;
+      if (!confirm(`Finished “${read.bookTitle}”? This opens every spoiler.`)) return;
       const last = hasChapters() ? chapterTitles().length - 1
         : Math.max(...read.milestones.map(m => m.position));
       // Pass finished:true so the club page can nudge me (and others) to rate.
@@ -1532,7 +1514,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
 
     contentEl.querySelectorAll('[data-poll-del]').forEach(btn =>
       btn.addEventListener('click', async () => {
-        if (!confirm('Delete this poll? Votes will be lost.')) return;
+        if (!confirm('Delete this poll and its votes?')) return;
         const r = await deletePoll(db, clubId, btn.dataset.pollDel);
         if (r.success) reload(); else showError(r.error);
       }));
@@ -1548,14 +1530,14 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
 
     const revealBtn = document.getElementById('reveal-ratings-btn');
     if (revealBtn) revealBtn.addEventListener('click', async () => {
-      if (!confirm(`Reveal every rating to the whole club? This can't be hidden again.`)) return;
+      if (!confirm('Show everyone all ratings? You can’t undo this.')) return;
       const r = await revealRatings(db, clubId, readId);
       if (r.success) reload(); else showError(r.error);
     });
 
     contentEl.querySelectorAll('[data-rating-del]').forEach(btn =>
       btn.addEventListener('click', async () => {
-        if (!confirm(`Remove ${btn.dataset.name}'s rating? This is a moderation action and cannot be undone.`)) return;
+        if (!confirm(`Delete ${btn.dataset.name}’s rating for good?`)) return;
         const r = await deleteRating(db, clubId, readId, btn.dataset.ratingDel);
         if (r.success) reload(); else showError(r.error);
       }));
@@ -1584,7 +1566,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       read ? getUserWarnings(db, read.bookTitle).catch(() => []) : [],
     ]);
     if (!club || !read) {
-      contentEl.innerHTML = '<div class="empty">Read not found — it may have been removed.</div>';
+      contentEl.innerHTML = '<div class="empty">Book not found</div>';
       return;
     }
     // This read's tagged polls only (untagged/club-wide polls live on
@@ -1742,7 +1724,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       errEl.textContent = '';
       const sectionSel = document.getElementById('poll-section');
       const opt = sectionSel.selectedOptions[0];
-      if (!opt) { errEl.textContent = 'This read has no sections to tag yet.'; return; }
+      if (!opt) { errEl.textContent = 'This book has no sections'; return; }
       const question = document.getElementById('poll-question').value;
       const options = [...document.querySelectorAll('#poll-options-list input')].map(i => i.value);
       const r = await createPoll(db, clubId, {
@@ -1773,7 +1755,7 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
     const existing = document.getElementById('cr-rate-existing');
     if (mine) {
       existing.style.display = 'block';
-      existing.textContent = `You already rated this ${mine.rating}★ — update it below or keep it.`;
+      existing.textContent = `Your rating: ${mine.rating}★`;
       document.getElementById('cr-rate-stars').value = String(mine.rating);
       document.getElementById('cr-rate-text').value = mine.text || '';
       document.getElementById('cr-rate-submit').textContent = 'Update Review';
@@ -1800,15 +1782,15 @@ html[data-theme="cyberpunk"] .comment.linked{background:rgba(5,217,232,.07)}
       const rating = parseFloat(document.getElementById('cr-rate-stars').value);
       const text = document.getElementById('cr-rate-text').value.trim();
       const res = await submitReview(db, bookIdFromTitle(read.bookTitle), session.displayName, rating, text);
-      if (res.success) close(); else errEl.textContent = res.error || 'Could not save review.';
+      if (res.success) close(); else errEl.textContent = res.error || 'Couldn’t save. Try again.';
     });
   })();
 
   if (!clubId || !readId) {
-    contentEl.innerHTML = '<div class="empty">No read specified.</div>';
+    contentEl.innerHTML = '<div class="empty">Book not found</div>';
   } else {
     reload().catch(e => {
-      contentEl.innerHTML = '<div class="empty">Failed to load discussions.</div>';
+      contentEl.innerHTML = '<div class="empty">Couldn’t load. Refresh.</div>';
       console.error(e);
     });
   }

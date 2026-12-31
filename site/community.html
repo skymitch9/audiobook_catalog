@@ -55,6 +55,7 @@ h1{
   font-size:.6em;letter-spacing:.5px;vertical-align:middle;font-family:var(--et-font-mono);
 }
 .cb-sub{display:block;color:var(--muted);font-size:.92em;margin-top:2px}
+.cb-sub:empty{display:none}
 .cb-arrow{margin-left:auto;font-size:1.8em;color:var(--neon-cyan)}
 .user-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-top:16px}
 .user-card{
@@ -193,13 +194,7 @@ html[data-theme="cyberpunk"] .um-name{letter-spacing:1px}
     <span class="cb-icon">📚</span>
     <span class="cb-text">
       <span class="cb-title">Book Clubs <span id="cb-new-badge" style="display:none"></span></span>
-      <!-- COPY TRIM 2026-08-18. Cut "Read together, chapter by chapter —",
-           which restated the banner title above it. What is left is now the
-           exact tail of the live string this element is REPLACED with once the
-           club count loads (see clubs-banner-sub below, "N clubs reading right
-           now — …"), so the pre-load fallback and the loaded line read as one
-           sentence rather than two different pitches. -->
-      <span class="cb-sub" id="clubs-banner-sub">Spoiler-safe chapter discussions, votes, and quotes</span>
+      <span class="cb-sub" id="clubs-banner-sub"></span>
     </span>
     <span class="cb-arrow">→</span>
   </a>
@@ -344,7 +339,7 @@ html[data-theme="cyberpunk"] .um-name{letter-spacing:1px}
       });
       const bannerSub = document.getElementById('clubs-banner-sub');
       if (clubCount > 0) {
-        bannerSub.textContent = `${clubCount} club${clubCount !== 1 ? 's' : ''} reading right now — spoiler-safe chapter discussions, votes, and quotes`;
+        bannerSub.textContent = `${clubCount} club${clubCount !== 1 ? 's' : ''}`;
       }
 
       // Build reading list stats per user (TBR only)
@@ -460,7 +455,7 @@ html[data-theme="cyberpunk"] .um-name{letter-spacing:1px}
 
       renderUsers(allUsers);
     } catch (e) {
-      grid.innerHTML = '<div class="empty">Failed to load community data.</div>';
+      grid.innerHTML = '<div class="empty">Couldn’t load members. Refresh.</div>';
       console.error(e);
     }
   }
@@ -576,7 +571,7 @@ html[data-theme="cyberpunk"] .um-name{letter-spacing:1px}
       ${tbrMediaChips(user.tbrMedia)}
       ${user.readYears.length ? `
         <div class="um-section">
-          <div class="um-section-title">Books Read by Year</div>
+          <div class="um-section-title">Books by year</div>
           <div class="um-years">${user.readYears.map(y =>
             `<span class="um-year"><strong>${y.year}</strong> ${y.books}</span>`).join('')}</div>
         </div>` : ''}

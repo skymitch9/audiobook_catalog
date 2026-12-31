@@ -149,7 +149,6 @@ body{
 .rate-nudge .rc-cover{width:48px}
 .rate-nudge-body{flex:1;min-width:0}
 .rate-nudge-title{font-weight:700;color:var(--neon-yellow);font-size:1em}
-.rate-nudge-sub{color:var(--muted);font-size:.85em;margin-top:2px}
 .rate-nudge-btn{padding:8px 14px;font-size:.8em;white-space:nowrap;cursor:pointer}
 .rate-nudge-x{
   position:absolute;top:6px;right:8px;background:none;border:none;
@@ -258,7 +257,6 @@ button.vote-btn:hover{border-color:var(--neon-yellow);color:var(--neon-yellow)}
 }
 .er-row button:hover{border-color:var(--neon-cyan);color:var(--neon-cyan)}
 .er-row button.er-danger:hover{border-color:var(--neon-magenta);color:var(--neon-magenta)}
-.er-hint{color:var(--muted);font-size:.8em;margin-top:8px}
 .rq-h{
   color:var(--neon-magenta);text-transform:var(--et-title-case);letter-spacing:var(--et-title-spacing);font-size:.9em;
   margin:18px 0 8px;border-bottom:1px solid var(--border);padding-bottom:5px;
@@ -394,23 +392,23 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     <button class="modal-close" id="read-close">X</button>
     <h2 style="margin-top:0;color:var(--neon-yellow);text-transform:var(--et-title-case);letter-spacing:var(--et-title-spacing)">Start a Read</h2>
     <div class="field">
-      <label for="book-search">Pick a book from the catalog</label>
-      <input id="book-search" type="text" placeholder="Search by title or author..." autocomplete="off" />
+      <label for="book-search">Book</label>
+      <input id="book-search" type="text" placeholder="Search books…" autocomplete="off" />
       <div id="book-results"></div>
       <div id="picked-book"></div>
     </div>
     <div class="field" id="ms-field">
-      <label>Discussion sections (no chapter data found for this book)</label>
+      <label>Discussion sections</label>
       <select id="ms-mode"></select>
       <div id="ms-count-row" style="margin-top:8px">
         <select id="ms-parts">
-          <option value="2">2 milestones</option><option value="3">3 milestones</option>
-          <option value="4" selected>4 milestones</option><option value="5">5 milestones</option>
-          <option value="6">6 milestones</option><option value="8">8 milestones</option>
-          <option value="10">10 milestones</option><option value="12">12 milestones</option>
+          <option value="2">2 parts</option><option value="3">3 parts</option>
+          <option value="4" selected>4 parts</option><option value="5">5 parts</option>
+          <option value="6">6 parts</option><option value="8">8 parts</option>
+          <option value="10">10 parts</option><option value="12">12 parts</option>
         </select>
       </div>
-      <textarea id="ms-manual" style="display:none;margin-top:8px" placeholder="One milestone per line, e.g.&#10;Chapters 1-5&#10;Chapters 6-10&#10;Chapters 11-end"></textarea>
+      <textarea id="ms-manual" style="display:none;margin-top:8px" placeholder="One per line"></textarea>
       <div id="ms-preview"></div>
     </div>
     <div id="read-error" class="form-error"></div>
@@ -452,21 +450,21 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
           <textarea id="edit-desc" maxlength="300"></textarea>
         </div>
         <div class="field" id="edit-avatar-field" style="display:none">
-          <label for="edit-avatar" title="Which active read's cover stands in as the club's avatar.">Club cover</label>
+          <label for="edit-avatar">Club cover</label>
           <select id="edit-avatar"></select>
         </div>
         <div class="field" id="edit-joinmode-field" style="display:none">
           <label for="edit-joinmode">Join mode</label>
           <select id="edit-joinmode">
-            <option value="open">Open — anyone can join instantly</option>
-            <option value="application">By application — host approves requests</option>
+            <option value="open">Anyone</option>
+            <option value="application">Host approves</option>
           </select>
         </div>
         <div class="field" id="edit-meeting-field" style="display:none">
           <label for="edit-meeting-at">Next meeting</label>
           <input id="edit-meeting-at" type="datetime-local" />
           <textarea id="edit-meeting-notes" maxlength="500" rows="2"
-            placeholder="Meeting notes — agenda, where, what to have read"></textarea>
+            placeholder="Notes"></textarea>
           <!-- ⚠️ CUT 2026-09-07 (owner rule "less grey paragraphs", audit item
                167): "Leave the date empty for no scheduled meeting." An empty
                optional date field already means no meeting. -->
@@ -482,34 +480,28 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
              unconditionally (every member may set it), unlike the map below. -->
         <div class="field field-inline">
           <input id="edit-prompts" type="checkbox" checked />
-          <label for="edit-prompts" style="margin:0;text-transform:none"
-            title="AI-suggested discussion prompts, offered to hosts and moderators on each section.">Starter questions</label>
+          <label for="edit-prompts" style="margin:0;text-transform:none">Starter questions</label>
         </div>
         <div class="field" id="edit-features-field" style="display:none">
           <div class="field-inline">
             <input id="feat-schedule" type="checkbox" />
-            <label for="feat-schedule" style="margin:0;text-transform:none"
-              title="Due dates on sections, plus on-track/behind chips.">Reading schedule</label>
+            <label for="feat-schedule" style="margin:0;text-transform:none">Reading schedule</label>
           </div>
           <div class="field-inline">
             <input id="feat-polls" type="checkbox" />
-            <label for="feat-polls" style="margin:0;text-transform:none"
-              title="Free-form club polls, optionally tagged to a spoiler-gated section.">Polls</label>
+            <label for="feat-polls" style="margin:0;text-transform:none">Polls</label>
           </div>
           <div class="field-inline">
             <input id="feat-blind-ratings" type="checkbox" />
-            <label for="feat-blind-ratings" style="margin:0;text-transform:none"
-              title="Members rate privately; a host or moderator reveals everyone's rating together.">Blind ratings</label>
+            <label for="feat-blind-ratings" style="margin:0;text-transform:none">Blind ratings</label>
           </div>
           <div class="field-inline">
             <input id="feat-meeting-rsvp" type="checkbox" />
-            <label for="feat-meeting-rsvp" style="margin:0;text-transform:none"
-              title="Members respond Going/Maybe/Can't to the next meeting, plus a calendar (.ics) download.">Meeting RSVP</label>
+            <label for="feat-meeting-rsvp" style="margin:0;text-transform:none">Meeting RSVP</label>
           </div>
           <div class="field-inline">
             <input id="feat-pace-graph" type="checkbox" />
-            <label for="feat-pace-graph" style="margin:0;text-transform:none"
-              title="A Pace tab on the read page, graphing each member's progress over time.">Pace graph</label>
+            <label for="feat-pace-graph" style="margin:0;text-transform:none">Pace graph</label>
           </div>
         </div>
       </div>
@@ -519,7 +511,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       <summary>Discord</summary>
       <div class="edit-sec-body">
         <div class="field" id="edit-webhook-field" style="display:none">
-          <label for="edit-webhook" title="The club's own channel webhook — announcements post there.">Webhook</label>
+          <label for="edit-webhook">Webhook</label>
           <input id="edit-webhook" type="text" placeholder="https://discord.com/api/webhooks/..." autocomplete="off" />
           <small id="edit-webhook-hint" style="color:var(--muted);display:block;margin-top:4px"></small>
           <div class="field-inline" id="edit-webhook-clear-row" style="display:none;margin-top:6px">
@@ -543,23 +535,19 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         <div class="field" id="edit-discord-features-field" style="display:none">
           <div class="field-inline">
             <input id="feat-discord" type="checkbox" />
-            <label for="feat-discord" style="margin:0;text-transform:none"
-              title="Schedule changes, due-date nudges and read start/finish, posted to the webhook above.">Announcements</label>
+            <label for="feat-discord" style="margin:0;text-transform:none">Announcements</label>
           </div>
           <div class="field-inline" id="feat-discord-polls-row" style="margin-left:26px">
             <input id="feat-discord-polls" type="checkbox" />
-            <label for="feat-discord-polls" style="margin:0;text-transform:none"
-              title="Also announce a poll's result when it closes. Needs Announcements on.">↳ Poll results</label>
+            <label for="feat-discord-polls" style="margin:0;text-transform:none">↳ Poll results</label>
           </div>
           <div class="field-inline">
             <input id="feat-discord-questions" type="checkbox" />
-            <label for="feat-discord-questions" style="margin:0;text-transform:none"
-              title="Posting a question as GABI on a read also posts it to the club's Discord channel.">GABI's questions</label>
+            <label for="feat-discord-questions" style="margin:0;text-transform:none">GABI's questions</label>
           </div>
-          <!-- Kept as prose, not a tooltip: both halves are preconditions
-               someone has to ACT on before switching this on, and a tooltip a
-               touch device never shows would hide them. -->
-          <small style="color:var(--muted);display:block;margin:4px 0 0 26px">Needs the estate bot in your server; only questions posted from now on appear.</small>
+          <!-- Owner kept this one line, 2026-12-31: without the bot in the
+               server the box looks on but nothing ever posts. -->
+          <small style="color:var(--muted);display:block;margin:4px 0 0 26px">GABI must already be in your Discord server.</small>
         </div>
       </div>
     </details>
@@ -568,9 +556,8 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       <summary>Managing</summary>
       <div class="edit-sec-body">
         <div class="field" id="edit-reads-field" style="display:none">
-          <label>Active reads — CLUB-level actions (affects every member)</label>
+          <label>Current books</label>
           <div id="edit-reads-list"></div>
-          <div class="er-hint">Finished the book yourself? Use "I'm finished" on the book's discussion page instead — these buttons end the read for the whole club.</div>
         </div>
         <!-- The worded refusal for the read lifecycle, mirroring the webhook one
              above: shown to someone whose display-name role says host/moderator
@@ -578,12 +565,12 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
              Rules would refuse the write, so we say why instead of drawing three
              buttons that fail. (MANAGECLUB SPLIT, 2026-08-17.) -->
         <div class="field" id="edit-reads-restricted-field" style="display:none">
-          <label>Active reads — CLUB-level actions</label>
+          <label>Current books</label>
           <small id="edit-reads-restricted-text" style="color:var(--muted)"></small>
         </div>
         <!-- Read-only roster of rules-bound manager accounts (managerUids). -->
         <div class="field" id="edit-roster-field" style="display:none">
-          <label>Secured manager accounts</label>
+          <label>Managers</label>
           <div id="edit-roster-list" style="color:var(--muted);font-size:.85em"></div>
         </div>
       </div>
@@ -599,8 +586,8 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     <button class="modal-close" id="suggest-close">X</button>
     <h2 style="margin-top:0;color:var(--neon-yellow);text-transform:var(--et-title-case);letter-spacing:var(--et-title-spacing)">Suggest a Book</h2>
     <div class="field">
-      <label for="suggest-search">Search the catalog</label>
-      <input id="suggest-search" type="text" placeholder="Search by title or author..." autocomplete="off" />
+      <label for="suggest-search">Book</label>
+      <input id="suggest-search" type="text" placeholder="Search books…" autocomplete="off" />
       <div id="suggest-results"></div>
     </div>
     <div id="suggest-error" class="form-error"></div>
@@ -616,26 +603,26 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     <div class="field">
       <label for="rate-stars">Your rating</label>
       <select id="rate-stars">
-        <option value="5">\u2605\u2605\u2605\u2605\u2605 (5)</option>
+        <option value="5">★★★★★ (5)</option>
         <option value="4.5">4.5</option>
-        <option value="4" selected>\u2605\u2605\u2605\u2605 (4)</option>
+        <option value="4" selected>★★★★ (4)</option>
         <option value="3.5">3.5</option>
-        <option value="3">\u2605\u2605\u2605 (3)</option>
+        <option value="3">★★★ (3)</option>
         <option value="2.5">2.5</option>
-        <option value="2">\u2605\u2605 (2)</option>
+        <option value="2">★★ (2)</option>
         <option value="1.5">1.5</option>
-        <option value="1">\u2605 (1)</option>
+        <option value="1">★ (1)</option>
         <option value="0.5">0.5</option>
       </select>
     </div>
     <div class="field">
-      <label for="rate-text">Review (optional \u2014 posts to the catalog's reviews)</label>
+      <label for="rate-text">Public review (optional)</label>
       <textarea id="rate-text" maxlength="1000"></textarea>
     </div>
     <div id="rate-existing" class="notice" style="display:none;margin-bottom:12px"></div>
     <div id="rate-error" class="form-error"></div>
     <button id="rate-submit" class="nav-link btn-primary" style="width:100%">Submit Rating</button>
-    <button id="rate-keep" class="nav-link" style="width:100%;margin-top:8px;display:none">Keep Existing Review As Is</button>
+    <button id="rate-keep" class="nav-link" style="width:100%;margin-top:8px;display:none">Keep it</button>
   </div>
 </div>
 
@@ -654,7 +641,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     </div>
     <div class="field">
       <label for="poll-question">Question</label>
-      <textarea id="poll-question" maxlength="200" rows="2" placeholder="Ask the club something..."></textarea>
+      <textarea id="poll-question" maxlength="200" rows="2"></textarea>
     </div>
     <div class="field" id="poll-freeform-field">
       <label>Options (2-10)</label>
@@ -662,9 +649,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       <button type="button" id="poll-add-option" class="nav-link" style="margin-top:2px;padding:4px 10px;font-size:.75em">+ Add option</button>
     </div>
     <div class="field" id="poll-nextbook-field" style="display:none">
-      <label>Books (2-10) &mdash; search the catalog and pick each one</label>
+      <label>Books (2-10)</label>
       <div id="poll-book-picked"></div>
-      <input type="text" id="poll-book-search" placeholder="Search title or author..." autocomplete="off" />
+      <input type="text" id="poll-book-search" placeholder="Search books…" autocomplete="off" />
       <div id="poll-book-results"></div>
     </div>
     <div id="poll-error" class="form-error"></div>
@@ -688,7 +675,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     clubFeatureEnabled, isValidDiscordWebhook, setClubDiscordWebhook, clearClubDiscordWebhook,
     isClubClaimed, isManagerUid, canClaimManagerRole, claimManagerRole,
     clubPowers, whoManagesClub,
-  } from './clubs.js?v=20261225a';
+  } from './clubs.js?v=20261231a';
   import {
     getReads, startRead, removeRead, finishRead, getComments, updateReadLabel, splitByDuration, parseManualMilestones,
     loadCatalogBooks, MAX_ACTIVE_READS, groupChapters,
@@ -700,7 +687,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     isNextBookPoll, pollOptionContentHtml, pollWinnerIndex, POLL_TYPE_FREEFORM, POLL_TYPE_NEXT_BOOK,
     MIN_POLL_OPTIONS, MAX_POLL_OPTIONS, MAX_POLL_OPTION_LENGTH,
     RSVP_RESPONSES, getRsvps, castRsvp, currentRsvps, tallyRsvps, myRsvpResponse,
-  } from './club-reads.js?v=20261225a';
+  } from './club-reads.js?v=20261231a';
   import { loadSeen, syncSeen } from './club-notify.js';
   import { buildMeetingIcs, icsFilename, downloadIcsFile } from './ics.js?v=20260814g';
 
@@ -782,10 +769,10 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   function render() {
     const roleBadge = (myRole() ? `<span class="badge badge-role">${escapeHtml(myRole())}</span>` : '')
       + (isSiteAdminViewer()
-        ? '<span class="badge badge-role" style="border-color:var(--neon-yellow);color:var(--neon-yellow)" title="Rules-enforced site admin (site_roles) — host/mod controls are shown on every club">site admin</span>'
+        ? '<span class="badge badge-role" style="border-color:var(--neon-yellow);color:var(--neon-yellow)">site admin</span>'
         : '')
       + (isSiteModViewer()
-        ? '<span class="badge badge-role" style="border-color:var(--neon-cyan);color:var(--neon-cyan)" title="Rules-enforced site moderator (site_roles) — membership, content moderation, schedule, polls and meeting controls are shown on every club">site moderator</span>'
+        ? '<span class="badge badge-role" style="border-color:var(--neon-cyan);color:var(--neon-cyan)">site moderator</span>'
         : '');
 
     contentEl.innerHTML = `
@@ -825,7 +812,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     wireEvents();
   }
 
-  // "Secure your role" banner — the uid-claim path onto the club island.
+  // The claim button — the uid-claim path onto the club island.
   //
   // ⚠️ WHO SEES THE BUTTON changed 2026-08-17 (owner-approved): an UNCLAIMED
   // club is first-come-first-served to ANY signed-in member, not only to
@@ -833,8 +820,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   // is a large part of why the surface was unusable — the display-name
   // "host" of a legacy club is often nobody's live Google account, so no one
   // could claim, and nobody below site admin could ever reach the island.
-  // Rules bind the write to the caller's OWN uid, so the worst this offers
-  // is exactly what it says: the first member to press it becomes manager.
+  // Rules bind the write to the caller's OWN uid, so the first member to
+  // press it becomes manager. No standing sentence says so (owner decision
+  // 11, 2026-12-31): CLAIM_CONFIRM asks after the press instead.
   //
   // Once a club IS claimed the button is gone for everyone except a site
   // moderator/admin (canClaimManagerRole mirrors rules exactly): a second
@@ -842,6 +830,18 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   // canWriteManagerRoster in firestore.rules. Anyone else who might have
   // expected the control gets a sentence saying what happened and who can
   // fix it, never a button that would be refused.
+  const CLAIM_CONFIRM = 'Press this and you run the club. Only site staff can undo it.';
+  async function claimClub(claimBtn) {
+    // Taking over a club nobody manages asks first; site staff adding
+    // themselves beside an existing manager does not.
+    if (!isClubClaimed(club) && !confirm(CLAIM_CONFIRM)) return;
+    claimBtn.disabled = true;
+    // The roster entry's `role` is presentation only (rules never read
+    // it); 'host' unless the display-name roster already says moderator.
+    const uiRole = myRole() === 'moderator' ? 'moderator' : 'host';
+    const r = await claimManagerRole(db, clubId, liveUid, session, uiRole);
+    if (r.success) reload(); else { claimBtn.disabled = false; showError(r.error); }
+  }
   function renderClaimBanner() {
     if (!liveUid) {
       return authResolved && isClubClaimed(club) && ['host', 'moderator'].includes(myRole())
@@ -852,17 +852,11 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     const claimed = isClubClaimed(club);
     if (!claimed && !isMember() && !siteRoleName()) return '';
     if (canClaimManagerRole(club, liveUid, siteRoleName())) {
-      const label = claimed
-        ? 'Add my account'
-        : `Secure my ${escapeHtml(uiRole === 'host' || uiRole === 'moderator' ? uiRole : 'role')}`;
-      const why = claimed
-        ? 'This club already has a manager. You can add your own account too.'
-        : 'Nobody has secured this club yet. Club permissions bind to Google accounts, and the first member to secure it becomes its manager.';
-      return `<div class="next-meeting" id="claim-banner">🔐 ${escapeHtml(why)}
-        <button id="claim-role-btn" class="nav-link btn-primary" style="padding:4px 10px;font-size:.8em;margin-left:8px">${label}</button></div>`;
+      return `<div class="next-meeting" id="claim-banner">
+        <button id="claim-role-btn" class="nav-link btn-primary" style="padding:4px 10px;font-size:.8em">🔐 ${claimed ? 'Add my account' : 'Become club manager'}</button></div>`;
     }
     if (!['host', 'moderator'].includes(uiRole)) return '';
-    return `<div class="next-meeting">🔐 Your account isn't one of this club's managers. ${escapeHtml(whoManagesClub(club, liveUid))}</div>`;
+    return `<div class="next-meeting">🔐 Only managers run this club. ${escapeHtml(whoManagesClub(club, liveUid))}</div>`;
   }
 
   // Optional next-meeting banner: renders only when a meeting is set and less
@@ -943,7 +937,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0))
       .map(pollCardHtml).join('');
     return `
-      ${cards || '<div class="stub"><div class="stub-title">No polls yet</div>Ask the club something — free-form question, or vote on the next book to read.</div>'}
+      ${cards || '<div class="stub"><div class="stub-title">No polls yet</div></div>'}
       ${powers().operate ? '<div style="margin-top:14px"><button id="poll-new-btn" class="nav-link btn-primary">+ New Poll</button></div>' : ''}
     `;
   }
@@ -977,7 +971,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     // offered when the winner is unambiguous (pollWinnerIndex returns null
     // on a tie) — see openReadModalForBook below for the prefill itself.
     const startReadBtn = (powers().moderate && winnerIdx !== null)
-      ? `<button class="poll-winner-start-btn" data-poll-start-read="${poll.id}">▶ Start a read with this book</button>` : '';
+      ? `<button class="poll-winner-start-btn" data-poll-start-read="${poll.id}">▶ Start this book</button>` : '';
     return `
       <div class="poll-card">
         <div class="poll-q">📊 ${escapeHtml(poll.question)}${poll.status === 'closed' ? ' <span class="poll-closed-tag">Closed</span>' : ''}</div>
@@ -995,7 +989,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   function renderStats() {
     if (!clubStats) {
       computeStats().then(() => { if (activeTab === 'stats') render(); });
-      return '<div class="loading">Crunching the numbers...</div>';
+      return '<div class="loading">Loading…</div>';
     }
     const s = clubStats;
     const box = (val, label) => `<div class="stat-box"><div class="stat-val">${val}</div><div class="stat-lbl">${label}</div></div>`;
@@ -1115,10 +1109,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         <button class="rate-nudge-x" data-dismiss-rate="${r.id}" title="Dismiss" aria-label="Dismiss">×</button>
         ${r.coverHref ? `<img class="rc-cover" src="${escapeHtml(coverUrl(r.coverHref))}" alt="" onerror="this.remove()">` : ''}
         <div class="rate-nudge-body">
-          <div class="rate-nudge-title">You finished “${escapeHtml(r.bookTitle)}”</div>
-          <div class="rate-nudge-sub">How was it? Leave the club your rating.</div>
+          <div class="rate-nudge-title">Rate “${escapeHtml(r.bookTitle)}”</div>
         </div>
-        <button class="nav-link btn-primary rate-nudge-btn" data-rate-read="${r.id}">Rate the book</button>
+        <button class="nav-link btn-primary rate-nudge-btn" data-rate-read="${r.id}">Rate</button>
       </div>`;
   }
 
@@ -1173,7 +1166,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         </div>`;
     }).join('');
     return `
-      ${rows || '<div class="stub"><div class="stub-title">Nothing on the TBR yet</div>Suggest a book the club should read next.</div>'}
+      ${rows || '<div class="stub"><div class="stub-title">Nothing yet</div></div>'}
       ${isMember() ? '<div style="margin-top:14px"><button id="suggest-btn" class="nav-link btn-primary">+ Suggest a Book</button></div>' : ''}
     `;
   }
@@ -1182,7 +1175,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     const past = reads.filter(r => r.status !== 'active')
       .sort((a, b) => (b.finishedAt?.seconds || 0) - (a.finishedAt?.seconds || 0));
     if (!past.length) {
-      return '<div class="stub"><div class="stub-title">No finished reads yet</div>Books the club finishes (or abandons) land here with their archived discussions.</div>';
+      return '<div class="stub"><div class="stub-title">No finished books yet</div></div>';
     }
     if (!allReviews) {
       loadReviews().then(() => { if (activeTab === 'history') render(); });
@@ -1223,15 +1216,13 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       <a class="read-card" href="club-read.html?club=${encodeURIComponent(clubId)}&read=${encodeURIComponent(r.id)}">
         ${r.coverHref ? `<img class="rc-cover" src="${escapeHtml(coverUrl(r.coverHref))}" alt="" onerror="this.remove()">` : ''}
         <div>
-          <div class="rc-slot">${escapeHtml(r.slotLabel || (active.length > 1 ? (r.slot === 1 ? 'Main read' : 'Side read') : 'Current read'))}${isMember() ? ` <button class="rc-label-edit" data-edit-label="${r.id}" title="Rename this slot">\u270e</button>` : ''}</div>
+          <div class="rc-slot">${escapeHtml(r.slotLabel || (active.length > 1 ? (r.slot === 1 ? 'Main read' : 'Side read') : 'Current read'))}${isMember() ? ` <button class="rc-label-edit" data-edit-label="${r.id}" title="Rename" aria-label="Rename">\u270e</button>` : ''}</div>
           <div class="rc-title">${escapeHtml(r.bookTitle)}</div>
           <div class="rc-author">${escapeHtml(r.bookAuthor)}</div>
-          <div class="rc-meta">${(r.milestones || []).length} milestones · ${r.commentCount || 0} comments${newComments(r) ? ` · <span class="rc-new">${newComments(r)} new</span>` : ''} · started by ${escapeHtml(r.startedBy || '')}${readDueMeta(r)}</div>
+          <div class="rc-meta">${(r.milestones || []).length} section${(r.milestones || []).length !== 1 ? 's' : ''} · ${r.commentCount || 0} comments${newComments(r) ? ` · <span class="rc-new">${newComments(r)} new</span>` : ''} · started by ${escapeHtml(r.startedBy || '')}${readDueMeta(r)}</div>
         </div>
       </a>`).join('');
-    const emptyState = isMember()
-      ? `<div class="stub"><div class="stub-title">No active read yet</div>Pick the club's first book to open the discussions.</div>`
-      : `<div class="stub"><div class="stub-title">No active read yet</div>The host hasn't picked a book yet.</div>`;
+    const emptyState = '<div class="stub"><div class="stub-title">No book yet</div></div>';
     // Rate-this-book nudges sit right beneath the active reads. Reviews load
     // lazily; kick off the one-shot scan and re-render once it's ready.
     if (isMember() && session && !allReviews) {
@@ -1305,13 +1296,20 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       ${reqSection}
       ${reqSection ? '<h3 class="rq-h">Members</h3>' : ''}
       ${memberRows(true)}
-      <h3 class="rq-h">Add a member manually</h3>
+      <h3 class="rq-h">Add a member</h3>
       <div class="add-row">
         <input id="invite-name" type="text" maxlength="40" placeholder="Display name" />
         <button id="invite-btn" class="nav-link btn-primary">Add</button>
       </div>
       <div id="invite-error" class="form-error"></div>
     `;
+  }
+
+  // Who leaveClub (clubs.js) hands the club to: the first slug in order.
+  function nextHostName() {
+    const next = (club.memberSlugs || []).filter(s => s !== mySlug).sort()[0];
+    const m = members.find(x => x.slug === next);
+    return (m && m.displayName) || next || 'The next member';
   }
 
   // Archive sits beside the membership buttons but does not depend on them: a
@@ -1325,7 +1323,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   function renderMembershipActions() {
     if (myRole() === 'invited') {
       return `
-        <span style="color:var(--muted);align-self:center">You've been invited to this club:</span>
+        <span style="color:var(--muted);align-self:center">You’re invited</span>
         <button id="invite-accept-btn" class="nav-link btn-primary">Accept</button>
         <button id="invite-decline-btn" class="nav-link btn-danger">Reject</button>`;
     }
@@ -1334,7 +1332,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       if (club.joinMode === 'application') {
         const pending = requests.some(r => r.slug === mySlug);
         return pending
-          ? '<span style="color:var(--muted)">Join request pending — the host will review it.</span>'
+          ? '<span style="color:var(--muted)">Request sent. The host decides.</span>'
           : '<button id="request-btn" class="nav-link btn-primary">Request to Join</button>';
       }
       return '<button id="join-btn" class="nav-link btn-primary">Join This Club</button>';
@@ -1354,14 +1352,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     if (editBtn) editBtn.addEventListener('click', openEditModal);
 
     const claimBtn = document.getElementById('claim-role-btn');
-    if (claimBtn) claimBtn.addEventListener('click', async () => {
-      claimBtn.disabled = true;
-      // The roster entry's `role` is presentation only (rules never read
-      // it); 'host' unless the display-name roster already says moderator.
-      const uiRole = myRole() === 'moderator' ? 'moderator' : 'host';
-      const r = await claimManagerRole(db, clubId, liveUid, session, uiRole);
-      if (r.success) reload(); else { claimBtn.disabled = false; showError(r.error); }
-    });
+    if (claimBtn) claimBtn.addEventListener('click', () => claimClub(claimBtn));
 
     // Meeting RSVP (backlog #5) — member-level, changeable (setDoc upsert).
     contentEl.querySelectorAll('[data-rsvp]').forEach(btn =>
@@ -1391,7 +1382,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         e.stopPropagation();
         const r = reads.find(x => x.id === btn.dataset.editLabel);
         if (!r) return;
-        const label = prompt('Label this book (e.g. "Spicy pick", "Together read"):',
+        const label = prompt('Label, e.g. “Spicy pick”',
           r.slotLabel || '');
         if (label === null) return;
         const res = await updateReadLabel(db, clubId, r.id, label);
@@ -1433,7 +1424,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         const keepBtn = document.getElementById('rate-keep');
         if (mine) {
           banner.style.display = 'block';
-          banner.textContent = `You already reviewed this book (${mine.rating}\u2605). Update it below, or keep it as is.`;
+          banner.textContent = `Your review: ${mine.rating}\u2605`;
           document.getElementById('rate-stars').value = String(mine.rating);
           document.getElementById('rate-text').value = mine.text || '';
           document.getElementById('rate-submit').textContent = 'Update Review';
@@ -1465,7 +1456,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
         if (!item) return;
         const active = reads.filter(r => r.status === 'active');
         if (active.length >= MAX_ACTIVE_READS) {
-          showError('This club already has 2 active books. Finish or swap one first.');
+          showError('Two books at most. Finish one first.');
           return;
         }
         promotingTbrId = item.id;
@@ -1484,7 +1475,6 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
 
     const requestBtn = document.getElementById('request-btn');
     if (requestBtn) requestBtn.addEventListener('click', async () => {
-      if (!confirm(`Request to join ${club.name}?`)) return;
       const r = await requestToJoin(db, clubId, session);
       if (r.success) reload(); else showError(r.error);
     });
@@ -1496,7 +1486,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     });
     const inviteDeclineBtn = document.getElementById('invite-decline-btn');
     if (inviteDeclineBtn) inviteDeclineBtn.addEventListener('click', async () => {
-      if (!confirm(`Reject the invitation to ${club.name}?`)) return;
+      if (!confirm('Decline the invite?')) return;
       const r = await declineInvite(db, clubId, session);
       if (r.success) window.location.href = 'clubs.html'; else showError(r.error);
     });
@@ -1523,7 +1513,6 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
 
     const joinBtn = document.getElementById('join-btn');
     if (joinBtn) joinBtn.addEventListener('click', async () => {
-      if (!confirm(`Join ${club.name}?`)) return;
       const r = await joinClub(db, clubId, session);
       if (r.success) reload(); else showError(r.error);
     });
@@ -1533,8 +1522,8 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       let msg = `Leave ${club.name}?`;
       if (myRole() === 'host') {
         msg = activeMembers().length <= 1
-          ? `Leave ${club.name}? You're the last member — the club will be archived.`
-          : `Leave ${club.name}? The next member alphabetically becomes host.`;
+          ? 'Leave? This closes the club.'
+          : `Leave? ${nextHostName()} becomes host.`;
       }
       if (!confirm(msg)) return;
       const r = await leaveClub(db, clubId, session);
@@ -1543,7 +1532,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
 
     const archiveBtn = document.getElementById('archive-btn');
     if (archiveBtn) archiveBtn.addEventListener('click', async () => {
-      if (!confirm(`Archive ${club.name}? It disappears from the club list for everyone. Nothing is deleted.`)) return;
+      if (!confirm('Archive for everyone? Only Mitch can bring it back.')) return;
       const r = await archiveClub(db, clubId, viewer());
       if (r.success) window.location.href = 'clubs.html'; else showError(r.error);
     });
@@ -1579,7 +1568,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
 
     contentEl.querySelectorAll('[data-poll-del]').forEach(btn =>
       btn.addEventListener('click', async () => {
-        if (!confirm('Delete this poll? Votes will be lost.')) return;
+        if (!confirm('Delete this poll and its votes?')) return;
         const r = await deletePoll(db, clubId, btn.dataset.pollDel);
         if (r.success) reload(); else showError(r.error);
       }));
@@ -1611,7 +1600,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       getRsvps(db, clubId),
     ]);
     if (!club) {
-      contentEl.innerHTML = '<a href="clubs.html" class="club-back">&larr; All Clubs</a><div class="empty">Club not found — it may have been deleted.</div>';
+      contentEl.innerHTML = '<a href="clubs.html" class="club-back">&larr; All Clubs</a><div class="empty">Club not found</div>';
       return;
     }
     // Votes for the untagged (club-wide) polls only — tagged polls render on
@@ -1658,7 +1647,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       try {
         catalogBooks = await loadCatalogBooks();
       } catch (e) {
-        bookResults.innerHTML = '<button disabled>Failed to load catalog</button>';
+        bookResults.innerHTML = '<button disabled>Couldn’t load books. Try again.</button>';
         return;
       }
     }
@@ -1696,9 +1685,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   // when chapters.json has data for the picked book.
   function msModeOptions() {
     return [
-      ['whole', 'Whole book (one discussion)'],
-      ['duration', 'Auto-split by duration'],
-      ['manual', 'Manual (one per line)'],
+      ['whole', 'Whole book'],
+      ['duration', 'Even parts'],
+      ['manual', 'My own list'],
     ];
   }
 
@@ -1738,7 +1727,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     if (!pickedBook) { msPreview.innerHTML = ''; return; }
     if (bookChapters) {
       const result = currentMilestones();
-      msPreview.innerHTML = `${bookChapters.chapters.length} chapters · discussion sections: `
+      msPreview.innerHTML = `${bookChapters.chapters.length} chapters: `
         + result.milestones.map(m => escapeHtml(m.label)).slice(0, 8).join(' · ')
         + (result.milestones.length > 8 ? ` … (+${result.milestones.length - 8})` : '');
       return;
@@ -1896,9 +1885,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     if (can.administer) {
       const mask = club.discordWebhookMask || '';
       document.getElementById('edit-webhook').value = '';
-      document.getElementById('edit-webhook-hint').textContent = mask
-        ? `A webhook is set (${mask}). Paste a new URL to replace it, or leave blank to keep it.`
-        : 'In Discord: channel settings → Integrations → Webhooks → New Webhook → Copy URL.';
+      document.getElementById('edit-webhook-hint').innerHTML = mask
+        ? `Saved (${escapeHtml(mask)})`
+        : '<a href="https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks" target="_blank" rel="noopener">How to get one ↗</a>';
       document.getElementById('edit-webhook-clear-row').style.display = mask ? 'flex' : 'none';
       document.getElementById('edit-webhook-clear').checked = false;
     }
@@ -1917,9 +1906,9 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       document.getElementById('edit-reads-list').innerHTML = active.map(r => `
         <div class="er-row">
           <span class="er-title">${escapeHtml(r.bookTitle)}</span>
-          <button data-er-finish="${r.id}" data-title="${escapeHtml(r.bookTitle)}">Finish</button>
-          <button data-er-abandon="${r.id}" data-title="${escapeHtml(r.bookTitle)}">Abandon</button>
-          <button data-er-remove="${r.id}" data-title="${escapeHtml(r.bookTitle)}" class="er-danger" title="Remove entirely (deletes discussions)">Remove</button>
+          <button data-er-finish="${r.id}" data-title="${escapeHtml(r.bookTitle)}">End for everyone</button>
+          <button data-er-abandon="${r.id}" data-title="${escapeHtml(r.bookTitle)}">Drop for everyone</button>
+          <button data-er-remove="${r.id}" data-title="${escapeHtml(r.bookTitle)}" class="er-danger">Remove</button>
         </div>`).join('');
       wireEditReadActions();
     } else {
@@ -1935,21 +1924,21 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
     const list = document.getElementById('edit-reads-list');
     list.querySelectorAll('[data-er-finish]').forEach(btn =>
       btn.addEventListener('click', async () => {
-        if (!confirm(`Finish "${btn.dataset.title}" for the WHOLE CLUB?\n\nThis is a club-level action: the book moves to History for everyone and stops being an active read.\n\nIf YOU finished the book but the club is still reading it, don't use this — open the book and hit "I'm finished" there instead.`)) return;
+        if (!confirm(`End “${btn.dataset.title}” for the whole club?`)) return;
         const r = await finishRead(db, clubId, btn.dataset.erFinish, 'finished');
         if (r.success) { editModal.classList.remove('open'); reload(); }
         else document.getElementById('edit-error').textContent = r.error;
       }));
     list.querySelectorAll('[data-er-abandon]').forEach(btn =>
       btn.addEventListener('click', async () => {
-        if (!confirm(`Abandon "${btn.dataset.title}" for the WHOLE CLUB?\n\nThis is a club-level action: the book moves to History for everyone and stops being an active read.\n\nIf you personally want to stop reading, just do — no button needed. This ends it for the club.`)) return;
+        if (!confirm(`Drop “${btn.dataset.title}” for the whole club?`)) return;
         const r = await finishRead(db, clubId, btn.dataset.erAbandon, 'abandoned');
         if (r.success) { editModal.classList.remove('open'); reload(); }
         else document.getElementById('edit-error').textContent = r.error;
       }));
     list.querySelectorAll('[data-er-remove]').forEach(btn =>
       btn.addEventListener('click', async () => {
-        if (!confirm(`Remove "${btn.dataset.title}" entirely? Its discussions will be DELETED for the whole club. (Use Finish to keep them in History.)`)) return;
+        if (!confirm(`Delete “${btn.dataset.title}” and all its discussions for good?`)) return;
         const r = await removeRead(db, clubId, btn.dataset.erRemove);
         if (r.success) { editModal.classList.remove('open'); reload(); }
         else document.getElementById('edit-error').textContent = r.error;
@@ -2006,7 +1995,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       const clearIt = document.getElementById('edit-webhook-clear').checked;
       if (url) {
         if (!isValidDiscordWebhook(url)) {
-          errEl.textContent = 'That does not look like a Discord webhook URL (https://discord.com/api/webhooks/...).';
+          errEl.textContent = 'That isn’t a Discord webhook link.';
           return;
         }
         const wr = await setClubDiscordWebhook(db, clubId, url, session);
@@ -2036,7 +2025,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       try {
         catalogBooks = await loadCatalogBooks();
       } catch (e) {
-        suggestResults.innerHTML = '<button disabled>Failed to load catalog</button>';
+        suggestResults.innerHTML = '<button disabled>Couldn’t load books. Try again.</button>';
         return;
       }
     }
@@ -2133,7 +2122,7 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
       catalogBooks = await loadCatalogBooks();
       renderPollBookResults('');
     } catch (e) {
-      pollBookResults.innerHTML = '<button disabled>Failed to load catalog</button>';
+      pollBookResults.innerHTML = '<button disabled>Couldn’t load books. Try again.</button>';
     }
   }
 
@@ -2232,10 +2221,10 @@ html[data-theme="cyberpunk"] .modal-panel h2{letter-spacing:1px !important}
   }
 
   if (!clubId) {
-    contentEl.innerHTML = '<a href="clubs.html" class="club-back">&larr; All Clubs</a><div class="empty">No club specified.</div>';
+    contentEl.innerHTML = '<a href="clubs.html" class="club-back">&larr; All Clubs</a><div class="empty">Club not found</div>';
   } else {
     reload().catch(e => {
-      contentEl.innerHTML = '<a href="clubs.html" class="club-back">&larr; All Clubs</a><div class="empty">Failed to load club.</div>';
+      contentEl.innerHTML = '<a href="clubs.html" class="club-back">&larr; All Clubs</a><div class="empty">Couldn’t load the club. Refresh.</div>';
       console.error(e);
     });
   }

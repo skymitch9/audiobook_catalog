@@ -179,7 +179,7 @@ html[data-theme="cyberpunk"] .btn-primary:hover{box-shadow:0 0 12px rgba(5,217,2
     </div>
     <div class="field">
       <label for="desc-input">Description (optional)</label>
-      <textarea id="desc-input" maxlength="300" placeholder="What does this club read?"></textarea>
+      <textarea id="desc-input" maxlength="300"></textarea>
     </div>
     <div id="create-error" class="form-error"></div>
     <button id="create-submit" class="nav-link btn-primary" style="width:100%">Create Club</button>
@@ -192,7 +192,7 @@ html[data-theme="cyberpunk"] .btn-primary:hover{box-shadow:0 0 12px rgba(5,217,2
   import { coverUrl } from './covers-base.js';
   import { getSession, slugifyName, getLiveUser } from './identity.js';
   import { mountAccountModal } from './account-modal.js';
-  import { createClub, getAllClubs, getMyClubs } from './clubs.js?v=20261225a';
+  import { createClub, getAllClubs, getMyClubs } from './clubs.js?v=20261231a';
   import { clubActivity, renderBadge } from './club-notify.js';
   import { FIREBASE_CONFIG } from './fb-env.js';
 
@@ -242,12 +242,12 @@ html[data-theme="cyberpunk"] .btn-primary:hover{box-shadow:0 0 12px rgba(5,217,2
         session ? getMyClubs(db, session.displayName) : Promise.resolve([]),
         getAllClubs(db),
       ]);
-      renderInto(myEl, mine, session ? "You haven't joined a club yet." : 'Sign in to see your clubs.');
+      renderInto(myEl, mine, session ? 'No clubs yet' : 'Sign in first');
       const mineIds = new Set(mine.map(c => c.id));
-      renderInto(allEl, all.filter(c => !mineIds.has(c.id)), 'No clubs yet — create the first one!');
+      renderInto(allEl, all.filter(c => !mineIds.has(c.id)), 'No clubs yet');
       annotateActivity();
     } catch (e) {
-      myEl.innerHTML = allEl.innerHTML = '<div class="empty">Failed to load clubs.</div>';
+      myEl.innerHTML = allEl.innerHTML = '<div class="empty">Couldn’t load clubs. Refresh.</div>';
       console.error(e);
     }
   }
@@ -266,18 +266,12 @@ html[data-theme="cyberpunk"] .btn-primary:hover{box-shadow:0 0 12px rgba(5,217,2
     }
   }
 
-  // --- Session notice ---
-  if (!session) {
-    document.getElementById('session-notice').innerHTML =
-      '<div class="notice">Sign in on the <a href="index.html">catalog page</a> to create or join clubs.</div>';
-  }
-
   // --- Create modal ---
   const modal = document.getElementById('create-modal');
   document.getElementById('create-btn').addEventListener('click', () => {
     if (!session) {
       document.getElementById('session-notice').innerHTML =
-        '<div class="notice error-box">You need to sign in on the <a href="index.html">catalog page</a> first.</div>';
+        '<div class="notice error-box">Sign in first</div>';
       return;
     }
     modal.classList.add('open');

@@ -20,7 +20,6 @@
   }
   .container { max-width: 800px; margin: 0 auto; }
   h1 { margin-bottom: 8px; }
-  .subtitle { color: #9fb0c6; margin-bottom: 20px; }
   .auth-gate { padding: 20px; background: #1a2330; border: 1px solid #263241; border-radius: 12px; margin-bottom: 20px; }
   .auth-gate p { margin-bottom: 10px; }
   #identity-bar { margin-bottom: 20px; }
@@ -99,7 +98,6 @@
 <body>
 <div class="container">
   <h1>🔧 Admin Panel</h1>
-  <p class="subtitle">Automated Book Pipeline control</p>
 
   <div id="identity-bar"></div>
 
@@ -114,21 +112,17 @@
 
   <!-- Populated only for the admin; see checkAccess() below. -->
   <section class="pl-section" id="pipeline-section" hidden>
-    <h2>📡 Automated Book Pipeline</h2>
+    <h2>📡 Book pipeline</h2>
     <div id="pipeline-status"><div class="loading">Loading status…</div></div>
     <div class="pl-actions">
-      <button id="pl-run-btn" class="pl-run-btn" type="button">▶ Run Automated Book Pipeline</button>
+      <button id="pl-run-btn" class="pl-run-btn" type="button">▶ Run now</button>
       <span id="pl-msg" class="pl-msg"></span>
     </div>
     <div class="pl-token-row" id="pl-token-row">
       <input id="pl-token" type="password" autocomplete="off" spellcheck="false"
-             placeholder="PIPELINE_TRIGGER_TOKEN (from .env) — stored on this device only">
+             placeholder="Pipeline token">
       <button id="pl-token-save" type="button">Save token</button>
     </div>
-    <p class="pl-hint">
-      The token is what makes a run request real — the machine ignores requests without it.
-      It is kept in this browser's localStorage and never committed.
-    </p>
     <div class="pl-table-wrap" id="pipeline-history"></div>
   </section>
 
@@ -209,27 +203,15 @@
       const box = document.createElement('div');
       box.className = 'denied';
       if (!session) {
-        box.textContent = 'This page is for site admins. Sign in above, then reload — an admin account will unlock it.';
+        box.textContent = 'Admins only. Sign in.';
       } else if (session.legacy) {
         // Distinct cause, distinct fix: there IS a name here, but no live
         // Google session behind it, so no uid and therefore no role to read.
         // Telling this person to "ask an admin" would send them after
         // permission they may already hold.
-        const p1 = document.createElement('p');
-        p1.textContent = `You're signed in as ${session.displayName}, but this is an older session with no Google account behind it.`;
-        const p2 = document.createElement('p');
-        p2.style.cssText = 'margin-top:8px;font-size:.85rem;color:#9fb0c6';
-        p2.textContent = 'Sign in with Google above, then reload — your role is looked up from that account.';
-        box.appendChild(p1);
-        box.appendChild(p2);
+        box.textContent = 'Sign in with Google to continue';
       } else {
-        const p1 = document.createElement('p');
-        p1.textContent = `You're signed in as ${session.displayName}, but this page needs the site admin role.`;
-        const p2 = document.createElement('p');
-        p2.style.cssText = 'margin-top:8px;font-size:.85rem;color:#9fb0c6';
-        p2.textContent = 'Ask an admin if you think you should have access.';
-        box.appendChild(p1);
-        box.appendChild(p2);
+        box.textContent = 'Admins only. Ask Mitch.';
       }
       content.appendChild(box);
       return;
@@ -247,14 +229,8 @@
   // firestore.rules. Browsers cannot list the collection (own-doc reads
   // only), so a full roster stays a server-side concern.
   //
-  // ⚠️ CUT 2026-09-07 (owner rule "less grey paragraphs", audit item 164):
-  // the admin and moderator branches each ended with an identical
-  // <p class="pl-hint">"Only your own role is readable from a browser; the
-  // full roster lives server-side (heygabi.ai/admin role dropdown /
-  // scripts/seed_site_admin.py as break-glass)."</p> — an implementation
-  // detail, printed TWICE. The home of record is this comment. The
-  // no-role branch's hint is a DIFFERENT string and stays: it is the only
-  // thing on the page telling somebody without a role where to get one.
+  // The card names the role and nothing else (owner order 2026-12-31). Roles
+  // are granted at heygabi.ai/admin; scripts/seed_site_admin.py is break-glass.
   async function initSiteRolePanel() {
     const section = document.getElementById('site-role-section');
     const card = document.getElementById('site-role-card');
@@ -262,20 +238,11 @@
     section.hidden = false;
     const role = await getSiteRole(db, app);
     if (role && role.role === 'admin') {
-      card.innerHTML = '<div><strong style="color:#48bb78">admin</strong> — rules-enforced '
-        + '(<code>site_roles/' + role.uid + '</code>). Club pages show host/mod controls on every club, '
-        + 'Firestore accepts your manager-gated club writes, and you can remove any review site-wide.</div>';
+      card.innerHTML = '<strong style="color:#48bb78">admin</strong>';
     } else if (role && role.role === 'moderator') {
-      card.innerHTML = '<div><strong style="color:#4fd1c5">moderator</strong> — rules-enforced '
-        + '(<code>site_roles/' + role.uid + '</code>). Club pages show the operational controls on every '
-        + 'club: membership, content removal, schedule, polls, meetings and the Discord webhook, and can add '
-        + 'themselves as a club manager. Features, join mode, archiving a club and site-wide review removal '
-        + 'stay admin-only.</div>';
+      card.innerHTML = '<strong style="color:#4fd1c5">moderator</strong>';
     } else {
-      card.innerHTML = '<div>No rules-enforced site role for this Google account.</div>'
-        + '<p class="pl-hint">Roles are granted at heygabi.ai/admin (or scripts/seed_site_admin.py as '
-        + 'break-glass) — the browser cannot grant them. A live Google sign-in is required for the '
-        + 'check; the legacy session fallback has no verifiable identity.</p>';
+      card.textContent = 'No site role';
     }
   }
 
@@ -286,7 +253,7 @@
     if (!db) {
       section.hidden = false;
       document.getElementById('pipeline-status').innerHTML =
-        '<div class="pl-card pl-card--failed"><div class="pl-error">Firebase unavailable — status cannot load.</div></div>';
+        '<div class="pl-card pl-card--failed"><div class="pl-error">Can’t load status. Refresh.</div></div>';
       return;
     }
     section.hidden = false;
@@ -297,19 +264,19 @@
     const tokenInput = document.getElementById('pl-token');
     const msg = document.getElementById('pl-msg');
     if (getToken()) {
-      tokenInput.placeholder = 'Token saved on this device — paste again to replace';
+      tokenInput.placeholder = 'Token saved ✓ paste to replace';
     }
 
     document.getElementById('pl-token-save').addEventListener('click', () => {
       const v = tokenInput.value.trim();
       if (v.length < 16) {
-        msg.textContent = 'That token looks too short.';
+        msg.textContent = 'Token too short';
         msg.className = 'pl-msg pl-msg--err';
         return;
       }
       setToken(v);
       tokenInput.value = '';
-      tokenInput.placeholder = 'Token saved on this device — paste again to replace';
+      tokenInput.placeholder = 'Token saved ✓ paste to replace';
       msg.textContent = 'Token saved.';
       msg.className = 'pl-msg pl-msg--ok';
     });

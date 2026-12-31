@@ -100,9 +100,8 @@ function renderSummary(status) {
 export function renderStatus(el, status) {
   if (!status) {
     el.innerHTML = `<div class="pl-card pl-card--idle">
-      <div class="pl-head"><span class="pl-dot pl-dot--idle"></span><strong>Automated Book Pipeline</strong>
-      <span class="pl-state">no runs recorded yet</span></div>
-      <p class="pl-hint">Fills in on the first run.</p></div>`;
+      <div class="pl-head"><span class="pl-dot pl-dot--idle"></span><strong>Book pipeline</strong>
+      <span class="pl-state">no runs recorded yet</span></div></div>`;
     return;
   }
 
@@ -121,13 +120,12 @@ export function renderStatus(el, status) {
     <div class="pl-card pl-card--${esc(state)}">
       <div class="pl-head">
         <span class="pl-dot pl-dot--${esc(state)}"></span>
-        <strong>Automated Book Pipeline</strong>
+        <strong>Book pipeline</strong>
         <span class="pl-state">${esc(label)}</span>
         <span class="pl-when">${esc(when)}</span>
         <span class="pl-trigger">${esc(status.trigger || '')}</span>
       </div>
-      ${stale ? `<div class="pl-error">No heartbeat for over 15 minutes — the run may
-        have been interrupted. Check output_files/pipeline_8h.log on the machine.</div>` : ''}
+      ${stale ? `<div class="pl-error">No signal for 15 minutes. Check the PC.</div>` : ''}
       ${status.error ? `<div class="pl-error">${esc(status.error)}</div>` : ''}
       <ul class="pl-steps">${renderSteps(status)}</ul>
       ${renderSummary(status)}
@@ -142,7 +140,7 @@ export function watchStatus(db, el) {
     (snap) => renderStatus(el, snap.exists() ? snap.data() : null),
     (err) => {
       el.innerHTML = `<div class="pl-card pl-card--failed">
-        <div class="pl-head"><span class="pl-dot pl-dot--failed"></span><strong>Automated Book Pipeline</strong>
+        <div class="pl-head"><span class="pl-dot pl-dot--failed"></span><strong>Book pipeline</strong>
         <span class="pl-state">STATUS UNAVAILABLE</span></div>
         <div class="pl-error">${esc(describeActionError(err, { need: 'the site admin role' }))}</div></div>`;
     },
@@ -174,7 +172,8 @@ export async function loadHistory(db, el, n = 8) {
         <tbody>${rows}</tbody>
       </table>`;
   } catch (e) {
-    el.innerHTML = `<p class="pl-hint">Could not load history: ${esc(describeActionError(e, { need: 'the site admin role' }))}</p>`;
+    console.error('[pipeline] history failed:', e);
+    el.innerHTML = `<p class="pl-hint">Couldn’t load history</p>`;
   }
 }
 
@@ -185,12 +184,12 @@ export async function loadHistory(db, el, n = 8) {
 export async function requestRun(db, requestedBy) {
   const token = getToken();
   if (!token || token.length < 16) {
-    throw new Error('No trigger token saved. Paste the PIPELINE_TRIGGER_TOKEN from .env below first.');
+    throw new Error('No trigger token. Paste it below.');
   }
   await addDoc(collection(db, 'pipeline_requests'), {
     token,
     requestedAt: new Date().toISOString(),
     requestedBy: String(requestedBy || 'admin').slice(0, 80),
   });
-  return 'Requested — the machine checks every 3 minutes, so it starts within ~3 min (or is skipped if a run is already going or the cooldown is active).';
+  return 'Asked. Not running in 5 minutes? Check the token.';
 }
