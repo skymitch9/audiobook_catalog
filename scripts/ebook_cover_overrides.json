@@ -226,6 +226,15 @@
       "fetched_from": "page 1 of the PDF itself, rendered by build_ebook_manifest.render_pdf_page (1600px, q85) and staged by _stage_cover_bytes on docker1",
       "fetched_on": "2026-12-29",
       "why": "Owner 2026-12-29: 'we need 100% covers'. The page-1 likeness gate refuses it because it is a reference sheet, not a cover; its first page is still the best picture of it."
+    },
+    "Matt Dinniman/Dungeon Crawler Carl Crocodile.pdf": {
+      "key": "ebooks/0a3a23469e2104ba2ce0d3afd1a7b3f7a7f2494c8e2d59286990f026f6c73910.jpg",
+      "sha256": "0a3a23469e2104ba2ce0d3afd1a7b3f7a7f2494c8e2d59286990f026f6c73910",
+      "bytes": 313855,
+      "dimensions": "1080x1080",
+      "fetched_from": "the library site's own cover for this book (bookcovers.heygabi.ai)",
+      "fetched_on": "2027-01-01",
+      "why": "Page 1 of this PDF is a stamped preview page, not the clean cover. Keep this entry: without it the automatic page-1 cover is used."
     }
   }
 }
