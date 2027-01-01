@@ -10163,5 +10163,93 @@
   "warnings": [],
   "source": "none",
   "checked_at": 1798704709
+ },
+ "Master Class: A Slice of Life Harem LitRPG": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798826817
+ },
+ "Battledeck Academy: A LitRPG Adventure (Reborn Assassin, Book 1)": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798827254
+ },
+ "Dungeon Cleaners Inc.": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798827278
+ },
+ "Rise of the Weakest Summoner: Volumes I-III Omnibus": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798827299
+ },
+ "Warped: A Menapace Collection of Short Horror, Thriller, and Suspense Fiction": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798827361
+ },
+ "A Summoner Awakens: Origin: (A Deck Building LitRPG)": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798827397
+ },
+ "Man of War: Rebellion, Book 1": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798827530
+ },
+ "The Prophecy Machine: The Investments Series, Book 1": {
+  "warnings": [
+   {
+    "label": "Graphic/descriptive violence",
+    "source_url": "https://www.audible.ca/pd/The-Prophecy-Machine-Audiobook/B071NQGXF9"
+   },
+   {
+    "label": "Graphic violence (including decapitation/severed heads)",
+    "source_url": "https://www.audible.com/pd/The-Prophecy-Machine-Audiobook/B01M07C041"
+   }
+  ],
+  "source": "web",
+  "checked_at": 1798827784
+ },
+ "Pangea Online: The Complete Trilogy: Collected Editions": {
+  "warnings": [
+   {
+    "label": "Fantasy violence (Major)",
+    "source_url": "https://www.goodreads.com/en/book/show/58272715"
+   },
+   {
+    "label": "Classism (Moderate)",
+    "source_url": "https://www.goodreads.com/en/book/show/58272715"
+   },
+   {
+    "label": "Terminal illness (Minor)",
+    "source_url": "https://www.goodreads.com/en/book/show/58272715"
+   },
+   {
+    "label": "Vulgar/crude language",
+    "source_url": "https://www.goodreads.com/book/show/61476139"
+   },
+   {
+    "label": "Sexual topics/subject matter (may not be appropriate for all audiences)",
+    "source_url": "https://www.goodreads.com/book/show/61476139"
+   },
+   {
+    "label": "Alcohol use",
+    "source_url": "https://www.goodreads.com/en/book/show/58272715"
+   },
+   {
+    "label": "Graphic violence",
+    "source_url": "https://www.goodreads.com/en/book/show/58272715"
+   }
+  ],
+  "source": "web",
+  "checked_at": 1798827911
+ },
+ "Dungeon Heroes Omnibus: Books 1-6: A LitRPG Progression Fantasy": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798828170
  }
 }

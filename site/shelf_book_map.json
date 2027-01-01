@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-31T08:31:04Z",
+ "generatedAt": "2027-01-01T19:33:30Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -97,6 +97,10 @@
   },
   "a-stranger-on-the-beach": {
    "t": "A Stranger on the Beach",
+   "m": "audio"
+  },
+  "a-summoner-awakens-origin-a-deck-building-litrpg": {
+   "t": "A Summoner Awakens: Origin: (A Deck Building LitRPG)",
    "m": "audio"
   },
   "a-touch-of-darkness-hades-persephone-series-book-1": {
@@ -461,6 +465,10 @@
   },
   "battle-spire-a-crafting-litrpg-book-hundred-kingdoms-1": {
    "t": "Battle Spire: A Crafting LitRPG Book",
+   "m": "audio"
+  },
+  "battledeck-academy-a-litrpg-adventure-reborn-assassin-book-1": {
+   "t": "Battledeck Academy: A LitRPG Adventure (Reborn Assassin, Book 1)",
    "m": "audio"
   },
   "battlefield-reclaimer-guardian-of-aster-fall-book-1": {
@@ -1123,6 +1131,10 @@
    "t": "Dungeon Calamity",
    "m": "audio"
   },
+  "dungeon-cleaners-inc": {
+   "t": "Dungeon Cleaners Inc.",
+   "m": "audio"
+  },
   "dungeon-crawler-carl-a-litrpg-gamelit-adventure": {
    "t": "Dungeon Crawler Carl",
    "m": "audio"
@@ -1149,6 +1161,10 @@
   },
   "dungeon-eternium-divine-dungeon-series-book-5": {
    "t": "Dungeon Eternium",
+   "m": "audio"
+  },
+  "dungeon-heroes-omnibus-books-1-6-a-litrpg-progression-fantasy": {
+   "t": "Dungeon Heroes Omnibus: Books 1-6: A LitRPG Progression Fantasy",
    "m": "audio"
   },
   "dungeon-lord-the-wraith-s-haunt-a-litrpg-series-book-1": {
@@ -2211,6 +2227,10 @@
    "t": "Making Friends",
    "m": "audio"
   },
+  "man-of-war-rebellion-book-1": {
+   "t": "Man of War: Rebellion, Book 1",
+   "m": "audio"
+  },
   "mandate-of-heaven-beneath-the-dragoneye-moons-book-11": {
    "t": "Mandate of Heaven",
    "m": "audio"
@@ -2229,6 +2249,10 @@
   },
   "mask-of-the-template-a-monster-girl-harem-fantasy-celestine-chronicles-series-book-1": {
    "t": "Mask of the Template: A Monster Girl Harem Fantasy",
+   "m": "audio"
+  },
+  "master-class-a-slice-of-life-harem-litrpg": {
+   "t": "Master Class: A Slice of Life Harem LitRPG",
    "m": "audio"
   },
   "mate": {
@@ -2615,6 +2639,10 @@
    "t": "Overpowered Level 1 Mage: OP MC Cozy Slice of Life Litrpg",
    "m": "audio"
   },
+  "pangea-online-the-complete-trilogy-collected-editions": {
+   "t": "Pangea Online: The Complete Trilogy: Collected Editions",
+   "m": "audio"
+  },
   "panther-patience-spidey-and-his-amazing-friends": {
    "t": "Panther Patience",
    "m": "audio"
@@ -2973,6 +3001,10 @@
   },
   "rise-of-the-living-forge-a-litrpg-adventure": {
    "t": "Rise of the Living Forge",
+   "m": "audio"
+  },
+  "rise-of-the-weakest-summoner-volumes-i-iii-omnibus": {
+   "t": "Rise of the Weakest Summoner: Volumes I-III Omnibus",
    "m": "audio"
   },
   "rise-shine-yoga-flows": {
@@ -4419,6 +4451,10 @@
    "t": "The Priory of the Orange Tree",
    "m": "audio"
   },
+  "the-prophecy-machine-the-investments-series-book-1": {
+   "t": "The Prophecy Machine: The Investments Series, Book 1",
+   "m": "audio"
+  },
   "the-pursuit-of-healthiness-with-blake-griffin": {
    "t": "The Pursuit of Healthiness with Blake Griffin",
    "m": "audio"
@@ -4861,6 +4897,10 @@
   },
   "warbreaker": {
    "t": "Warbreaker",
+   "m": "audio"
+  },
+  "warped-a-menapace-collection-of-short-horror-thriller-and-suspense-fiction": {
+   "t": "Warped: A Menapace Collection of Short Horror, Thriller, and Suspense Fiction",
    "m": "audio"
   },
   "warrior-fae-ruthless-boys-of-the-zodiac-book-5": {
