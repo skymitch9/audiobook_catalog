@@ -1,5 +1,5 @@
 {
- "generatedAt": "2027-01-01T19:33:30Z",
+ "generatedAt": "2027-01-01T20:50:51Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -2507,6 +2507,10 @@
    "t": "My Sister's Grave",
    "m": "audio"
   },
+  "my-werewolf-system-a-litrpg-progression-fantasy-my-werewolf-system-book-1": {
+   "t": "My Werewolf System: A LitRPG Progression Fantasy: My Werewolf System, Book 1",
+   "m": "audio"
+  },
   "mystic-knight-emergence-the-mystic-knight-book-1": {
    "t": "Mystic Knight: Emergence",
    "m": "audio"
@@ -2685,6 +2689,10 @@
   },
   "phoebe-berman-s-gonna-lose-it-a-novel": {
    "t": "Phoebe Berman's Gonna Lose It: A Novel",
+   "m": "audio"
+  },
+  "pit-fighter-a-litrpg-progression-fantasy-victor-of-tucson-book-1": {
+   "t": "Pit Fighter: A LitRPG Progression Fantasy: Victor of Tucson, Book 1",
    "m": "audio"
   },
   "polyglot-npc-reevolution": {
@@ -4889,6 +4897,10 @@
   },
   "wally-roux-quantum-mechanic": {
    "t": "Wally Roux, Quantum Mechanic",
+   "m": "audio"
+  },
+  "war-aeternus-the-beginning": {
+   "t": "War Aeternus: The Beginning",
    "m": "audio"
   },
   "war-of-the-scaleborn-world-of-warcraft-dragonflight": {
