@@ -1,5 +1,5 @@
 {
- "generatedAt": "2027-01-02T01:12:02Z",
+ "generatedAt": "2027-01-02T02:34:04Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -4507,6 +4507,10 @@
    "t": "The Sea of Monsters",
    "m": "audio"
   },
+  "the-second-betrayal-divine-apostasy-book-2": {
+   "t": "The Second Betrayal",
+   "m": "audio"
+  },
   "the-serpent-and-the-wings-of-night-crowns-of-nyaxia-book-1": {
    "t": "The Serpent and the Wings of Night",
    "m": "both"
@@ -4853,6 +4857,10 @@
   },
   "unwanted-men-and-monsters-book-1-unabridged": {
    "t": "Unwanted (Unabridged)",
+   "m": "audio"
+  },
+  "uru-s-third-temple-a-fantasy-litrpg-adventure-divine-apostasy-book-3": {
+   "t": "Uru's Third Temple: A Fantasy LitRPG Adventure",
    "m": "audio"
   },
   "valentine-s-slay-the-improbable-meet-cute-second-chances": {
