@@ -1,5 +1,5 @@
 {
- "generatedAt": "2027-01-02T06:33:35Z",
+ "generatedAt": "2027-01-02T07:03:47Z",
  "libraryId": "69bed7b1-89b1-422d-92de-c27d7c9087db",
  "ebookLibraryId": "340b8d35-6f4f-4551-9912-66dd3b58956b",
  "books": {
@@ -2064,7 +2064,7 @@
    "m": "audio"
   },
   "legion-s-fifth-vault-divine-apostasy-book-5": {
-   "t": "Uru's Third Temple: A Fantasy LitRPG Adventure",
+   "t": "Legion's Fifth Vault",
    "m": "audio"
   },
   "legion-the-many-lives-of-stephen-leeds": {
@@ -3056,7 +3056,7 @@
    "m": "audio"
   },
   "rune-s-thirteenth-meridian-divine-apostasy-book-13": {
-   "t": "The Second Betrayal",
+   "t": "Rune's Thirteenth Meridian",
    "m": "audio"
   },
   "ruthless-the-completionist-chronicles-book-5": {
@@ -3129,6 +3129,10 @@
   },
   "shadow-princess-zodiac-academy-book-4": {
    "t": "Shadow Princess",
+   "m": "audio"
+  },
+  "shadow-s-seventh-step-divine-apostasy-book-7": {
+   "t": "Shadow's Seventh Step",
    "m": "audio"
   },
   "shadow-sun-survival-shadow-sun-book-1": {
@@ -3707,6 +3711,10 @@
    "t": "Tamer: King of Dinosaurs",
    "m": "audio"
   },
+  "tarot-s-ninth-harbinger-divine-apostasy-book-9": {
+   "t": "Tarot's Ninth Harbinger",
+   "m": "audio"
+  },
   "tea-you-at-the-altar-tomes-tea-book-3": {
    "t": "Tea You at the Altar",
    "m": "audio"
@@ -3963,6 +3971,10 @@
    "t": "The Dungeon Anarchist's Cookbook",
    "m": "audio"
   },
+  "the-eighth-harmony-divine-apostasy-book-8": {
+   "t": "The Eighth Harmony",
+   "m": "audio"
+  },
   "the-eminence-in-shadow-vol-1": {
    "t": "The Eminence in Shadow, Vol. 1",
    "m": "audio"
@@ -4045,6 +4057,10 @@
   },
   "the-forgotten-ones-a-novel": {
    "t": "The Forgotten Ones",
+   "m": "audio"
+  },
+  "the-fourth-secret-divine-apostasy-book-4": {
+   "t": "The Fourth Secret",
    "m": "audio"
   },
   "the-frugal-wizard-s-handbook-for-surviving-medieval-england": {
@@ -4515,6 +4531,10 @@
    "t": "The Sea of Monsters",
    "m": "audio"
   },
+  "the-second-betrayal-divine-apostasy-book-2": {
+   "t": "The Second Betrayal",
+   "m": "audio"
+  },
   "the-serpent-and-the-wings-of-night-crowns-of-nyaxia-book-1": {
    "t": "The Serpent and the Wings of Night",
    "m": "both"
@@ -4529,6 +4549,10 @@
   },
   "the-single-father": {
    "t": "The Single Father",
+   "m": "audio"
+  },
+  "the-sixth-rune-divine-apostasy-book-6": {
+   "t": "The Sixth Rune",
    "m": "audio"
   },
   "the-son-of-neptune-the-heroes-of-olympus-book-two": {
@@ -4591,6 +4615,10 @@
    "t": "The Talisman",
    "m": "audio"
   },
+  "the-tenth-muse-divine-apostasy-book-10": {
+   "t": "The Tenth Muse",
+   "m": "audio"
+  },
   "the-things-we-leave-unfinished": {
    "t": "The Things We Leave Unfinished",
    "m": "audio"
@@ -4625,6 +4653,10 @@
   },
   "the-turn-of-the-key": {
    "t": "The Turn of the Key",
+   "m": "audio"
+  },
+  "the-twelfth-conclave-divine-apostasy-book-12": {
+   "t": "The Twelfth Conclave",
    "m": "audio"
   },
   "the-two-towers-lord-of-the-rings-book-2": {
@@ -4863,6 +4895,10 @@
    "t": "Unwanted (Unabridged)",
    "m": "audio"
   },
+  "uru-s-third-temple-a-fantasy-litrpg-adventure-divine-apostasy-book-3": {
+   "t": "Uru's Third Temple: A Fantasy LitRPG Adventure",
+   "m": "audio"
+  },
   "valentine-s-slay-the-improbable-meet-cute-second-chances": {
    "t": "Valentine's Slay",
    "m": "audio"
@@ -5098,6 +5134,10 @@
   "yumi-and-the-nightmare-painter": {
    "t": "Yumi and the Nightmare Painter",
    "m": "both"
+  },
+  "zealot-s-eleventh-crusade-divine-apostasy-book-11": {
+   "t": "Zealot's Eleventh Crusade",
+   "m": "audio"
   },
   "zero-g": {
    "t": "Zero G",
