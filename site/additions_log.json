@@ -1,6 +1,13 @@
 {
  "entries": [
   {
+   "key": "Zealot's Eleventh Crusade - Divine Apostasy, Book 11|A. F. Kay",
+   "title": "Zealot's Eleventh Crusade - Divine Apostasy, Book 11",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
    "key": "Warped: A Menapace Collection of Short Horror, Thriller, and Suspense Fiction|Jeff Menapace",
    "title": "Warped: A Menapace Collection of Short Horror, Thriller, and Suspense Fiction",
    "author": "Jeff Menapace",
@@ -22,6 +29,27 @@
    "source": "pipeline"
   },
   {
+   "key": "The Twelfth Conclave - Divine Apostasy, Book 12|A. F. Kay",
+   "title": "The Twelfth Conclave - Divine Apostasy, Book 12",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
+   "key": "The Tenth Muse - Divine Apostasy, Book 10|A. F. Kay",
+   "title": "The Tenth Muse - Divine Apostasy, Book 10",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
+   "key": "The Sixth Rune - Divine Apostasy, Book 6|A. F. Kay",
+   "title": "The Sixth Rune - Divine Apostasy, Book 6",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
    "key": "The Second Betrayal - Divine Apostasy, Book 2|A. F. Kay",
    "title": "The Second Betrayal - Divine Apostasy, Book 2",
    "author": "A. F. Kay",
@@ -36,8 +64,43 @@
    "source": "pipeline"
   },
   {
+   "key": "The Fourth Secret - Divine Apostasy, Book 4|A. F. Kay",
+   "title": "The Fourth Secret - Divine Apostasy, Book 4",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
+   "key": "The Eighth Harmony - Divine Apostasy, Book 8|A. F. Kay",
+   "title": "The Eighth Harmony - Divine Apostasy, Book 8",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
+   "key": "Tarot's Ninth Harbinger - Divine Apostasy, Book 9|A. F. Kay",
+   "title": "Tarot's Ninth Harbinger - Divine Apostasy, Book 9",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
+   "key": "Shadow's Seventh Step - Divine Apostasy, Book 7|A. F. Kay",
+   "title": "Shadow's Seventh Step - Divine Apostasy, Book 7",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
    "key": "Shade's First Rule: A Fantasy LitRPG Adventure - Divine Apostasy, Book 1|A. F. Kay",
    "title": "Shade's First Rule: A Fantasy LitRPG Adventure - Divine Apostasy, Book 1",
+   "author": "A. F. Kay",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
+   "key": "Rune's Thirteenth Meridian - Divine Apostasy, Book 13|A. F. Kay",
+   "title": "Rune's Thirteenth Meridian - Divine Apostasy, Book 13",
    "author": "A. F. Kay",
    "added": "2027-01-01",
    "source": "pipeline"
@@ -81,6 +144,13 @@
    "key": "Man of War: Rebellion, Book 1|M. R. Forbes",
    "title": "Man of War: Rebellion, Book 1",
    "author": "M. R. Forbes",
+   "added": "2027-01-01",
+   "source": "pipeline"
+  },
+  {
+   "key": "Legion's Fifth Vault - Divine Apostasy, Book 5|A. F. Kay",
+   "title": "Legion's Fifth Vault - Divine Apostasy, Book 5",
+   "author": "A. F. Kay",
    "added": "2027-01-01",
    "source": "pipeline"
   },

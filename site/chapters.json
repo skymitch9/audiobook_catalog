@@ -288702,5 +288702,4520 @@
    }
   ],
   "parts": []
+ },
+ "Legion's Fifth Vault - Divine Apostasy, Book 5": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.3,
+    "start_sec": 15.116
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 16.0,
+    "start_sec": 961.816
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 23.8,
+    "start_sec": 1430.418
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 34.3,
+    "start_sec": 2060.631
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 47.8,
+    "start_sec": 2869.15
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 61.8,
+    "start_sec": 3706.438
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 74.7,
+    "start_sec": 4479.198
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 85.4,
+    "start_sec": 5122.181
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 93.6,
+    "start_sec": 5617.462
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 105.1,
+    "start_sec": 6303.356
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 116.6,
+    "start_sec": 6998.724
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 128.8,
+    "start_sec": 7730.431
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 144.5,
+    "start_sec": 8669.771
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 159.6,
+    "start_sec": 9573.306
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 174.1,
+    "start_sec": 10443.497
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 186.7,
+    "start_sec": 11199.283
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 197.3,
+    "start_sec": 11838.157
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 210.5,
+    "start_sec": 12628.541
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 225.1,
+    "start_sec": 13503.492
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 237.5,
+    "start_sec": 14248.713
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 251.2,
+    "start_sec": 15069.213
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 264.3,
+    "start_sec": 15857.437
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 276.0,
+    "start_sec": 16561.164
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 287.5,
+    "start_sec": 17252.027
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 298.5,
+    "start_sec": 17908.199
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 308.7,
+    "start_sec": 18524.178
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 320.8,
+    "start_sec": 19248.153
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 329.2,
+    "start_sec": 19754.882
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 338.9,
+    "start_sec": 20335.311
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 352.3,
+    "start_sec": 21136.144
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 362.5,
+    "start_sec": 21747.084
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 372.1,
+    "start_sec": 22324.169
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 379.5,
+    "start_sec": 22770.479
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 389.3,
+    "start_sec": 23359.267
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 401.3,
+    "start_sec": 24076.949
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 410.8,
+    "start_sec": 24649.739
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 424.3,
+    "start_sec": 25456.957
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 434.5,
+    "start_sec": 26072.425
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 445.6,
+    "start_sec": 26733.799
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 460.0,
+    "start_sec": 27602.318
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 468.8,
+    "start_sec": 28128.784
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 477.5,
+    "start_sec": 28650.048
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 486.6,
+    "start_sec": 29194.254
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 496.8,
+    "start_sec": 29805.542
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 510.2,
+    "start_sec": 30610.833
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 522.1,
+    "start_sec": 31324.823
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 532.3,
+    "start_sec": 31940.732
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 543.9,
+    "start_sec": 32632.245
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 555.2,
+    "start_sec": 33312.38
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 567.1,
+    "start_sec": 34025.418
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 578.7,
+    "start_sec": 34721.041
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 590.2,
+    "start_sec": 35410.766
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 599.1,
+    "start_sec": 35945.986
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 612.1,
+    "start_sec": 36723.39
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 621.6,
+    "start_sec": 37295.367
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 635.0,
+    "start_sec": 38101.958
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 647.5,
+    "start_sec": 38850.755
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 659.0,
+    "start_sec": 39537.856
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 667.9,
+    "start_sec": 40076.35
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 683.4,
+    "start_sec": 41001.618
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 694.3,
+    "start_sec": 41659.555
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 704.0,
+    "start_sec": 42241.006
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 712.2,
+    "start_sec": 42732.154
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 718.3,
+    "start_sec": 43096.614
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 726.5,
+    "start_sec": 43592.081
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 738.3,
+    "start_sec": 44295.715
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 745.9,
+    "start_sec": 44752.289
+   },
+   {
+    "title": "The Book Heist",
+    "start_min": 755.8,
+    "start_sec": 45347.648
+   },
+   {
+    "title": "End Credits",
+    "start_min": 776.2,
+    "start_sec": 46572.965
+   }
+  ],
+  "parts": []
+ },
+ "Rune's Thirteenth Meridian - Divine Apostasy, Book 13": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Intro",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Foreword",
+    "start_min": 0.3,
+    "start_sec": 15.325
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.5,
+    "start_sec": 32.995
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 3.0,
+    "start_sec": 180.906
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 14.2,
+    "start_sec": 851.289
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 25.5,
+    "start_sec": 1531.61
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 32.0,
+    "start_sec": 1920.799
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 41.1,
+    "start_sec": 2466.352
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 50.7,
+    "start_sec": 3043.577
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 60.2,
+    "start_sec": 3610.213
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 73.1,
+    "start_sec": 4384.598
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 83.2,
+    "start_sec": 4991.73
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 94.0,
+    "start_sec": 5641.912
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 104.4,
+    "start_sec": 6262.21
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 117.0,
+    "start_sec": 7022.315
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 129.3,
+    "start_sec": 7756.483
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 140.6,
+    "start_sec": 8437.733
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 154.1,
+    "start_sec": 9247.157
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 166.4,
+    "start_sec": 9985.528
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 177.1,
+    "start_sec": 10628.21
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 187.3,
+    "start_sec": 11240.822
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 194.8,
+    "start_sec": 11688.595
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 206.3,
+    "start_sec": 12378.134
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 215.5,
+    "start_sec": 12931.651
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 224.8,
+    "start_sec": 13489.348
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 235.2,
+    "start_sec": 14113.059
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 244.8,
+    "start_sec": 14688.101
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 254.1,
+    "start_sec": 15246.889
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 264.9,
+    "start_sec": 15894.702
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 274.3,
+    "start_sec": 16460.386
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 281.3,
+    "start_sec": 16879.483
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 289.4,
+    "start_sec": 17366.846
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 298.9,
+    "start_sec": 17934.899
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 308.3,
+    "start_sec": 18496.775
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 317.3,
+    "start_sec": 19038.311
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 325.7,
+    "start_sec": 19542.439
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 335.2,
+    "start_sec": 20114.857
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 345.4,
+    "start_sec": 20722.244
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 354.2,
+    "start_sec": 21254.05
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 363.4,
+    "start_sec": 21804.595
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 378.0,
+    "start_sec": 22681.891
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 386.9,
+    "start_sec": 23213.303
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 395.5,
+    "start_sec": 23729.064
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 410.2,
+    "start_sec": 24612.328
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 420.3,
+    "start_sec": 25215.93
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 429.3,
+    "start_sec": 25757.21
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 443.4,
+    "start_sec": 26602.393
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 454.1,
+    "start_sec": 27243.472
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 463.7,
+    "start_sec": 27821.416
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 474.2,
+    "start_sec": 28449.771
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 489.4,
+    "start_sec": 29363.151
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 502.1,
+    "start_sec": 30126.298
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 510.8,
+    "start_sec": 30649.165
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 520.4,
+    "start_sec": 31225.739
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 529.2,
+    "start_sec": 31754.387
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 540.4,
+    "start_sec": 32421.566
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 548.0,
+    "start_sec": 32878.883
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 556.0,
+    "start_sec": 33357.864
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 566.0,
+    "start_sec": 33958.007
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 575.1,
+    "start_sec": 34506.067
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 584.4,
+    "start_sec": 35061.279
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 594.8,
+    "start_sec": 35686.453
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 606.0,
+    "start_sec": 36357.788
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 616.6,
+    "start_sec": 36996.29
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 628.5,
+    "start_sec": 37708.097
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 639.3,
+    "start_sec": 38355.098
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 649.7,
+    "start_sec": 38980.69
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 661.4,
+    "start_sec": 39682.374
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 671.5,
+    "start_sec": 40289.065
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 684.5,
+    "start_sec": 41067.328
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 696.0,
+    "start_sec": 41762.742
+   },
+   {
+    "title": "Chapter 69",
+    "start_min": 706.6,
+    "start_sec": 42395.3
+   },
+   {
+    "title": "Chapter 70",
+    "start_min": 719.1,
+    "start_sec": 43143.168
+   },
+   {
+    "title": "Chapter 71",
+    "start_min": 729.1,
+    "start_sec": 43746.77
+   },
+   {
+    "title": "Chapter 72",
+    "start_min": 737.9,
+    "start_sec": 44273.863
+   },
+   {
+    "title": "Chapter 73",
+    "start_min": 746.8,
+    "start_sec": 44806.157
+   },
+   {
+    "title": "Chapter 74",
+    "start_min": 755.4,
+    "start_sec": 45321.338
+   },
+   {
+    "title": "Chapter 75",
+    "start_min": 764.1,
+    "start_sec": 45847.966
+   },
+   {
+    "title": "Chapter 76",
+    "start_min": 773.3,
+    "start_sec": 46399.997
+   },
+   {
+    "title": "Chapter 77",
+    "start_min": 785.1,
+    "start_sec": 47105.953
+   },
+   {
+    "title": "Chapter 78",
+    "start_min": 795.4,
+    "start_sec": 47726.204
+   },
+   {
+    "title": "Chapter 79",
+    "start_min": 809.0,
+    "start_sec": 48541.038
+   },
+   {
+    "title": "Chapter 80",
+    "start_min": 820.7,
+    "start_sec": 49244.417
+   },
+   {
+    "title": "Chapter 81",
+    "start_min": 832.7,
+    "start_sec": 49960.172
+   },
+   {
+    "title": "Chapter 82",
+    "start_min": 843.6,
+    "start_sec": 50615.671
+   },
+   {
+    "title": "Chapter 83",
+    "start_min": 853.4,
+    "start_sec": 51201.069
+   },
+   {
+    "title": "Chapter 84",
+    "start_min": 863.1,
+    "start_sec": 51788.255
+   },
+   {
+    "title": "Chapter 85",
+    "start_min": 877.6,
+    "start_sec": 52654.684
+   },
+   {
+    "title": "Chapter 86",
+    "start_min": 887.3,
+    "start_sec": 53238.48
+   },
+   {
+    "title": "Chapter 87",
+    "start_min": 896.2,
+    "start_sec": 53773.676
+   },
+   {
+    "title": "Chapter 88",
+    "start_min": 906.8,
+    "start_sec": 54410.297
+   },
+   {
+    "title": "Chapter 89",
+    "start_min": 918.3,
+    "start_sec": 55096.586
+   },
+   {
+    "title": "Chapter 90",
+    "start_min": 928.1,
+    "start_sec": 55683.075
+   },
+   {
+    "title": "Chapter 91",
+    "start_min": 935.0,
+    "start_sec": 56099.989
+   },
+   {
+    "title": "Chapter 92",
+    "start_min": 942.4,
+    "start_sec": 56545.347
+   },
+   {
+    "title": "Chapter 93",
+    "start_min": 951.6,
+    "start_sec": 57094.336
+   },
+   {
+    "title": "Chapter 94",
+    "start_min": 959.3,
+    "start_sec": 57559.64
+   },
+   {
+    "title": "Chapter 95",
+    "start_min": 966.7,
+    "start_sec": 57999.82
+   },
+   {
+    "title": "Chapter 96",
+    "start_min": 977.4,
+    "start_sec": 58641.526
+   },
+   {
+    "title": "Chapter 97",
+    "start_min": 987.9,
+    "start_sec": 59274.223
+   },
+   {
+    "title": "Chapter 98",
+    "start_min": 993.3,
+    "start_sec": 59596.051
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 1002.6,
+    "start_sec": 60153.469
+   },
+   {
+    "title": "Outro",
+    "start_min": 1006.7,
+    "start_sec": 60399.554
+   }
+  ],
+  "parts": []
+ },
+ "Shadow's Seventh Step - Divine Apostasy, Book 7": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.2,
+    "start_sec": 14.884
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 16.0,
+    "start_sec": 960.075
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 25.7,
+    "start_sec": 1543.244
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 36.7,
+    "start_sec": 2200.972
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 49.5,
+    "start_sec": 2967.509
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 63.8,
+    "start_sec": 3829.526
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 75.7,
+    "start_sec": 4543.307
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 86.1,
+    "start_sec": 5166.182
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 101.6,
+    "start_sec": 6093.471
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 111.8,
+    "start_sec": 6708.73
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 121.4,
+    "start_sec": 7285.629
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 131.2,
+    "start_sec": 7872.977
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 142.4,
+    "start_sec": 8544.01
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 151.8,
+    "start_sec": 9107.883
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 160.8,
+    "start_sec": 9648.49
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 172.0,
+    "start_sec": 10321.358
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 181.5,
+    "start_sec": 10892.894
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 190.2,
+    "start_sec": 11409.213
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 198.8,
+    "start_sec": 11928.806
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 210.5,
+    "start_sec": 12631.813
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 220.2,
+    "start_sec": 13210.872
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 231.2,
+    "start_sec": 13873.105
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 239.5,
+    "start_sec": 14370.499
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 248.4,
+    "start_sec": 14904.534
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 258.8,
+    "start_sec": 15528.245
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 267.1,
+    "start_sec": 16024.409
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 276.2,
+    "start_sec": 16574.35
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 287.2,
+    "start_sec": 17234.447
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 298.6,
+    "start_sec": 17916.695
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 311.3,
+    "start_sec": 18677.752
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 324.8,
+    "start_sec": 19488.198
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 334.2,
+    "start_sec": 20049.772
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 343.4,
+    "start_sec": 20606.029
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 354.8,
+    "start_sec": 21285.375
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 365.6,
+    "start_sec": 21933.769
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 374.1,
+    "start_sec": 22447.208
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 384.2,
+    "start_sec": 23051.019
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 394.1,
+    "start_sec": 23644.01
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 404.9,
+    "start_sec": 24293.007
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 418.2,
+    "start_sec": 25092.191
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 428.9,
+    "start_sec": 25733.41
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 442.5,
+    "start_sec": 26547.199
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 454.3,
+    "start_sec": 27256.313
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 467.8,
+    "start_sec": 28067.757
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 477.8,
+    "start_sec": 28668.178
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 488.4,
+    "start_sec": 29301.827
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 497.3,
+    "start_sec": 29836.513
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 511.9,
+    "start_sec": 30715.922
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 522.3,
+    "start_sec": 31340.097
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 533.1,
+    "start_sec": 31988.328
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 541.8,
+    "start_sec": 32506.202
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 550.9,
+    "start_sec": 33053.101
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 559.8,
+    "start_sec": 33585.79
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 568.1,
+    "start_sec": 34087.41
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 582.4,
+    "start_sec": 34944.714
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 591.8,
+    "start_sec": 35506.822
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 599.4,
+    "start_sec": 35964.812
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 611.1,
+    "start_sec": 36663.988
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 620.2,
+    "start_sec": 37211.445
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 628.2,
+    "start_sec": 37690.426
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 637.3,
+    "start_sec": 38238.788
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 648.5,
+    "start_sec": 38910.796
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 655.9,
+    "start_sec": 39356.99
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 666.0,
+    "start_sec": 39959.594
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 672.7,
+    "start_sec": 40364.434
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 679.8,
+    "start_sec": 40788.43
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 686.5,
+    "start_sec": 41189.16
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 695.0,
+    "start_sec": 41701.531
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 704.5,
+    "start_sec": 42270.35
+   },
+   {
+    "title": "Chapter 69",
+    "start_min": 712.7,
+    "start_sec": 42764.842
+   },
+   {
+    "title": "Chapter 70",
+    "start_min": 721.6,
+    "start_sec": 43296.788
+   },
+   {
+    "title": "Chapter 71",
+    "start_min": 729.2,
+    "start_sec": 43749.507
+   },
+   {
+    "title": "Chapter 72",
+    "start_min": 742.1,
+    "start_sec": 44527.747
+   },
+   {
+    "title": "Chapter 73",
+    "start_min": 754.2,
+    "start_sec": 45251.582
+   },
+   {
+    "title": "Chapter 74",
+    "start_min": 765.2,
+    "start_sec": 45914.047
+   },
+   {
+    "title": "Chapter 75",
+    "start_min": 773.4,
+    "start_sec": 46403.407
+   },
+   {
+    "title": "Chapter 76",
+    "start_min": 785.4,
+    "start_sec": 47123.341
+   },
+   {
+    "title": "Chapter 77",
+    "start_min": 791.9,
+    "start_sec": 47515.572
+   },
+   {
+    "title": "Chapter 78",
+    "start_min": 800.9,
+    "start_sec": 48054.159
+   },
+   {
+    "title": "Chapter 79",
+    "start_min": 814.1,
+    "start_sec": 48847.817
+   },
+   {
+    "title": "Chapter 80",
+    "start_min": 824.8,
+    "start_sec": 49485.692
+   },
+   {
+    "title": "Chapter 81",
+    "start_min": 836.5,
+    "start_sec": 50192.6
+   },
+   {
+    "title": "Chapter 82",
+    "start_min": 844.6,
+    "start_sec": 50675.946
+   },
+   {
+    "title": "Chapter 83",
+    "start_min": 855.8,
+    "start_sec": 51345.098
+   },
+   {
+    "title": "Chapter 84",
+    "start_min": 864.8,
+    "start_sec": 51889.025
+   },
+   {
+    "title": "Chapter 85",
+    "start_min": 873.6,
+    "start_sec": 52417.999
+   },
+   {
+    "title": "Chapter 86",
+    "start_min": 882.2,
+    "start_sec": 52929.604
+   },
+   {
+    "title": "Chapter 87",
+    "start_min": 891.9,
+    "start_sec": 53512.703
+   },
+   {
+    "title": "Chapter 88",
+    "start_min": 905.5,
+    "start_sec": 54331.02
+   },
+   {
+    "title": "Chapter 89",
+    "start_min": 919.7,
+    "start_sec": 55181.195
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 924.9,
+    "start_sec": 55493.875
+   },
+   {
+    "title": "End Credits",
+    "start_min": 938.5,
+    "start_sec": 56307.479
+   }
+  ],
+  "parts": []
+ },
+ "Tarot's Ninth Harbinger - Divine Apostasy, Book 9": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.2,
+    "start_sec": 14.86
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 32.6,
+    "start_sec": 1957.766
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 45.4,
+    "start_sec": 2726.369
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 60.8,
+    "start_sec": 3647.737
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 75.5,
+    "start_sec": 4532.603
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 87.8,
+    "start_sec": 5267.189
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 99.6,
+    "start_sec": 5973.702
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 111.1,
+    "start_sec": 6664.867
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 122.3,
+    "start_sec": 7339.871
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 133.3,
+    "start_sec": 7996.763
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 145.1,
+    "start_sec": 8707.735
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 155.4,
+    "start_sec": 9323.969
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 167.2,
+    "start_sec": 10032.92
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 178.7,
+    "start_sec": 10723.853
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 191.4,
+    "start_sec": 11485.258
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 201.6,
+    "start_sec": 12097.452
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 212.1,
+    "start_sec": 12724.112
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 228.0,
+    "start_sec": 13678.916
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 241.2,
+    "start_sec": 14469.044
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 253.2,
+    "start_sec": 15191.417
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 268.8,
+    "start_sec": 16125.161
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 284.0,
+    "start_sec": 17040.352
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 296.0,
+    "start_sec": 17762.19
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 307.9,
+    "start_sec": 18475.785
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 318.8,
+    "start_sec": 19130.541
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 333.0,
+    "start_sec": 19978.859
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 349.8,
+    "start_sec": 20989.298
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 360.2,
+    "start_sec": 21613.938
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 373.2,
+    "start_sec": 22391.992
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 386.2,
+    "start_sec": 23174.249
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 400.3,
+    "start_sec": 24015.902
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 412.4,
+    "start_sec": 24743.22
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 427.4,
+    "start_sec": 25641.042
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 439.2,
+    "start_sec": 26352.803
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 449.3,
+    "start_sec": 26955.686
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 460.3,
+    "start_sec": 27620.612
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 471.0,
+    "start_sec": 28257.047
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 480.0,
+    "start_sec": 28799.535
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 489.3,
+    "start_sec": 29358.88
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 503.0,
+    "start_sec": 30180.727
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 520.3,
+    "start_sec": 31220.191
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 532.6,
+    "start_sec": 31956.426
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 545.2,
+    "start_sec": 32712.444
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 556.8,
+    "start_sec": 33406.929
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 568.0,
+    "start_sec": 34081.492
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 578.8,
+    "start_sec": 34728.028
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 593.9,
+    "start_sec": 35633.745
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 604.0,
+    "start_sec": 36240.947
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 620.7,
+    "start_sec": 37242.957
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 631.1,
+    "start_sec": 37866.552
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 641.2,
+    "start_sec": 38473.661
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 653.3,
+    "start_sec": 39196.823
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 666.3,
+    "start_sec": 39977.083
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 680.1,
+    "start_sec": 40804.41
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 691.5,
+    "start_sec": 41491.372
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 703.5,
+    "start_sec": 42210.192
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 719.4,
+    "start_sec": 43165.925
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 731.1,
+    "start_sec": 43866.703
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 741.5,
+    "start_sec": 44487.697
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 753.6,
+    "start_sec": 45216.664
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 764.3,
+    "start_sec": 45857.72
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 774.5,
+    "start_sec": 46472.7
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 791.8,
+    "start_sec": 47505.988
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 805.7,
+    "start_sec": 48342.835
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 816.3,
+    "start_sec": 48977.134
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 827.5,
+    "start_sec": 49652.3
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 837.9,
+    "start_sec": 50276.824
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 852.0,
+    "start_sec": 51118.895
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 864.1,
+    "start_sec": 51847.374
+   },
+   {
+    "title": "Chapter 69",
+    "start_min": 877.4,
+    "start_sec": 52646.187
+   },
+   {
+    "title": "Chapter 70",
+    "start_min": 894.0,
+    "start_sec": 53637.748
+   },
+   {
+    "title": "Chapter 71",
+    "start_min": 903.8,
+    "start_sec": 54225.004
+   },
+   {
+    "title": "Chapter 72",
+    "start_min": 912.8,
+    "start_sec": 54770.998
+   },
+   {
+    "title": "Chapter 73",
+    "start_min": 922.6,
+    "start_sec": 55358.695
+   },
+   {
+    "title": "Chapter 74",
+    "start_min": 934.1,
+    "start_sec": 56048.536
+   },
+   {
+    "title": "Chapter 75",
+    "start_min": 944.1,
+    "start_sec": 56648.888
+   },
+   {
+    "title": "Chapter 76",
+    "start_min": 955.8,
+    "start_sec": 57349.411
+   },
+   {
+    "title": "Chapter 77",
+    "start_min": 970.6,
+    "start_sec": 58233.162
+   },
+   {
+    "title": "Chapter 78",
+    "start_min": 986.2,
+    "start_sec": 59170.691
+   },
+   {
+    "title": "Chapter 79",
+    "start_min": 1000.3,
+    "start_sec": 60020.959
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 1015.8,
+    "start_sec": 60948.712
+   },
+   {
+    "title": "End Credits",
+    "start_min": 1047.2,
+    "start_sec": 62830.55
+   }
+  ],
+  "parts": []
+ },
+ "The Eighth Harmony - Divine Apostasy, Book 8": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.2,
+    "start_sec": 14.396
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 22.9,
+    "start_sec": 1376.641
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 34.0,
+    "start_sec": 2040.337
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 47.3,
+    "start_sec": 2839.382
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 64.3,
+    "start_sec": 3859.852
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 78.6,
+    "start_sec": 4716.622
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 89.0,
+    "start_sec": 5342.655
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 102.0,
+    "start_sec": 6119.896
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 116.2,
+    "start_sec": 6972.974
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 129.6,
+    "start_sec": 7776.941
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 142.0,
+    "start_sec": 8519.585
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 153.9,
+    "start_sec": 9236.919
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 164.5,
+    "start_sec": 9869.361
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 176.3,
+    "start_sec": 10577.384
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 189.1,
+    "start_sec": 11348.008
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 200.7,
+    "start_sec": 12041.611
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 211.1,
+    "start_sec": 12663.255
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 223.0,
+    "start_sec": 13377.663
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 237.4,
+    "start_sec": 14242.142
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 251.7,
+    "start_sec": 15100.491
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 264.0,
+    "start_sec": 15840.418
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 276.6,
+    "start_sec": 16593.162
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 290.1,
+    "start_sec": 17405.419
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 305.1,
+    "start_sec": 18308.721
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 315.8,
+    "start_sec": 18946.132
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 330.1,
+    "start_sec": 19805.293
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 345.9,
+    "start_sec": 20753.317
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 363.5,
+    "start_sec": 21808.78
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 379.7,
+    "start_sec": 22781.464
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 392.9,
+    "start_sec": 23575.145
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 410.6,
+    "start_sec": 24633.232
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 426.2,
+    "start_sec": 25572.432
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 443.6,
+    "start_sec": 26618.676
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 459.4,
+    "start_sec": 27565.214
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 470.3,
+    "start_sec": 28216.928
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 487.0,
+    "start_sec": 29222.166
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 499.3,
+    "start_sec": 29960.142
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 509.6,
+    "start_sec": 30573.543
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 522.5,
+    "start_sec": 31350.227
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 535.4,
+    "start_sec": 32121.315
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 553.2,
+    "start_sec": 33192.196
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 565.2,
+    "start_sec": 33912.99
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 577.9,
+    "start_sec": 34675.162
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 592.0,
+    "start_sec": 35518.301
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 602.3,
+    "start_sec": 36135.464
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 611.8,
+    "start_sec": 36709.809
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 623.9,
+    "start_sec": 37431.113
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 635.0,
+    "start_sec": 38101.241
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 645.9,
+    "start_sec": 38756.949
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 657.0,
+    "start_sec": 39419.902
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 665.6,
+    "start_sec": 39938.891
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 677.7,
+    "start_sec": 40662.796
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 691.3,
+    "start_sec": 41480.788
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 705.3,
+    "start_sec": 42319.144
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 719.1,
+    "start_sec": 43143.986
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 732.2,
+    "start_sec": 43930.028
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 745.2,
+    "start_sec": 44710.032
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 760.3,
+    "start_sec": 45617.862
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 772.9,
+    "start_sec": 46371.698
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 783.0,
+    "start_sec": 46977.762
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 793.3,
+    "start_sec": 47595.552
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 808.2,
+    "start_sec": 48493.653
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 824.0,
+    "start_sec": 49440.864
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 834.2,
+    "start_sec": 50054.381
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 850.1,
+    "start_sec": 51005.331
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 858.4,
+    "start_sec": 51503.747
+   },
+   {
+    "title": "End Credits",
+    "start_min": 873.0,
+    "start_sec": 52382.97
+   }
+  ],
+  "parts": []
+ },
+ "The Fourth Secret - Divine Apostasy, Book 4": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.2,
+    "start_sec": 14.373
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 11.3,
+    "start_sec": 679.485
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 22.3,
+    "start_sec": 1335.263
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 36.6,
+    "start_sec": 2197.42
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 48.7,
+    "start_sec": 2921.395
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 61.7,
+    "start_sec": 3703.512
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 73.1,
+    "start_sec": 4385.064
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 89.0,
+    "start_sec": 5338.521
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 105.3,
+    "start_sec": 6320.585
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 121.9,
+    "start_sec": 7312.239
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 136.9,
+    "start_sec": 8215.82
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 150.0,
+    "start_sec": 9002.907
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 158.6,
+    "start_sec": 9517.949
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 170.4,
+    "start_sec": 10224.88
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 187.4,
+    "start_sec": 11245.768
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 202.1,
+    "start_sec": 12125.432
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 216.6,
+    "start_sec": 12997.318
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 227.6,
+    "start_sec": 13655.139
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 239.1,
+    "start_sec": 14344.028
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 255.5,
+    "start_sec": 15332.849
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 267.5,
+    "start_sec": 16048.859
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 281.4,
+    "start_sec": 16886.937
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 296.4,
+    "start_sec": 17781.787
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 308.9,
+    "start_sec": 18535.948
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 324.2,
+    "start_sec": 19453.554
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 338.7,
+    "start_sec": 20322.444
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 352.8,
+    "start_sec": 21165.909
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 365.2,
+    "start_sec": 21911.385
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 379.3,
+    "start_sec": 22760.864
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 396.0,
+    "start_sec": 23761.272
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 409.2,
+    "start_sec": 24554.303
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 424.8,
+    "start_sec": 25485.794
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 442.5,
+    "start_sec": 26548.757
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 455.3,
+    "start_sec": 27318.847
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 465.2,
+    "start_sec": 27909.028
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 476.7,
+    "start_sec": 28603.351
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 485.9,
+    "start_sec": 29156.241
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 501.6,
+    "start_sec": 30098.53
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 517.2,
+    "start_sec": 31029.418
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 534.6,
+    "start_sec": 32075.616
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 546.4,
+    "start_sec": 32785.984
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 556.6,
+    "start_sec": 33393.812
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 565.8,
+    "start_sec": 33945.75
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 577.9,
+    "start_sec": 34672.349
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 591.0,
+    "start_sec": 35460.039
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 606.0,
+    "start_sec": 36360.253
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 619.1,
+    "start_sec": 37146.016
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 630.6,
+    "start_sec": 37834.72
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 642.9,
+    "start_sec": 38575.761
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 659.3,
+    "start_sec": 39556.781
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 672.2,
+    "start_sec": 40332.884
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 685.7,
+    "start_sec": 41141.704
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 697.0,
+    "start_sec": 41818.844
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 706.8,
+    "start_sec": 42406.169
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 719.8,
+    "start_sec": 43189.006
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 730.3,
+    "start_sec": 43818.174
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 747.0,
+    "start_sec": 44819.395
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 758.3,
+    "start_sec": 45499.554
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 768.5,
+    "start_sec": 46112.073
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 783.9,
+    "start_sec": 47033.928
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 797.8,
+    "start_sec": 47868.824
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 812.4,
+    "start_sec": 48745.795
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 824.6,
+    "start_sec": 49473.601
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 836.4,
+    "start_sec": 50182.576
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 851.6,
+    "start_sec": 51094.702
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 864.2,
+    "start_sec": 51852.973
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 876.4,
+    "start_sec": 52581.29
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 890.5,
+    "start_sec": 53431.395
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 903.5,
+    "start_sec": 54211.539
+   },
+   {
+    "title": "Chapter 69",
+    "start_min": 919.0,
+    "start_sec": 55139.083
+   },
+   {
+    "title": "Chapter 70",
+    "start_min": 934.1,
+    "start_sec": 56044.127
+   },
+   {
+    "title": "Chapter 71",
+    "start_min": 946.3,
+    "start_sec": 56780.362
+   },
+   {
+    "title": "Chapter 72",
+    "start_min": 954.9,
+    "start_sec": 57291.967
+   },
+   {
+    "title": "Chapter 73",
+    "start_min": 963.3,
+    "start_sec": 57798.974
+   },
+   {
+    "title": "Chapter 74",
+    "start_min": 973.6,
+    "start_sec": 58414.024
+   },
+   {
+    "title": "Chapter 75",
+    "start_min": 982.6,
+    "start_sec": 58957.44
+   },
+   {
+    "title": "Chapter 76",
+    "start_min": 991.6,
+    "start_sec": 59497.745
+   },
+   {
+    "title": "Chapter 77",
+    "start_min": 999.6,
+    "start_sec": 59977.724
+   },
+   {
+    "title": "Chapter 78",
+    "start_min": 1007.3,
+    "start_sec": 60437.154
+   },
+   {
+    "title": "Chapter 79",
+    "start_min": 1018.1,
+    "start_sec": 61083.667
+   },
+   {
+    "title": "Chapter 80",
+    "start_min": 1029.3,
+    "start_sec": 61755.397
+   },
+   {
+    "title": "Chapter 81",
+    "start_min": 1040.8,
+    "start_sec": 62449.557
+   },
+   {
+    "title": "Chapter 82",
+    "start_min": 1051.3,
+    "start_sec": 63075.056
+   },
+   {
+    "title": "Chapter 83",
+    "start_min": 1061.1,
+    "start_sec": 63664.216
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 1068.5,
+    "start_sec": 64112.663
+   },
+   {
+    "title": "End Credits",
+    "start_min": 1078.0,
+    "start_sec": 64679.044
+   }
+  ],
+  "parts": []
+ },
+ "The Sixth Rune - Divine Apostasy, Book 6": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.2,
+    "start_sec": 14.535
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 6.0,
+    "start_sec": 360.001
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 18.2,
+    "start_sec": 1093.705
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 26.3,
+    "start_sec": 1575.217
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 34.1,
+    "start_sec": 2048.927
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 46.2,
+    "start_sec": 2773.343
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 55.6,
+    "start_sec": 3334.314
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 66.3,
+    "start_sec": 3977.483
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 77.8,
+    "start_sec": 4669.368
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 87.6,
+    "start_sec": 5254.975
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 96.8,
+    "start_sec": 5810.489
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 107.2,
+    "start_sec": 6434.432
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 114.2,
+    "start_sec": 6852.135
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 121.9,
+    "start_sec": 7311.356
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 128.9,
+    "start_sec": 7736.025
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 139.6,
+    "start_sec": 8377.801
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 149.9,
+    "start_sec": 8993.176
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 157.4,
+    "start_sec": 9443.202
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 165.6,
+    "start_sec": 9938.623
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 175.5,
+    "start_sec": 10532.612
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 184.9,
+    "start_sec": 11092.538
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 194.0,
+    "start_sec": 11642.758
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 203.0,
+    "start_sec": 12177.304
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 215.0,
+    "start_sec": 12897.006
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 224.4,
+    "start_sec": 13462.574
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 232.3,
+    "start_sec": 13939.326
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 240.9,
+    "start_sec": 14455.923
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 250.1,
+    "start_sec": 15003.89
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 258.7,
+    "start_sec": 15523.367
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 268.1,
+    "start_sec": 16085.475
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 276.2,
+    "start_sec": 16572.095
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 286.5,
+    "start_sec": 17189.699
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 297.6,
+    "start_sec": 17857.946
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 306.1,
+    "start_sec": 18365.929
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 315.7,
+    "start_sec": 18943.688
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 326.0,
+    "start_sec": 19557.832
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 335.9,
+    "start_sec": 20152.007
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 346.6,
+    "start_sec": 20793.644
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 354.8,
+    "start_sec": 21287.718
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 363.6,
+    "start_sec": 21815.786
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 375.2,
+    "start_sec": 22513.313
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 385.8,
+    "start_sec": 23148.378
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 398.4,
+    "start_sec": 23905.302
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 407.2,
+    "start_sec": 24429.237
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 419.2,
+    "start_sec": 25153.583
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 431.5,
+    "start_sec": 25888.053
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 441.8,
+    "start_sec": 26506.934
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 452.2,
+    "start_sec": 27130.482
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 460.7,
+    "start_sec": 27639.44
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 470.2,
+    "start_sec": 28213.042
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 479.2,
+    "start_sec": 28754.369
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 485.9,
+    "start_sec": 29152.753
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 497.0,
+    "start_sec": 29817.447
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 509.5,
+    "start_sec": 30571.933
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 516.8,
+    "start_sec": 31005.31
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 525.1,
+    "start_sec": 31506.466
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 535.6,
+    "start_sec": 32138.072
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 542.8,
+    "start_sec": 32567.827
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 553.2,
+    "start_sec": 33193.488
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 565.4,
+    "start_sec": 33925.381
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 577.0,
+    "start_sec": 34621.631
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 586.0,
+    "start_sec": 35161.007
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 595.6,
+    "start_sec": 35733.239
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 606.0,
+    "start_sec": 36362.035
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 616.1,
+    "start_sec": 36967.24
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 623.6,
+    "start_sec": 37414.688
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 633.1,
+    "start_sec": 37984.854
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 645.7,
+    "start_sec": 38744.123
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 658.8,
+    "start_sec": 39525.335
+   },
+   {
+    "title": "Chapter 69",
+    "start_min": 668.0,
+    "start_sec": 40080.338
+   },
+   {
+    "title": "Chapter 70",
+    "start_min": 676.4,
+    "start_sec": 40581.657
+   },
+   {
+    "title": "Chapter 71",
+    "start_min": 686.7,
+    "start_sec": 41201.281
+   },
+   {
+    "title": "Chapter 72",
+    "start_min": 696.9,
+    "start_sec": 41813.173
+   },
+   {
+    "title": "Chapter 73",
+    "start_min": 711.1,
+    "start_sec": 42663.766
+   },
+   {
+    "title": "Chapter 74",
+    "start_min": 718.3,
+    "start_sec": 43100.951
+   },
+   {
+    "title": "Chapter 75",
+    "start_min": 731.9,
+    "start_sec": 43915.275
+   },
+   {
+    "title": "Chapter 76",
+    "start_min": 740.3,
+    "start_sec": 44416.385
+   },
+   {
+    "title": "Chapter 77",
+    "start_min": 749.6,
+    "start_sec": 44975.684
+   },
+   {
+    "title": "Chapter 78",
+    "start_min": 760.9,
+    "start_sec": 45651.57
+   },
+   {
+    "title": "Chapter 79",
+    "start_min": 768.9,
+    "start_sec": 46134.336
+   },
+   {
+    "title": "Chapter 80",
+    "start_min": 780.5,
+    "start_sec": 46828.775
+   },
+   {
+    "title": "Chapter 81",
+    "start_min": 794.4,
+    "start_sec": 47665.599
+   },
+   {
+    "title": "Chapter 82",
+    "start_min": 808.7,
+    "start_sec": 48520.766
+   },
+   {
+    "title": "Chapter 83",
+    "start_min": 819.4,
+    "start_sec": 49163.332
+   },
+   {
+    "title": "Chapter 84",
+    "start_min": 830.9,
+    "start_sec": 49855.077
+   },
+   {
+    "title": "Chapter 85",
+    "start_min": 840.2,
+    "start_sec": 50414.353
+   },
+   {
+    "title": "Chapter 86",
+    "start_min": 855.7,
+    "start_sec": 51343.848
+   },
+   {
+    "title": "Chapter 87",
+    "start_min": 864.1,
+    "start_sec": 51848.65
+   },
+   {
+    "title": "Chapter 88",
+    "start_min": 876.3,
+    "start_sec": 52579.73
+   },
+   {
+    "title": "Chapter 89",
+    "start_min": 886.1,
+    "start_sec": 53164.617
+   },
+   {
+    "title": "Chapter 90",
+    "start_min": 895.1,
+    "start_sec": 53705.688
+   },
+   {
+    "title": "Chapter 91",
+    "start_min": 907.2,
+    "start_sec": 54430.266
+   },
+   {
+    "title": "Chapter 92",
+    "start_min": 915.7,
+    "start_sec": 54939.735
+   },
+   {
+    "title": "Chapter 93",
+    "start_min": 922.8,
+    "start_sec": 55370.72
+   },
+   {
+    "title": "Chapter 94",
+    "start_min": 930.3,
+    "start_sec": 55818.261
+   },
+   {
+    "title": "Chapter 95",
+    "start_min": 939.6,
+    "start_sec": 56377.931
+   },
+   {
+    "title": "Chapter 96",
+    "start_min": 948.3,
+    "start_sec": 56896.339
+   },
+   {
+    "title": "Chapter 97",
+    "start_min": 956.0,
+    "start_sec": 57360.807
+   },
+   {
+    "title": "Chapter 98",
+    "start_min": 966.9,
+    "start_sec": 58014.82
+   },
+   {
+    "title": "Chapter 99",
+    "start_min": 978.9,
+    "start_sec": 58731.713
+   },
+   {
+    "title": "Chapter 100",
+    "start_min": 987.9,
+    "start_sec": 59274.642
+   },
+   {
+    "title": "Chapter 101",
+    "start_min": 999.7,
+    "start_sec": 59983.384
+   },
+   {
+    "title": "Chapter 102",
+    "start_min": 1009.5,
+    "start_sec": 60570.222
+   },
+   {
+    "title": "Chapter 103",
+    "start_min": 1018.4,
+    "start_sec": 61101.216
+   },
+   {
+    "title": "Chapter 104",
+    "start_min": 1027.2,
+    "start_sec": 61629.888
+   },
+   {
+    "title": "Chapter 105",
+    "start_min": 1037.5,
+    "start_sec": 62247.213
+   },
+   {
+    "title": "Chapter 106",
+    "start_min": 1040.0,
+    "start_sec": 62399.489
+   },
+   {
+    "title": "Chapter 107",
+    "start_min": 1046.5,
+    "start_sec": 62791.07
+   },
+   {
+    "title": "Chapter 108",
+    "start_min": 1052.0,
+    "start_sec": 63122.953
+   },
+   {
+    "title": "Chapter 109",
+    "start_min": 1059.2,
+    "start_sec": 63549.039
+   },
+   {
+    "title": "Chapter 110",
+    "start_min": 1068.4,
+    "start_sec": 64103.578
+   },
+   {
+    "title": "Chapter 111",
+    "start_min": 1075.3,
+    "start_sec": 64520.794
+   },
+   {
+    "title": "Chapter 112",
+    "start_min": 1083.4,
+    "start_sec": 65001.563
+   },
+   {
+    "title": "Chapter 113",
+    "start_min": 1090.3,
+    "start_sec": 65417.734
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 1091.3,
+    "start_sec": 65478.315
+   },
+   {
+    "title": "End Credits",
+    "start_min": 1103.4,
+    "start_sec": 66205.54
+   }
+  ],
+  "parts": []
+ },
+ "The Tenth Muse - Divine Apostasy, Book 10": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.2,
+    "start_sec": 14.535
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 8.3,
+    "start_sec": 500.691
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 17.9,
+    "start_sec": 1073.132
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 28.3,
+    "start_sec": 1695.473
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 43.6,
+    "start_sec": 2618.466
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 53.0,
+    "start_sec": 3180.389
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 61.7,
+    "start_sec": 3699.564
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 74.0,
+    "start_sec": 4438.98
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 86.6,
+    "start_sec": 5195.997
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 101.4,
+    "start_sec": 6085.042
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 110.9,
+    "start_sec": 6653.815
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 119.9,
+    "start_sec": 7194.213
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 129.9,
+    "start_sec": 7792.73
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 138.6,
+    "start_sec": 8317.617
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 147.4,
+    "start_sec": 8845.174
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 156.5,
+    "start_sec": 9392.05
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 168.0,
+    "start_sec": 10077.271
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 177.3,
+    "start_sec": 10639.403
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 188.3,
+    "start_sec": 11298.222
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 197.9,
+    "start_sec": 11875.934
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 209.7,
+    "start_sec": 12580.706
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 219.3,
+    "start_sec": 13158.093
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 229.5,
+    "start_sec": 13769.962
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 238.3,
+    "start_sec": 14300.956
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 247.5,
+    "start_sec": 14852.662
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 258.8,
+    "start_sec": 15528.92
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 268.0,
+    "start_sec": 16078.791
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 276.8,
+    "start_sec": 16606.929
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 284.9,
+    "start_sec": 17094.989
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 294.1,
+    "start_sec": 17643.421
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 305.3,
+    "start_sec": 18317.264
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 316.2,
+    "start_sec": 18969.373
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 327.1,
+    "start_sec": 19627.124
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 339.1,
+    "start_sec": 20344.202
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 349.7,
+    "start_sec": 20980.87
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 358.0,
+    "start_sec": 21479.797
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 368.7,
+    "start_sec": 22123.384
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 380.4,
+    "start_sec": 22825.903
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 392.2,
+    "start_sec": 23529.676
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 402.0,
+    "start_sec": 24118.093
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 411.1,
+    "start_sec": 24665.48
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 421.1,
+    "start_sec": 25263.301
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 431.2,
+    "start_sec": 25869.249
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 443.2,
+    "start_sec": 26594.454
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 453.4,
+    "start_sec": 27205.951
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 465.1,
+    "start_sec": 27903.455
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 478.2,
+    "start_sec": 28691.703
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 488.3,
+    "start_sec": 29296.397
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 500.5,
+    "start_sec": 30029.056
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 513.5,
+    "start_sec": 30807.272
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 523.4,
+    "start_sec": 31403.096
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 536.6,
+    "start_sec": 32193.805
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 549.5,
+    "start_sec": 32971.65
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 558.4,
+    "start_sec": 33501.761
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 566.9,
+    "start_sec": 34015.479
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 581.2,
+    "start_sec": 34870.832
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 593.3,
+    "start_sec": 35600.426
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 602.8,
+    "start_sec": 36166.296
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 611.8,
+    "start_sec": 36708.83
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 620.3,
+    "start_sec": 37218.949
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 629.1,
+    "start_sec": 37744.695
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 640.8,
+    "start_sec": 38450.976
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 654.3,
+    "start_sec": 39258.705
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 662.1,
+    "start_sec": 39727.864
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 671.0,
+    "start_sec": 40258.742
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 679.1,
+    "start_sec": 40743.876
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 686.4,
+    "start_sec": 41184.869
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 693.9,
+    "start_sec": 41636.404
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 705.2,
+    "start_sec": 42309.341
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 717.6,
+    "start_sec": 43057.325
+   },
+   {
+    "title": "End Credits",
+    "start_min": 725.3,
+    "start_sec": 43517.173
+   }
+  ],
+  "parts": []
+ },
+ "The Twelfth Conclave - Divine Apostasy, Book 12": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Prologue",
+    "start_min": 0.2,
+    "start_sec": 14.768
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 10.9,
+    "start_sec": 656.985
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 20.3,
+    "start_sec": 1220.881
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 32.2,
+    "start_sec": 1930.134
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 41.4,
+    "start_sec": 2486.995
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 52.1,
+    "start_sec": 3126.728
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 63.2,
+    "start_sec": 3794.673
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 72.1,
+    "start_sec": 4324.715
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 83.4,
+    "start_sec": 5002.761
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 95.9,
+    "start_sec": 5751.442
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 104.3,
+    "start_sec": 6255.199
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 114.3,
+    "start_sec": 6858.569
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 122.6,
+    "start_sec": 7354.292
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 132.2,
+    "start_sec": 7931.122
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 141.4,
+    "start_sec": 8482.387
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 149.6,
+    "start_sec": 8974.836
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 158.4,
+    "start_sec": 9501.766
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 167.0,
+    "start_sec": 10022.264
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 176.6,
+    "start_sec": 10598.676
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 186.3,
+    "start_sec": 11175.761
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 196.5,
+    "start_sec": 11788.396
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 204.8,
+    "start_sec": 12290.527
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 214.6,
+    "start_sec": 12877.341
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 225.0,
+    "start_sec": 13498.753
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 234.1,
+    "start_sec": 14043.33
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 245.3,
+    "start_sec": 14720.284
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 253.5,
+    "start_sec": 15209.969
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 263.3,
+    "start_sec": 15797.364
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 273.2,
+    "start_sec": 16392.421
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 283.4,
+    "start_sec": 17004.058
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 295.2,
+    "start_sec": 17714.821
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 304.5,
+    "start_sec": 18270.753
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 314.0,
+    "start_sec": 18840.872
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 323.1,
+    "start_sec": 19387.214
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 332.3,
+    "start_sec": 19939.779
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 342.2,
+    "start_sec": 20533.559
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 351.4,
+    "start_sec": 21084.986
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 360.0,
+    "start_sec": 21598.17
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 370.9,
+    "start_sec": 22255.364
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 383.9,
+    "start_sec": 23032.652
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 392.2,
+    "start_sec": 23534.11
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 403.5,
+    "start_sec": 24209.044
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 412.6,
+    "start_sec": 24756.756
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 423.9,
+    "start_sec": 25431.481
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 433.6,
+    "start_sec": 26013.559
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 442.1,
+    "start_sec": 26524.258
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 453.1,
+    "start_sec": 27187.211
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 461.8,
+    "start_sec": 27709.985
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 474.6,
+    "start_sec": 28477.195
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 484.3,
+    "start_sec": 29060.503
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 494.0,
+    "start_sec": 29641.605
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 505.6,
+    "start_sec": 30338.691
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 514.5,
+    "start_sec": 30872.007
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 524.2,
+    "start_sec": 31452.691
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 534.2,
+    "start_sec": 32053.6
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 542.1,
+    "start_sec": 32524.64
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 550.7,
+    "start_sec": 33042.561
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 563.8,
+    "start_sec": 33828.672
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 574.0,
+    "start_sec": 34438.613
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 583.7,
+    "start_sec": 35023.175
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 592.8,
+    "start_sec": 35566.568
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 606.1,
+    "start_sec": 36365.357
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 619.5,
+    "start_sec": 37172.273
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 629.1,
+    "start_sec": 37744.877
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 638.8,
+    "start_sec": 38330.461
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 647.0,
+    "start_sec": 38820.425
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 656.3,
+    "start_sec": 39376.636
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 669.7,
+    "start_sec": 40179.35
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 679.3,
+    "start_sec": 40757.921
+   },
+   {
+    "title": "Chapter 69",
+    "start_min": 687.6,
+    "start_sec": 41253.69
+   },
+   {
+    "title": "Chapter 70",
+    "start_min": 698.3,
+    "start_sec": 41896.929
+   },
+   {
+    "title": "Chapter 71",
+    "start_min": 707.5,
+    "start_sec": 42447.59
+   },
+   {
+    "title": "Chapter 72",
+    "start_min": 718.1,
+    "start_sec": 43084.56
+   },
+   {
+    "title": "Chapter 73",
+    "start_min": 726.5,
+    "start_sec": 43592.961
+   },
+   {
+    "title": "Chapter 74",
+    "start_min": 739.8,
+    "start_sec": 44388.407
+   },
+   {
+    "title": "Chapter 75",
+    "start_min": 748.0,
+    "start_sec": 44878.859
+   },
+   {
+    "title": "Chapter 76",
+    "start_min": 756.6,
+    "start_sec": 45398.057
+   },
+   {
+    "title": "Chapter 77",
+    "start_min": 764.2,
+    "start_sec": 45850.73
+   },
+   {
+    "title": "Chapter 78",
+    "start_min": 774.6,
+    "start_sec": 46473.117
+   },
+   {
+    "title": "Chapter 79",
+    "start_min": 785.1,
+    "start_sec": 47105.048
+   },
+   {
+    "title": "Chapter 80",
+    "start_min": 797.4,
+    "start_sec": 47842.119
+   },
+   {
+    "title": "Chapter 81",
+    "start_min": 808.0,
+    "start_sec": 48478.09
+   },
+   {
+    "title": "Chapter 82",
+    "start_min": 816.7,
+    "start_sec": 49002.954
+   },
+   {
+    "title": "Chapter 83",
+    "start_min": 829.4,
+    "start_sec": 49764.243
+   },
+   {
+    "title": "Chapter 84",
+    "start_min": 842.1,
+    "start_sec": 50528.783
+   },
+   {
+    "title": "Chapter 85",
+    "start_min": 852.0,
+    "start_sec": 51119.754
+   },
+   {
+    "title": "Chapter 86",
+    "start_min": 861.2,
+    "start_sec": 51670.461
+   },
+   {
+    "title": "Chapter 87",
+    "start_min": 869.7,
+    "start_sec": 52181.184
+   },
+   {
+    "title": "Chapter 88",
+    "start_min": 878.6,
+    "start_sec": 52717.193
+   },
+   {
+    "title": "Chapter 89",
+    "start_min": 888.2,
+    "start_sec": 53294.882
+   },
+   {
+    "title": "Chapter 90",
+    "start_min": 897.7,
+    "start_sec": 53863.213
+   },
+   {
+    "title": "Chapter 91",
+    "start_min": 912.4,
+    "start_sec": 54742.599
+   },
+   {
+    "title": "Chapter 92",
+    "start_min": 923.5,
+    "start_sec": 55407.781
+   },
+   {
+    "title": "Chapter 93",
+    "start_min": 932.3,
+    "start_sec": 55937.846
+   },
+   {
+    "title": "Chapter 94",
+    "start_min": 945.3,
+    "start_sec": 56716.643
+   },
+   {
+    "title": "Chapter 95",
+    "start_min": 957.8,
+    "start_sec": 57465.997
+   },
+   {
+    "title": "Chapter 96",
+    "start_min": 971.6,
+    "start_sec": 58294.345
+   },
+   {
+    "title": "Chapter 97",
+    "start_min": 987.7,
+    "start_sec": 59259.203
+   },
+   {
+    "title": "Chapter 98",
+    "start_min": 1001.9,
+    "start_sec": 60111.236
+   },
+   {
+    "title": "Chapter 99",
+    "start_min": 1012.2,
+    "start_sec": 60730.373
+   },
+   {
+    "title": "Chapter 100",
+    "start_min": 1020.8,
+    "start_sec": 61246.343
+   },
+   {
+    "title": "Chapter 101",
+    "start_min": 1027.9,
+    "start_sec": 61674.17
+   },
+   {
+    "title": "Chapter 102",
+    "start_min": 1037.5,
+    "start_sec": 62247.122
+   },
+   {
+    "title": "Chapter 103",
+    "start_min": 1044.9,
+    "start_sec": 62693.27
+   },
+   {
+    "title": "Chapter 104",
+    "start_min": 1054.3,
+    "start_sec": 63258.56
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 1064.6,
+    "start_sec": 63873.215
+   },
+   {
+    "title": "End Credits",
+    "start_min": 1087.0,
+    "start_sec": 65220.692
+   }
+  ],
+  "parts": []
+ },
+ "Zealot's Eleventh Crusade - Divine Apostasy, Book 11": {
+  "source": "m4b",
+  "chapters": [
+   {
+    "title": "Opening Credits",
+    "start_min": 0.0,
+    "start_sec": 0.0
+   },
+   {
+    "title": "Preface",
+    "start_min": 0.2,
+    "start_sec": 14.977
+   },
+   {
+    "title": "Prologue",
+    "start_min": 14.6,
+    "start_sec": 876.692
+   },
+   {
+    "title": "Chapter 1",
+    "start_min": 26.4,
+    "start_sec": 1584.691
+   },
+   {
+    "title": "Chapter 2",
+    "start_min": 36.7,
+    "start_sec": 2200.437
+   },
+   {
+    "title": "Chapter 3",
+    "start_min": 45.7,
+    "start_sec": 2740.161
+   },
+   {
+    "title": "Chapter 4",
+    "start_min": 54.4,
+    "start_sec": 3264.514
+   },
+   {
+    "title": "Chapter 5",
+    "start_min": 63.4,
+    "start_sec": 3804.331
+   },
+   {
+    "title": "Chapter 6",
+    "start_min": 73.5,
+    "start_sec": 4412.136
+   },
+   {
+    "title": "Chapter 7",
+    "start_min": 82.7,
+    "start_sec": 4961.195
+   },
+   {
+    "title": "Chapter 8",
+    "start_min": 93.6,
+    "start_sec": 5618.97
+   },
+   {
+    "title": "Chapter 9",
+    "start_min": 104.6,
+    "start_sec": 6278.231
+   },
+   {
+    "title": "Chapter 10",
+    "start_min": 113.6,
+    "start_sec": 6813.59
+   },
+   {
+    "title": "Chapter 11",
+    "start_min": 122.6,
+    "start_sec": 7353.941
+   },
+   {
+    "title": "Chapter 12",
+    "start_min": 130.9,
+    "start_sec": 7856.212
+   },
+   {
+    "title": "Chapter 13",
+    "start_min": 141.1,
+    "start_sec": 8468.336
+   },
+   {
+    "title": "Chapter 14",
+    "start_min": 150.1,
+    "start_sec": 9004.229
+   },
+   {
+    "title": "Chapter 15",
+    "start_min": 160.4,
+    "start_sec": 9621.345
+   },
+   {
+    "title": "Chapter 16",
+    "start_min": 172.5,
+    "start_sec": 10351.984
+   },
+   {
+    "title": "Chapter 17",
+    "start_min": 181.8,
+    "start_sec": 10908.961
+   },
+   {
+    "title": "Chapter 18",
+    "start_min": 195.7,
+    "start_sec": 11744.879
+   },
+   {
+    "title": "Chapter 19",
+    "start_min": 206.4,
+    "start_sec": 12381.802
+   },
+   {
+    "title": "Chapter 20",
+    "start_min": 215.7,
+    "start_sec": 12939.475
+   },
+   {
+    "title": "Chapter 21",
+    "start_min": 228.7,
+    "start_sec": 13722.266
+   },
+   {
+    "title": "Chapter 22",
+    "start_min": 237.8,
+    "start_sec": 14266.123
+   },
+   {
+    "title": "Chapter 23",
+    "start_min": 247.0,
+    "start_sec": 14818.247
+   },
+   {
+    "title": "Chapter 24",
+    "start_min": 256.2,
+    "start_sec": 15370.858
+   },
+   {
+    "title": "Chapter 25",
+    "start_min": 264.6,
+    "start_sec": 15878.492
+   },
+   {
+    "title": "Chapter 26",
+    "start_min": 274.9,
+    "start_sec": 16493.565
+   },
+   {
+    "title": "Chapter 27",
+    "start_min": 290.0,
+    "start_sec": 17397.401
+   },
+   {
+    "title": "Chapter 28",
+    "start_min": 303.5,
+    "start_sec": 18212.05
+   },
+   {
+    "title": "Chapter 29",
+    "start_min": 312.5,
+    "start_sec": 18748.222
+   },
+   {
+    "title": "Chapter 30",
+    "start_min": 321.5,
+    "start_sec": 19288.086
+   },
+   {
+    "title": "Chapter 31",
+    "start_min": 332.3,
+    "start_sec": 19940.265
+   },
+   {
+    "title": "Chapter 32",
+    "start_min": 347.9,
+    "start_sec": 20875.054
+   },
+   {
+    "title": "Chapter 33",
+    "start_min": 362.7,
+    "start_sec": 21760.965
+   },
+   {
+    "title": "Chapter 34",
+    "start_min": 371.7,
+    "start_sec": 22300.016
+   },
+   {
+    "title": "Chapter 35",
+    "start_min": 381.4,
+    "start_sec": 22883.696
+   },
+   {
+    "title": "Chapter 36",
+    "start_min": 393.2,
+    "start_sec": 23590.256
+   },
+   {
+    "title": "Chapter 37",
+    "start_min": 402.0,
+    "start_sec": 24118.649
+   },
+   {
+    "title": "Chapter 38",
+    "start_min": 413.5,
+    "start_sec": 24812.159
+   },
+   {
+    "title": "Chapter 39",
+    "start_min": 422.1,
+    "start_sec": 25324.809
+   },
+   {
+    "title": "Chapter 40",
+    "start_min": 431.4,
+    "start_sec": 25883.365
+   },
+   {
+    "title": "Chapter 41",
+    "start_min": 439.6,
+    "start_sec": 26378.089
+   },
+   {
+    "title": "Chapter 42",
+    "start_min": 449.6,
+    "start_sec": 26978.557
+   },
+   {
+    "title": "Chapter 43",
+    "start_min": 461.9,
+    "start_sec": 27715.976
+   },
+   {
+    "title": "Chapter 44",
+    "start_min": 472.7,
+    "start_sec": 28361.212
+   },
+   {
+    "title": "Chapter 45",
+    "start_min": 483.1,
+    "start_sec": 28988.22
+   },
+   {
+    "title": "Chapter 46",
+    "start_min": 492.6,
+    "start_sec": 29554.996
+   },
+   {
+    "title": "Chapter 47",
+    "start_min": 501.7,
+    "start_sec": 30100.502
+   },
+   {
+    "title": "Chapter 48",
+    "start_min": 512.7,
+    "start_sec": 30760.947
+   },
+   {
+    "title": "Chapter 49",
+    "start_min": 520.5,
+    "start_sec": 31232.544
+   },
+   {
+    "title": "Chapter 50",
+    "start_min": 534.4,
+    "start_sec": 32062.402
+   },
+   {
+    "title": "Chapter 51",
+    "start_min": 543.4,
+    "start_sec": 32606.19
+   },
+   {
+    "title": "Chapter 52",
+    "start_min": 554.7,
+    "start_sec": 33281.031
+   },
+   {
+    "title": "Chapter 53",
+    "start_min": 563.7,
+    "start_sec": 33821.731
+   },
+   {
+    "title": "Chapter 54",
+    "start_min": 572.2,
+    "start_sec": 34331.966
+   },
+   {
+    "title": "Chapter 55",
+    "start_min": 581.0,
+    "start_sec": 34861.288
+   },
+   {
+    "title": "Chapter 56",
+    "start_min": 594.1,
+    "start_sec": 35643.684
+   },
+   {
+    "title": "Chapter 57",
+    "start_min": 605.1,
+    "start_sec": 36305.104
+   },
+   {
+    "title": "Chapter 58",
+    "start_min": 618.1,
+    "start_sec": 37085.666
+   },
+   {
+    "title": "Chapter 59",
+    "start_min": 627.5,
+    "start_sec": 37652.0
+   },
+   {
+    "title": "Chapter 60",
+    "start_min": 637.6,
+    "start_sec": 38258.853
+   },
+   {
+    "title": "Chapter 61",
+    "start_min": 645.6,
+    "start_sec": 38733.422
+   },
+   {
+    "title": "Chapter 62",
+    "start_min": 656.2,
+    "start_sec": 39370.229
+   },
+   {
+    "title": "Chapter 63",
+    "start_min": 666.4,
+    "start_sec": 39983.909
+   },
+   {
+    "title": "Chapter 64",
+    "start_min": 677.0,
+    "start_sec": 40622.922
+   },
+   {
+    "title": "Chapter 65",
+    "start_min": 687.3,
+    "start_sec": 41237.856
+   },
+   {
+    "title": "Chapter 66",
+    "start_min": 696.9,
+    "start_sec": 41813.06
+   },
+   {
+    "title": "Chapter 67",
+    "start_min": 705.7,
+    "start_sec": 42339.294
+   },
+   {
+    "title": "Chapter 68",
+    "start_min": 714.3,
+    "start_sec": 42858.515
+   },
+   {
+    "title": "Chapter 69",
+    "start_min": 727.0,
+    "start_sec": 43621.917
+   },
+   {
+    "title": "Chapter 70",
+    "start_min": 739.6,
+    "start_sec": 44378.655
+   },
+   {
+    "title": "Chapter 71",
+    "start_min": 747.7,
+    "start_sec": 44864.207
+   },
+   {
+    "title": "Chapter 72",
+    "start_min": 756.1,
+    "start_sec": 45364.922
+   },
+   {
+    "title": "Chapter 73",
+    "start_min": 765.2,
+    "start_sec": 45912.634
+   },
+   {
+    "title": "Chapter 74",
+    "start_min": 780.2,
+    "start_sec": 46811.664
+   },
+   {
+    "title": "Chapter 75",
+    "start_min": 789.7,
+    "start_sec": 47382.294
+   },
+   {
+    "title": "Chapter 76",
+    "start_min": 798.4,
+    "start_sec": 47906.647
+   },
+   {
+    "title": "Chapter 77",
+    "start_min": 808.8,
+    "start_sec": 48525.969
+   },
+   {
+    "title": "Chapter 78",
+    "start_min": 817.3,
+    "start_sec": 49037.365
+   },
+   {
+    "title": "Chapter 79",
+    "start_min": 825.9,
+    "start_sec": 49552.778
+   },
+   {
+    "title": "Chapter 80",
+    "start_min": 836.8,
+    "start_sec": 50207.998
+   },
+   {
+    "title": "Chapter 81",
+    "start_min": 846.9,
+    "start_sec": 50811.717
+   },
+   {
+    "title": "Chapter 82",
+    "start_min": 856.0,
+    "start_sec": 51359.87
+   },
+   {
+    "title": "Chapter 83",
+    "start_min": 868.0,
+    "start_sec": 52078.434
+   },
+   {
+    "title": "Chapter 84",
+    "start_min": 878.5,
+    "start_sec": 52710.063
+   },
+   {
+    "title": "Chapter 85",
+    "start_min": 890.2,
+    "start_sec": 53410.493
+   },
+   {
+    "title": "Epilogue",
+    "start_min": 900.6,
+    "start_sec": 54035.458
+   },
+   {
+    "title": "End Credits",
+    "start_min": 905.8,
+    "start_sec": 54345.653
+   }
+  ],
+  "parts": []
  }
 }

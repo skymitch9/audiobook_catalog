@@ -10281,5 +10281,72 @@
   "warnings": [],
   "source": "none",
   "checked_at": 1798852283
+ },
+ "Legion's Fifth Vault - Divine Apostasy, Book 5": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798870837
+ },
+ "Rune's Thirteenth Meridian - Divine Apostasy, Book 13": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798870967
+ },
+ "Shadow's Seventh Step - Divine Apostasy, Book 7": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798870996
+ },
+ "Tarot's Ninth Harbinger - Divine Apostasy, Book 9": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798871036
+ },
+ "The Eighth Harmony - Divine Apostasy, Book 8": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798871070
+ },
+ "The Fourth Secret - Divine Apostasy, Book 4": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798871107
+ },
+ "The Sixth Rune - Divine Apostasy, Book 6": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798871471
+ },
+ "The Tenth Muse - Divine Apostasy, Book 10": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798871504
+ },
+ "The Twelfth Conclave - Divine Apostasy, Book 12": {
+  "warnings": [
+   {
+    "label": "Combat violence",
+    "source_url": "https://www.worththecredit.com/reviews/divine-apostasy/"
+   },
+   {
+    "label": "On-page character death, including deaths of people close to the protagonist",
+    "source_url": "https://www.worththecredit.com/reviews/divine-apostasy/"
+   },
+   {
+    "label": "Repeated death-and-resurrection as a core mechanic, with real penalties attached",
+    "source_url": "https://www.worththecredit.com/reviews/divine-apostasy/"
+   },
+   {
+    "label": "Combat violence and on-page character death (no sexual content)",
+    "source_url": "https://www.worththecredit.com/series-guides/divine-apostasy/"
+   }
+  ],
+  "source": "web",
+  "checked_at": 1798871543
+ },
+ "Zealot's Eleventh Crusade - Divine Apostasy, Book 11": {
+  "warnings": [],
+  "source": "none",
+  "checked_at": 1798871568
  }
 }
