@@ -1132,6 +1132,34 @@ export async function canEnterShelf(db, app) {
   return shelfDoorAllows(answer, access ? access.role : null);
 }
 
+/**
+ * Ask what the signed-in person may do, at load AND again whenever WHO is
+ * signed in changes. Pages must use this instead of asking once: an estate
+ * sign-in (inheritEstateSession) or a popup lands after load with no reload,
+ * so a one-time question kept its signed-out "no" and the Shelf button stayed
+ * hidden until a refresh (2027-01-01).
+ *
+ * @param {(access: object|null) => void} [on.onAccess] resolveSiteAccess's answer
+ * @param {(ok: boolean) => void} [on.onShelf] may this person enter Shelf
+ */
+export function watchAccess(db, app, { onAccess, onShelf } = {}) {
+  if (!db || !app) return;
+  let last;        // undefined until Firebase's first answer
+  let turn = 0;    // a late answer about the previous person is dropped
+  onAuthStateChanged(getAuth(app), (user) => {
+    const uid = (user && user.uid) || null;
+    if (uid === last) return;
+    last = uid;
+    // The memo may hold the previous person's answer, and this listener is not
+    // guaranteed to run after the mirror's own reset.
+    resetAdminCache();
+    const mine = ++turn;
+    const tell = (fn) => (v) => { if (fn && mine === turn) fn(v); };
+    resolveSiteAccess(db, app).catch(() => null).then(tell(onAccess));
+    canEnterShelf(db, app).catch(() => false).then(tell(onShelf));
+  });
+}
+
 /** Approved in the estate directory? The one question the dev-site link asks. */
 export async function isEstateApproved(app) {
   const me = await getEstateStatus(app);

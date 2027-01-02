@@ -122,9 +122,16 @@ class TestTheChokepoint:
     def test_sso_does_NOT_open_a_second_auth_listener(self):
         """One subscription. Two would race on the same question."""
         src = _src()
-        # attachAuthMirror + liveUser are the only two subscribers, and both
-        # predate SSO. startEstateSso takes the user it is handed.
-        assert src.count("onAuthStateChanged(") == 2
+        # The only subscribers: attachAuthMirror, liveUser, and watchAccess
+        # (2027-01-01), which re-asks "what may this person do" and takes no
+        # part in the SSO decision. startEstateSso takes the user it is handed.
+        assert src.count("onAuthStateChanged(") == 3
+        for fn in ("startEstateSso", "inheritEstateSession"):
+            body = re.search(r"export async function " + fn + r"\(.*?\n\}", src, re.DOTALL)
+            assert body and "onAuthStateChanged(" not in body.group(0), fn
+        watch = re.search(r"export function watchAccess\(.*?\n\}", src, re.DOTALL)
+        assert watch and "onAuthStateChanged(" in watch.group(0)
+        assert "startEstateSso" not in watch.group(0)
         assert re.search(
             r"export async function startEstateSso\(app, user\)", src
         ), "startEstateSso takes the published user rather than waiting for its own"

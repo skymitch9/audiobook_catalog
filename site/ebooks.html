@@ -1323,10 +1323,11 @@ h1 .tail{color:var(--accent)}
      * counterpart gets.
      */
     useShelfJoin: function (fn) {
+      const had = shelfJoin;
       shelfJoin = typeof fn === 'function' ? fn : null;
       // Cards already on screen were painted without it — repaint so the
-      // Shelf button appears on this load rather than the next one.
-      if (shelfJoin && allBooks.length) render();
+      // Shelf button appears (or, after a sign-out, goes) on this load.
+      if ((shelfJoin || had) && allBooks.length) render();
     },
     /**
      * Register the shelf's READ join (site/shelf-link.js `shelfReadLinkFor`,
@@ -1335,8 +1336,9 @@ h1 .tail{color:var(--accent)}
      * built-in reader is off; until it registers, no card draws a Read action.
      */
     useShelfReader: function (fn) {
+      const had = shelfReader;
       shelfReader = typeof fn === 'function' ? fn : null;
-      if (shelfReader && allBooks.length) render();
+      if ((shelfReader || had) && allBooks.length) render();
     },
     /** The honest failure state for a reader who IS allowed in. */
     failed: function (sentence) {
@@ -1454,7 +1456,7 @@ h1 .tail{color:var(--accent)}
   import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
   import { FIREBASE_CONFIG, col } from './fb-env.js';
   import { mountAccountModal } from './account-modal.js';
-  import { getLiveUser, getIdToken, signInWithGoogle, handleRedirectResult, getSession, resolveSiteAccess, canEnterShelf } from './identity.js';
+  import { getLiveUser, getIdToken, signInWithGoogle, handleRedirectResult, getSession, watchAccess } from './identity.js';
   import { renderEbookNotes } from './ebook-notes.js';
   import { bookIdFromTitle, readingListDocId } from './reviews.js';
   // ⚠️ THE canonical catalog->Audiobookshelf join — one implementation for this
@@ -1566,24 +1568,21 @@ h1 .tail{color:var(--accent)}
   // shelf counterpart gets, rather than a button into an empty search.
   // ⚠️ Shelf links only for people Shelf's own login lets in (owner
   // 2026-12-25: "Same as Shelf login") — canEnterShelf mirrors auth-worker
-  // decideShelf. Resolved after Firebase initialises below; if it never does,
-  // no Shelf link is drawn (fails closed).
-  let _resolveShelfDoor;
-  const shelfDoorReady = new Promise((r) => { _resolveShelfDoor = r; });
-  fetch('shelf_book_map.json')
+  // decideShelf. watchAccess below calls setShelfDoor for each signed-in
+  // person; if Firebase never answers, no Shelf link is drawn (fails closed).
+  const shelfMapReady = fetch('shelf_book_map.json')
     .then((r) => (r.ok ? r.json() : null))
-    .then(async (raw) => {
-      if (!(await shelfDoorReady)) return;
-      const map = normalizeShelfMap(raw);
-      // The READ join first, and on its own test: it keys on the map's
-      // `ebookAnchors`, which can exist while `books` is empty and vice versa.
-      if (Object.keys(map.ebookAnchors).length) {
-        window.ebooksShelf.useShelfReader((book) => shelfReadLinkFor(book, map));
-      }
-      if (!Object.keys(map.books).length) return;
-      window.ebooksShelf.useShelfJoin((title) => shelfLinkFor(title, map));
-    })
-    .catch(() => {});
+    .then(normalizeShelfMap)
+    .catch(() => normalizeShelfMap(null));
+  async function setShelfDoor(ok) {
+    const map = await shelfMapReady;
+    // The READ join first, and on its own test: it keys on the map's
+    // `ebookAnchors`, which can exist while `books` is empty and vice versa.
+    window.ebooksShelf.useShelfReader(ok && Object.keys(map.ebookAnchors).length
+      ? (book) => shelfReadLinkFor(book, map) : null);
+    window.ebooksShelf.useShelfJoin(ok && Object.keys(map.books).length
+      ? (title) => shelfLinkFor(title, map) : null);
+  }
 
   const gateEl = document.getElementById('eb-gate');
   const gateTitle = document.getElementById('eb-gate-title');
@@ -1642,8 +1641,8 @@ h1 .tail{color:var(--accent)}
   let app = null;
   let db = null;
 
-  // The site role, for the content notes' moderator ✕. Resolved ONCE per page
-  // load (resolveSiteAccess memoises), and read at CLICK time rather than at
+  // The site role, for the content notes' moderator ✕. Filled by watchAccess
+  // for whoever is signed in, and read at CLICK time rather than at
   // render time — a card can open before the answer settles, and an affordance
   // that never appears is indistinguishable from one that was refused.
   //
@@ -1659,7 +1658,7 @@ h1 .tail{color:var(--accent)}
     app = initializeApp(FIREBASE_CONFIG);
     db = getFirestore(app);
     mountAccountModal(db, app, document.getElementById('identity-bar'));
-    canEnterShelf(db, app).then((ok) => _resolveShelfDoor(ok), () => _resolveShelfDoor(false));
+    watchAccess(db, app, { onAccess: (a) => { _siteAccess = a; }, onShelf: setShelfDoor });
   } catch (e) {
     console.warn('[ebooks] identity failed to initialise:', e);
     closed('Sign-in didn’t load. Refresh, or tell Mitch.');
@@ -1717,11 +1716,6 @@ h1 .tail{color:var(--accent)}
       closed(DEV_CURTAIN.text, { prod: true });
       return;
     }
-
-    // Fire-and-forget, alongside the manifest fetch rather than before it: the
-    // shelf must not wait on a role answer only the ✕ on somebody else's
-    // content note ever needs.
-    if (db) resolveSiteAccess(db, app).then((a) => { _siteAccess = a; }).catch(() => {});
 
     // ⚠️ THE TOKEN COMES FROM identity.getIdToken(app), NOT FROM THE `user`
     // OBJECT. getLiveUser() answers a flat SNAPSHOT — {uid, email,

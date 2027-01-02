@@ -47304,7 +47304,7 @@ function wireAppearance(container){
   import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
   import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
   import { coverUrl } from './covers-base.js';
-  import { getSession, getLiveUser, signInWithGoogle, signOutGoogle, whenAdmin, handleRedirectResult, renderDevSiteLink, getSiteRole, resolveSiteAccess, mountViewAsPicker, canEnterShelf } from './identity.js';
+  import { getSession, getLiveUser, signInWithGoogle, signOutGoogle, whenAdmin, handleRedirectResult, renderDevSiteLink, getSiteRole, mountViewAsPicker, watchAccess } from './identity.js';
   import { submitReview, getReviews, renderStars, bookIdFromTitle, computeAverageRating, formatDate, deleteReview, readingListDocId, ownsReadingListDoc } from './reviews.js';
   import { addUserWarning, getUserWarnings, deleteUserWarning, requestWarningCheck, getWarningRequest } from './user-warnings.js';
   import { col, FIREBASE_CONFIG } from './fb-env.js';
@@ -47373,13 +47373,9 @@ function wireAppearance(container){
   // split). Same source club-read.html uses — the worker-verified /api/me
   // capability list via resolveSiteAccess, 'operateClub' being the capability
   // the gate for warning.modDelete is written against (catalog-platform
-  // ACTION_GATES). resolveSiteAccess memoises per page load and whenAdmin()
-  // already calls it, so this costs no extra request. Presentation only:
-  // firestore.rules enforces the same thing.
+  // ACTION_GATES). Presentation only: firestore.rules enforces the same thing.
+  // Filled by watchAccess below.
   let _siteAccess = null;
-  if (db && app) {
-    resolveSiteAccess(db, app).then((a) => { _siteAccess = a; }).catch(() => {});
-  }
   const canModerateWarnings = () =>
     !!_siteAccess && _siteAccess.capabilities.includes('operateClub');
 
@@ -47387,17 +47383,20 @@ function wireAppearance(container){
   // The non-module modal code reads window.__abCanOpenDrive; the header's
   // "Google Drive folder" link ships `hidden` and is unhidden here. A curtain,
   // not a lock — the Drive share list is the lock.
-  if (db && app) {
-    resolveSiteAccess(db, app).then((a) => {
+  //
+  // ⚠️ watchAccess, not a one-time question: a sign-in can land after load
+  // with no reload, and the answer must follow it.
+  watchAccess(db, app, {
+    onAccess: (a) => {
+      _siteAccess = a;
       const ok = !!a && Array.isArray(a.capabilities) && a.capabilities.includes('openDrive');
       window.__abCanOpenDrive = ok;
-      if (ok) document.querySelectorAll('[data-drive-link]').forEach((el) => { el.hidden = false; });
-    }).catch(() => { window.__abCanOpenDrive = false; });
+      document.querySelectorAll('[data-drive-link]').forEach((el) => { el.hidden = !ok; });
+    },
     // Shelf button: the same test Shelf's login uses. Re-render in case a
     // modal is already open.
-    canEnterShelf(db, app).then((ok) => { _canOpenShelf = ok; renderShelfButton(_lastModalTitle); })
-      .catch(() => { _canOpenShelf = false; });
-  }
+    onShelf: (ok) => { _canOpenShelf = ok; renderShelfButton(_lastModalTitle); },
+  });
   // Dev lane only: the "View as" role mimic (owner 2026-12-25). No-op on prod.
   if (db && app) mountViewAsPicker(db, app);
 
